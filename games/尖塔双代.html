@@ -1214,8 +1214,10 @@ function parseEffects(str){
       var ci = tok.indexOf(':');
       return {k:'trig', on:tok.slice(1,ci), temp:tok[0]==='&', ops:parseEffects(tok.slice(ci+1))};
     }
-    var mm=/^(add|addD|addDis|addHand|addDraw|gain|gain3|curse|potion|relic|evReward|enchant|enchcard|curseHalf|loseRandType|loseRelic|loseCurse|summon|summon2|wish):([^;]+?)(x(\d+))?$/.exec(tok);
+    var mm=/^(add|addD|addDis|addHand|addDraw|gain|gain3|curse|potion|relic|evReward|enchant|enchcard|curseHalf|loseRandType|loseRelic|loseCurse|summon|summon2|wish|upgrade):([^;]+?)(x(\d+))?$/.exec(tok);
     if(mm) return {k:mm[1], v:mm[2], n:mm[4]?+mm[4]:1};
+    var mx=/^(gainColorless|gainPower|gainZero|gainRand)x(\d+)$/.exec(tok);
+    if(mx) return {k:mx[1], v:+mx[2], hits:+mx[2], n:+mx[2]};
     // 注意：不再用通用的「字母x数字」规则解析数量后缀。dex1 / ax7 / bx7 / mx5 / rax5 / reflex2 / bladex2
     // 都必须按「关键字+数值」处理（bladex 有独立实现），否则会把整批 X 费牌与敏捷牌解析成 1 点×N 次。
     var m = /^([a-zA-Z]+)(-?\d+)?(x(\d+))?$/.exec(tok);
@@ -2833,16 +2835,16 @@ var RELIC_LINES = [
   '英雄宝典|R|start:addRandPwr|战斗开始时将 1 张随机能力牌加入手牌，其本回合费用为 0。',
   '牧师的脸|R|win:mhp1|每场战斗结束最大生命 +1。',
   '金色神像|R|static:goldBoost|敌人掉落的金币提升 25%。',
-  '地精容貌|R|start:weakself1|战斗开始时，获得 1 层虚弱。',
+  '地精容貌|R|start:weakself1;kill:str2|战斗开始时，获得 1 层虚弱。每当你击杀一名敌人，获得 2 点力量。',
   '突变之力|R|start:str3+mutagen3|战斗开始获得 3 点力量，首回合结束时失去这 3 点力量。',
   '恩洛斯的礼物|R||战斗奖励中稀有卡牌的出现概率提升至 3 倍。',
-  '恩洛斯的饥饿的脸|R|static:nlothFace|你打开的下一个非 BOSS 宝箱将是空的。',
+  '恩洛斯的饥饿的脸|R|static:nlothFace;elite:potion|你打开的下一个非 BOSS 宝箱将是空的。每场精英战开始时，获得 1 瓶随机药水。',
   '死灵之书|R|static:necronomicon|每回合第一张费用≥2 的攻击牌会打出两次。拾取时获得一张诅咒。',
   '涅奥的悲恸|R|static:lament3|接下来 3 场战斗的敌人只有 1 点生命。',
   '尼利的宝典|R|end:codex|回合结束时，从 3 张随机牌中选择 1 张置入抽牌堆。',
   '奇怪蘑菇|R|static:mushroom|你处于易伤时改为承受 25% 额外伤害。',
   '红面具|R|start:weaka1|战斗开始对所有敌人施加 1 层虚弱。',
-  '精灵便便|R||纯装饰遗物，只会拉低评分。',
+  '精灵便便|R|win:hp3|纯装饰遗物，只会拉低评分。每场战斗结束时，回复 3 点生命。',
   '蛇的头|R||每当你进入？房间，获得 50 金币。',
   '弯曲铁钳|R|turn:upHandRand1|每回合开始时随机升级手中 1 张牌。',
   '头环|C||池子抽空时的收藏品，没有效果，可以拿很多个。',
@@ -3048,7 +3050,7 @@ function EV(act,title,desc,options){
     return {label:o[0], req:o[1]||null, effects:parseEffects(o[2])};
   })};
 }
-var EVENTS = [{"act":0,"title":"给自己的纸条","desc":["一张写给自己笔迹的纸条，夹着一张牌。"],"options":[{"label":"取走并留下","req":null,"dsl":"gainRand1"},{"label":"忽略","req":null,"dsl":"none"}]},{"act":0,"title":"篝火精灵","desc":["围着篝火跳舞的小精灵想要你的一张牌。"],"options":[{"label":"献祭诅咒","req":null,"dsl":"removeCurse"},{"label":"献祭普通牌","req":null,"dsl":"remove;hp5"},{"label":"献祭罕见牌","req":null,"dsl":"remove;healPct100"},{"label":"献祭稀有牌","req":null,"dsl":"remove;healPct100;mhp10"}]},{"act":0,"title":"神圣之泉","desc":["清泉可洗去一切诅咒。"],"options":[{"label":"饮用","req":null,"dsl":"purgeCurses"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"复制祭坛","desc":["祭坛可复制你的一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"dupCard"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"金色神龛","desc":["金光闪闪的神龛。"],"options":[{"label":"祈祷","req":null,"dsl":"gold100"},{"label":"渎神","req":null,"dsl":"gold275;curse:诅咒·懊悔"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"实验室","desc":["满桌药水可供搜刮。"],"options":[{"label":"搜索","req":null,"dsl":"potion;potion;potion"}]},{"act":0,"title":"配对记忆","desc":["翻牌配对，配对的牌加入牌组。"],"options":[{"label":"玩","req":null,"dsl":"gainRand2;curse"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"不祥锻炉","desc":["散发不祥热气的锻炉。"],"options":[{"label":"锻造","req":null,"dsl":"upgrade"},{"label":"翻找","req":null,"dsl":"relic;curse:诅咒·疼痛"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"净化祭坛","desc":["祭坛可移除一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"remove"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"转化祭坛","desc":["祭坛可转化一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"transform"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"升级神龛","desc":["神龛可升级一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"upgrade"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"再会！","desc":["欢快的旧识想和你交易。"],"options":[{"label":"给药水","req":null,"dsl":"relic"},{"label":"给金币（50+）","req":{"gold":50},"dsl":"gold-50;relic"},{"label":"给牌","req":null,"dsl":"remove;relic"},{"label":"攻击","req":null,"dsl":"none"}]},{"act":0,"title":"变化之轮","desc":["必须转动一次命运之轮。"],"options":[{"label":"转动","req":null,"dsl":"wheel"}]},{"act":0,"title":"蓝衣女子","desc":["蓝衣女子出售药水。"],"options":[{"label":"买1瓶（20 金）","req":{"gold":20},"dsl":"gold-20;potion"},{"label":"买2瓶（30 金）","req":{"gold":30},"dsl":"gold-30;potion;potion"},{"label":"买3瓶（40 金）","req":{"gold":40},"dsl":"gold-40;potion;potion;potion"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"面具商人","desc":["持面具的怪人提供交易。"],"options":[{"label":"触摸","req":null,"dsl":"lhpPct10;gold75"},{"label":"交易","req":null,"dsl":"relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"面具商人","desc":["持面具的怪人提供交易。"],"options":[{"label":"触摸","req":null,"dsl":"lhpPct10;gold75"},{"label":"交易","req":null,"dsl":"relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"尖塔设计师","desc":["衣着滑稽的设计师提供收费服务。"],"options":[{"label":"调整（40 金）","req":{"gold":40},"dsl":"gold-40;upRand2"},{"label":"整理（60 金）","req":{"gold":60},"dsl":"gold-60;remove"},{"label":"全套（90 金）","req":{"gold":90},"dsl":"gold-90;remove;upRand1"},{"label":"揍他","req":null,"dsl":"lhp3"}]},{"act":3,"title":"尖塔设计师","desc":["衣着滑稽的设计师提供收费服务。"],"options":[{"label":"调整（40 金）","req":{"gold":40},"dsl":"gold-40;upRand2"},{"label":"整理（60 金）","req":{"gold":60},"dsl":"gold-60;remove"},{"label":"全套（90 金）","req":{"gold":90},"dsl":"gold-90;remove;upRand1"},{"label":"揍他","req":null,"dsl":"lhp3"}]},{"act":1,"title":"尼奥的祝福","desc":["重生鲸尼奥给予开局祝福。"],"options":[{"label":"移除一张牌","req":null,"dsl":"remove"},{"label":"转化一张牌","req":null,"dsl":"transform"},{"label":"升级一张牌","req":null,"dsl":"upgrade"},{"label":"金币","req":null,"dsl":"gold100"},{"label":"遗物","req":null,"dsl":"relic"},{"label":"最大生命","req":null,"dsl":"mhp8"}]},{"act":1,"title":"大鱼","desc":["香蕉、甜甜圈与箱子悬在空中。"],"options":[{"label":"香蕉","req":null,"dsl":"healPct33"},{"label":"甜甜圈","req":null,"dsl":"mhp5"},{"label":"箱子","req":null,"dsl":"relic;curse:诅咒·懊悔"}]},{"act":1,"title":"牧师","desc":["流浪牧师收费提供帮助。"],"options":[{"label":"治疗（35 金）","req":{"gold":35},"dsl":"gold-35;healPct25"},{"label":"净化（50 金）","req":{"gold":50},"dsl":"gold-50;remove"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"死者冒险家","desc":["被精英杀死的冒险家，遗物尚存。"],"options":[{"label":"搜索金币","req":null,"dsl":"gold30"},{"label":"搜索遗物","req":null,"dsl":"relic;lhp5"},{"label":"逃跑","req":null,"dsl":"none"}]},{"act":1,"title":"金色神像","desc":["基座上的金神像价值连城，但有陷阱。"],"options":[{"label":"拿走并跑","req":null,"dsl":"relic:金色神像;curse:受伤"},{"label":"拿走并砸","req":null,"dsl":"relic:金色神像;lhpPct25"},{"label":"拿走并躲","req":null,"dsl":"relic:金色神像;mhpPct-8"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"催眠彩色蘑菇","desc":["彩色蘑菇诱惑你吃下。"],"options":[{"label":"踩碎","req":null,"dsl":"evReward:relic;fight60"},{"label":"吃下","req":null,"dsl":"healPct25;curse:寄生"}]},{"act":1,"title":"活体墙","desc":["墙落下困住你，须留一张牌。"],"options":[{"label":"遗忘","req":null,"dsl":"remove"},{"label":"改变","req":null,"dsl":"transform"},{"label":"成长","req":null,"dsl":"upgrade"}]},{"act":1,"title":"废泥怪","desc":["吞了金属废料的泥怪，体内或有遗物。"],"options":[{"label":"伸手进去","req":null,"dsl":"ooze"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"闪光","desc":["温暖光团邀请你进入。"],"options":[{"label":"进入","req":null,"dsl":"upRand2;lhpPct20"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"蛇蛇蛇","desc":["蛇提出一笔交易。"],"options":[{"label":"同意","req":null,"dsl":"gold175;curse:怀疑"},{"label":"拒绝","req":null,"dsl":"none"}]},{"act":1,"title":"黏液世界","desc":["满地黏液与金币。"],"options":[{"label":"收集金币","req":null,"dsl":"gold75;lhp11"},{"label":"不管它","req":null,"dsl":"gold-35"}]},{"act":1,"title":"翼雕像","desc":["带翼雕像可供祈祷或摧毁。"],"options":[{"label":"祈祷","req":null,"dsl":"remove;lhp7"},{"label":"摧毁","req":null,"dsl":"gold65"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"古代文字","desc":["石壁上的古代文字。"],"options":[{"label":"优雅","req":null,"dsl":"remove"},{"label":"朴素","req":null,"dsl":"upBasics"}]},{"act":2,"title":"强化者","desc":["强化者提供实验。"],"options":[{"label":"测试 J.A.X","req":null,"dsl":"gain:J.A.X"},{"label":"成为实验体","req":null,"dsl":"transformN2"},{"label":"摄入诱变剂","req":null,"dsl":"relic:变异力量"}]},{"act":2,"title":"竞技场","desc":["观众渴望鲜血。"],"options":[{"label":"战斗","req":null,"dsl":"evReward:relic;fight80"},{"label":"怯懦","req":null,"dsl":"none"},{"label":"胜利","req":null,"dsl":"evReward:relic;fight120;gold100"}]},{"act":2,"title":"幽灵议会","desc":["幽灵提供幻影之力。"],"options":[{"label":"接受","req":null,"dsl":"gain:幻影x5;mhpPct-50"},{"label":"拒绝","req":null,"dsl":"none"}]},{"act":2,"title":"诅咒之书","desc":["一本诅咒之书，翻页需代价。"],"options":[{"label":"阅读并拿走","req":null,"dsl":"lhp16;relic"},{"label":"阅读并停止","req":null,"dsl":"lhp9"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"遗忘祭坛","desc":["祭坛渴望金神像或牺牲。"],"options":[{"label":"献祭金神像","req":null,"dsl":"loseRelic:金色神像;relic:血腥神像"},{"label":"牺牲","req":null,"dsl":"mhp5;lhpPct25"},{"label":"渎神","req":null,"dsl":"curse:诅咒·腐朽"}]},{"act":2,"title":"比武","desc":["押注一场比武。"],"options":[{"label":"押凶手（50 金）","req":{"gold":50},"dsl":"joust1"},{"label":"押主人（50 金）","req":{"gold":50},"dsl":"joust2"}]},{"act":2,"title":"知颅","desc":["知颅以生命换取答案。"],"options":[{"label":"财富？","req":null,"dsl":"gold90;lhp6"},{"label":"成功？","req":null,"dsl":"gainColorless;lhp6"},{"label":"来点提神的？","req":null,"dsl":"potion;lhp6"},{"label":"怎么离开？","req":null,"dsl":"lhp6"}]},{"act":2,"title":"图书馆","desc":["满架书籍可供阅读或小睡。"],"options":[{"label":"阅读","req":null,"dsl":"evcard20"},{"label":"小睡","req":null,"dsl":"healPct33"}]},{"act":2,"title":"蒙面强盗","desc":["蒙面强盗索要过路费。"],"options":[{"label":"付钱","req":null,"dsl":"loseAllGold"},{"label":"战斗！","req":null,"dsl":"evReward:relic;fight70;gold30"}]},{"act":2,"title":"陵墓","desc":["石棺中或有遗物。"],"options":[{"label":"开棺","req":null,"dsl":"relic;curseHalf:扭动"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"巢穴","desc":["巢穴中有钱与仪式匕首。"],"options":[{"label":"砸抢","req":null,"dsl":"gold99"},{"label":"排队","req":null,"dsl":"gain:仪式匕首;lhp6"}]},{"act":2,"title":"恩洛斯","desc":["恩洛斯想要一件遗物。"],"options":[{"label":"献上","req":null,"dsl":"loseRelicRand;relic:恩洛斯的礼物"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"老乞丐","desc":["老乞丐乞求金币。"],"options":[{"label":"给金币（75 金）","req":{"gold":75},"dsl":"gold-75;remove"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"哀求流浪者","desc":["流浪者哀求施舍。"],"options":[{"label":"给85金","req":null,"dsl":"gold-85;relic"},{"label":"抢劫","req":null,"dsl":"relic;curse:诅咒·羞耻"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"吸血鬼","desc":["吸血鬼提供噬咬之力。"],"options":[{"label":"献祭小血瓶","req":null,"dsl":"loseRelic:小血瓶;removeStrikes;gain:噬咬x5"},{"label":"接受","req":null,"dsl":"removeStrikes;gain:噬咬x5;mhpPct-30"},{"label":"拒绝","req":null,"dsl":"none"}]},{"act":3,"title":"坠落","desc":["你在坠落中须舍弃一张牌。"],"options":[{"label":"落地","req":null,"dsl":"loseRandType:skl"},{"label":"引导","req":null,"dsl":"loseRandType:pwr"},{"label":"打击","req":null,"dsl":"loseRandType:atk"}]},{"act":3,"title":"心智绽放","desc":["心智绽放给出抉择。"],"options":[{"label":"我是战争","req":null,"dsl":"evReward:relic;fight200;gold50"},{"label":"我是清醒","req":null,"dsl":"upAllDeck;noheal"},{"label":"我是富有","req":null,"dsl":"gold999;curse:凡庸;curse:凡庸"},{"label":"我是健康","req":null,"dsl":"healPct100;curse:怀疑"}]},{"act":3,"title":"摩艾石像","desc":["巨大石像张口以待。"],"options":[{"label":"跳进去","req":null,"dsl":"healPct100;mhpPct-12"},{"label":"献祭金神像","req":null,"dsl":"gold333;loseRelic:金色神像"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"神秘球体","desc":["球体中封存着战斗与宝藏。"],"options":[{"label":"打开球体","req":null,"dsl":"evReward:relic;fight90;gold50"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"秘密传送门","desc":["传送门直通本幕 BOSS。"],"options":[{"label":"进入传送门","req":null,"dsl":"portal"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"感官之石","desc":["石头唤起回忆，代价递增。"],"options":[{"label":"回忆1","req":null,"dsl":"gainColorless"},{"label":"回忆2","req":null,"dsl":"gainColorlessx2;lhp5"},{"label":"回忆3","req":null,"dsl":"gainColorlessx3;lhp10"}]},{"act":3,"title":"红面具之墓","desc":["红面具之墓索要全部金币。"],"options":[{"label":"戴上面具","req":null,"dsl":"gold222"},{"label":"献上全部金币","req":null,"dsl":"loseAllGold;relic:红面具"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"蜿蜒回廊","desc":["回廊扭曲，低语不断。"],"options":[{"label":"拥抱疯狂","req":null,"dsl":"gain:疯狂x2;lhpPct12"},{"label":"继续前进","req":null,"dsl":"curse:扭动;healPct25"},{"label":"原路返回","req":null,"dsl":"lhpPct5"}]},{"act":4,"title":"最后的营火","desc":["登顶前最后一处火光。"],"options":[{"label":"休息","req":null,"dsl":"healPct30"},{"label":"锻造","req":null,"dsl":"upgrade"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"混沌香气","desc":["花香与腐朽交织，世界在你眼前扭曲。"],"options":[{"label":"放手","req":null,"dsl":"transform"},{"label":"保持控制","req":null,"dsl":"upgrade"}]},{"act":1,"title":"拜尔多尼斯巢","desc":["被遗弃的巢里躺着一枚发光的蛋。"],"options":[{"label":"吃掉蛋","req":null,"dsl":"mhp7"},{"label":"带走蛋","req":null,"dsl":"gain:拜尔多尼斯蛋"}]},{"act":1,"title":"茂密植被","desc":["蕨类与藤蔓缠住去路，疲惫袭来。"],"options":[{"label":"休息","req":null,"dsl":"healPct30"},{"label":"继续跋涉","req":null,"dsl":"gold80;lhp8"}]},{"act":1,"title":"丛林迷宫","desc":["冒险者邀你共探迷宫，或独吞宝藏。"],"options":[{"label":"合作","req":null,"dsl":"gold50"},{"label":"单独探索","req":null,"dsl":"gold150;lhp18"}]},{"act":1,"title":"光辉唱诗班","desc":["发光的唱诗班以祝福换取祭品。"],"options":[{"label":"祭品（40 金）","req":{"gold":40},"dsl":"gold-40;mhp5"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"变形林地","desc":["林地不断变形，提供蜕变或稳定。"],"options":[{"label":"蜕变","req":null,"dsl":"transform"},{"label":"稳定","req":null,"dsl":"upgrade"}]},{"act":1,"title":"蓝宝石种子","desc":["发光的种子提供治愈与强化。"],"options":[{"label":"培育","req":null,"dsl":"hp12;upRand1"},{"label":"永久附魔","req":null,"dsl":"upRand2"}]},{"act":1,"title":"真理石板","desc":["石板上的铭文可以解读，也可以粉碎。"],"options":[{"label":"解读","req":null,"dsl":"mhp-3;upRand1"},{"label":"粉碎","req":null,"dsl":"hp20"},{"label":"解读全部","req":null,"dsl":"mhp-40;upAll"}]},{"act":1,"title":"不安营地","desc":["威胁之树下的营火，休息但有代价。"],"options":[{"label":"休息","req":null,"dsl":"healPct30;curse"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"泉源","desc":["清泉可净化污秽，或装瓶带走。"],"options":[{"label":"净化","req":null,"dsl":"removeCurse"},{"label":"装瓶","req":null,"dsl":"potion"}]},{"act":1,"title":"低语树洞","desc":["树洞低语，提供交易或转化。"],"options":[{"label":"交易（25 金）","req":{"gold":25},"dsl":"gold-25;gainColorless"},{"label":"转化","req":null,"dsl":"transform"}]},{"act":1,"title":"木雕","desc":["三尊图腾各提供一次强化。"],"options":[{"label":"打击雕刻","req":null,"dsl":"upgrade"},{"label":"防御雕刻","req":null,"dsl":"upgrade"},{"label":"技能雕刻","req":null,"dsl":"upgrade"}]},{"act":1,"title":"深渊浴池","desc":["变色热水池冒着蒸汽。"],"options":[{"label":"克制","req":null,"dsl":"hp10"},{"label":"浸入","req":null,"dsl":"mhp2;lhp3"}]},{"act":1,"title":"光暗之门","desc":["一明一暗两扇门。"],"options":[{"label":"暗门","req":null,"dsl":"remove"},{"label":"光门","req":null,"dsl":"upRand2"}]},{"act":1,"title":"溺亡灯塔","desc":["下沉的灯塔发出反光。"],"options":[{"label":"装瓶","req":null,"dsl":"potion:发光水"},{"label":"攀爬","req":null,"dsl":"relic:菲涅尔透镜;mhp-13"}]},{"act":1,"title":"无尽传送带","desc":["多臂厨师不停备餐，每份 40 金。"],"options":[{"label":"观察厨师","req":null,"dsl":"upRand1"},{"label":"进食（40 金）","req":{"gold":40},"dsl":"gold-40;hp12"}]},{"act":1,"title":"拳击赛","desc":["两个拳击构造体互殴，中间有遗物。"],"options":[{"label":"偷走遗物","req":null,"dsl":"relic;curse"},{"label":"加入战斗","req":null,"dsl":"evReward:relic;fight60"}]},{"act":1,"title":"旋转漩涡","desc":["漩涡翻涌着奇怪能量。"],"options":[{"label":"潜入","req":null,"dsl":"gold60;lhp6"},{"label":"掠过","req":null,"dsl":"hp8"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"沉没雕像","desc":["石像持剑守着宝藏。"],"options":[{"label":"取剑与宝","req":null,"dsl":"relic;gold40"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"沉没宝库","desc":["两箱一金钥，深箱明显被诅咒。"],"options":[{"label":"小箱","req":null,"dsl":"gold60"},{"label":"大箱","req":null,"dsl":"gold330;curse:贪婪"}]},{"act":1,"title":"垃圾堆","desc":["废弃之物中或藏珍宝。"],"options":[{"label":"翻找","req":null,"dsl":"gainColorless"},{"label":"深挖","req":null,"dsl":"relic;lhp5"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"浸水书房","desc":["被淹的图书馆里有附魔文具。"],"options":[{"label":"研读","req":null,"dsl":"upgrade"},{"label":"装瓶","req":null,"dsl":"potion"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"合并者","desc":["六臂巨人要把你的牌合并！"],"options":[{"label":"合并打击","req":null,"dsl":"removeN2;gain:究极打击"},{"label":"合并防御","req":null,"dsl":"removeN2;gain:究极防御"}]},{"act":2,"title":"灭虫者","desc":["壮汉传授灭虫技巧。"],"options":[{"label":"学灭绝","req":null,"dsl":"gain:灭绝"},{"label":"学碾碎","req":null,"dsl":"gain:碾碎"}]},{"act":2,"title":"彩色哲学家","desc":["三色雕像争论哪种颜色最好。"],"options":[{"label":"蓝","req":null,"dsl":"gain3:defect"},{"label":"红","req":null,"dsl":"gain3:iron"},{"label":"粉","req":null,"dsl":"gain3:necro"},{"label":"橙","req":null,"dsl":"gain3:regent"},{"label":"绿","req":null,"dsl":"gain3:silent"},{"label":"平等","req":null,"dsl":"relic:棱彩碎片"}]},{"act":2,"title":"巨花","desc":["骨山巨花，中心有花粉团。"],"options":[{"label":"采蜜","req":null,"dsl":"gold35"},{"label":"深入","req":null,"dsl":"lhp5;relic"}]},{"act":2,"title":"人形坑洞","desc":["田野里有人形坑，其一与你吻合。"],"options":[{"label":"躺入","req":null,"dsl":"upgrade"},{"label":"抗拒","req":null,"dsl":"removeN2;curse:凡庸"}]},{"act":2,"title":"受侵自动机","desc":["死机器人中一台核心微光。"],"options":[{"label":"研究","req":null,"dsl":"gainPower"},{"label":"触碰核心","req":null,"dsl":"gainZero"}]},{"act":2,"title":"迷失灵光","desc":["微弱灵光可捕捉或跟随。"],"options":[{"label":"捕捉","req":null,"dsl":"potion"},{"label":"跟随","req":null,"dsl":"gold70;lhp6"}]},{"act":2,"title":"灵魂嫁接","desc":["灵体愿与你融合或被驱逐。"],"options":[{"label":"融合","req":null,"dsl":"relic:遗忘之魂"},{"label":"驱逐","req":null,"dsl":"hp10"}]},{"act":2,"title":"禅织者","desc":["织者提供三档服务。"],"options":[{"label":"基础（30 金）","req":{"gold":30},"dsl":"gold-30;upgrade"},{"label":"进阶（60 金）","req":{"gold":60},"dsl":"gold-60;upRand2"},{"label":"大师（90 金）","req":{"gold":90},"dsl":"gold-90;relic"}]},{"act":3,"title":"训练假人","desc":["假人三档难度，三回合内击倒。"],"options":[{"label":"档位1","req":null,"dsl":"evReward:potion;fight75"},{"label":"档位2","req":null,"dsl":"evReward:up2;fight150"},{"label":"档位3","req":null,"dsl":"evReward:relic;fight300"}]},{"act":3,"title":"遗忘者之墓","desc":["蓝焰坟墓里战士之魂不安。"],"options":[{"label":"接纳灵魂","req":null,"dsl":"relic:遗忘之魂"},{"label":"以真相面对","req":null,"dsl":"curse;upgrade"}]},{"act":3,"title":"想吃蘑菇","desc":["营地里煮着美味蘑菇。"],"options":[{"label":"大蘑菇","req":null,"dsl":"hp15;curse"},{"label":"香蘑菇","req":null,"dsl":"hp8;upRand1"}]},{"act":3,"title":"镜像","desc":["镜中倒影自行移动。"],"options":[{"label":"对视","req":null,"dsl":"upgrade"},{"label":"打碎","req":null,"dsl":"gold50;lhp5"}]},{"act":3,"title":"圆桌茶会","desc":["茶会客人提供款待或挑战。"],"options":[{"label":"喝茶","req":null,"dsl":"hp10"},{"label":"接受挑战","req":null,"dsl":"evReward:relic;fight80"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"审判","desc":["法庭上你作为裁决者。"],"options":[{"label":"悔悟","req":null,"dsl":"removeCurse;lhp5"},{"label":"罪责","req":null,"dsl":"gold80;curse"}]},{"act":3,"title":"修补时间","desc":["工坊里可定制一张牌。"],"options":[{"label":"定制","req":null,"dsl":"evcard3"}]},{"act":0,"title":"脑蛭","desc":["脑蛭刺痛：共享知识？"],"options":[{"label":"共享知识","req":null,"dsl":"evcard5"},{"label":"扯掉蛭","req":null,"dsl":"lhp5;gainColorless"}]},{"act":0,"title":"水晶球","desc":["占卜师要你签免责书。"],"options":[{"label":"付费（75 金）","req":{"gold":75},"dsl":"gold-75;divine3"},{"label":"分期","req":null,"dsl":"curse:债务;divine6"}]},{"act":0,"title":"玩偶房","desc":["满屋玩偶各自藏着遗物。"],"options":[{"label":"细看（失15血）","req":null,"dsl":"lhp15;relic"},{"label":"随机拿","req":null,"dsl":"relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"药水信使","desc":["信使背着药水。"],"options":[{"label":"买（30 金）","req":{"gold":30},"dsl":"gold-30;potion:劣质药水"},{"label":"帮忙","req":null,"dsl":"potion"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"长者兰维德","desc":["长者以遗物换祭品。"],"options":[{"label":"祭品（80 金）","req":{"gold":80},"dsl":"gold-80;relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"遗物商人","desc":["商人可换一件遗物。"],"options":[{"label":"交换","req":null,"dsl":"relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"奶酪房","desc":["满屋奶酪！"],"options":[{"label":"吃","req":null,"dsl":"evcard2"},{"label":"搜寻","req":null,"dsl":"relic:被选中的奶酪"}]},{"act":0,"title":"自助书","desc":["《征服尖塔三法》沾血的手抄本。","三章分别对应攻击牌、技能牌与能力牌。"],"options":[{"label":"读下封底 · 攻击牌附魔「锋利」","req":{"type":"atk"},"dsl":"enchant:锋利:atk"},{"label":"随便读一段 · 技能牌附魔「灵巧」","req":{"type":"skl"},"dsl":"enchant:灵巧:skl"},{"label":"读完整本书 · 能力牌附魔「迅速」","req":{"type":"pwr"},"dsl":"enchant:迅速:pwr"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"滑桥","desc":["危桥可紧抓或放手一搏。"],"options":[{"label":"紧抓","req":null,"dsl":"lhp6"},{"label":"放手","req":null,"dsl":"gold60;curse"}]},{"act":0,"title":"万古之石","desc":["古石有两种仪式。"],"options":[{"label":"仪式一","req":null,"dsl":"mhp5;lhp5"},{"label":"仪式二","req":null,"dsl":"upRand2;curse"}]},{"act":0,"title":"共生体","desc":["活体组织可结合或烧掉。"],"options":[{"label":"结合","req":null,"dsl":"upgrade"},{"label":"烧掉","req":null,"dsl":"hp10;removeCurse"}]},{"act":0,"title":"茶道","desc":["茶铺三种茶。"],"options":[{"label":"清茶","req":null,"dsl":"hp8"},{"label":"甜茶","req":null,"dsl":"gold30"},{"label":"浓茶","req":null,"dsl":"upgrade"}]},{"act":0,"title":"旺戈商店","desc":["古怪商店与神秘盒。"],"options":[{"label":"买药水（40 金）","req":{"gold":40},"dsl":"gold-40;potion"},{"label":"神秘盒（60 金）","req":{"gold":60},"dsl":"gold-60;relic;curse"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"传说成真","desc":["神话发现可引路或即时奖励。"],"options":[{"label":"引路","req":null,"dsl":"relic:宝藏地图"},{"label":"即时奖励","req":null,"dsl":"gold100"}]},{"act":0,"title":"二选一","desc":["金币与带代价的遗物。"],"options":[{"label":"金币","req":null,"dsl":"gold80"},{"label":"遗物","req":null,"dsl":"relic;curse"}]},{"act":0,"title":"附魔工坊","desc":["一位附魔师愿为你的卡牌注入魔力。"],"options":[{"label":"锋利 · 伤害+3","req":null,"dsl":"enchant:锋利"},{"label":"灵巧 · 格挡+2","req":null,"dsl":"enchant:灵巧"},{"label":"蛇行 · 费用随机0-3","req":null,"dsl":"enchant:蛇行"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"魔匠熔炉","desc":["熔炉中翻腾着各色魔力。"],"options":[{"label":"华彩 · 首打重放（可叠加）","req":null,"dsl":"enchant:华彩"},{"label":"动量 · 每次打出+5伤害","req":null,"dsl":"enchant:动量"},{"label":"腐化 · 伤害+50%但失2血","req":null,"dsl":"enchant:腐化"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"秘法书库","desc":["古老的附魔典籍摊开在桌上。"],"options":[{"label":"注能 · 战初自动打出","req":null,"dsl":"enchant:注能"},{"label":"稳定 · 保留","req":null,"dsl":"enchant:稳定"},{"label":"播种 · 首打+1能量","req":null,"dsl":"enchant:播种"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"幽光祭坛","desc":["幽光在卡牌上流转，赐予奇异特性。"],"options":[{"label":"本能 · 伤害翻倍","req":null,"dsl":"enchant:本能"},{"label":"王室认证 · 固有与保留","req":null,"dsl":"enchant:王室认证"},{"label":"墨影 · 全场虚弱","req":null,"dsl":"enchant:墨影"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"余烬之匣","desc":["匣中盛着仍在燃烧的余烬。"],"options":[{"label":"余烬 · 0费伤害+3","req":null,"dsl":"enchant:特兹卡塔拉的余烬"},{"label":"活力 · 首打+8伤害","req":null,"dsl":"enchant:活力"},{"label":"涡旋 · 重放1","req":null,"dsl":"enchant:涡旋"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"灵魂织机","desc":["织机以灵魂为线，为卡牌编织新性质。"],"options":[{"label":"灵魂之力 · 失去消耗","req":null,"dsl":"enchant:灵魂之力"},{"label":"黏糊 · 格挡永久增长","req":null,"dsl":"enchant:黏糊"},{"label":"沉眠精华 · 手中降费","req":null,"dsl":"enchant:沉眠精华"},{"label":"迅速 · 首打抽牌","req":null,"dsl":"enchant:迅速"},{"label":"完美契合 · 洗回置顶","req":null,"dsl":"enchant:完美契合"},{"label":"伶俐 · 打出得格挡","req":null,"dsl":"enchant:伶俐"},{"label":"克隆 · 可复制","req":null,"dsl":"enchant:克隆"},{"label":"离开","req":null,"dsl":"none"}]}].map(function(e){return EV(e.act,e.title,e.desc,e.options.map(function(o){return [o.label,o.req,o.dsl];}));});
+var EVENTS = [{"act":0,"title":"给自己的纸条","desc":["一张写给自己笔迹的纸条，夹着一张牌。"],"options":[{"label":"取走并留下","req":null,"dsl":"gainRand1"},{"label":"忽略","req":null,"dsl":"none"}]},{"act":0,"title":"篝火精灵","desc":["围着篝火跳舞的小精灵想要你的一张牌。"],"options":[{"label":"献祭诅咒","req":null,"dsl":"removeCurse"},{"label":"献祭普通牌","req":null,"dsl":"remove;hp5"},{"label":"献祭罕见牌","req":null,"dsl":"remove;healPct100"},{"label":"献祭稀有牌","req":null,"dsl":"remove;healPct100;mhp10"}]},{"act":0,"title":"神圣之泉","desc":["清泉可洗去一切诅咒。"],"options":[{"label":"饮用","req":null,"dsl":"purgeCurses"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"复制祭坛","desc":["祭坛可复制你的一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"dupCard"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"金色神龛","desc":["金光闪闪的神龛。"],"options":[{"label":"祈祷","req":null,"dsl":"gold100"},{"label":"渎神","req":null,"dsl":"gold275;curse:诅咒·懊悔"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"实验室","desc":["满桌药水可供搜刮。"],"options":[{"label":"搜索","req":null,"dsl":"potion;potion;potion"}]},{"act":0,"title":"配对记忆","desc":["翻牌配对，配对的牌加入牌组。"],"options":[{"label":"玩","req":null,"dsl":"gainRand2;curse"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"不祥锻炉","desc":["散发不祥热气的锻炉。"],"options":[{"label":"锻造","req":null,"dsl":"upgrade"},{"label":"翻找","req":null,"dsl":"relic;curse:诅咒·疼痛"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"净化祭坛","desc":["祭坛可移除一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"remove"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"转化祭坛","desc":["祭坛可转化一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"transform"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"升级神龛","desc":["神龛可升级一张牌。"],"options":[{"label":"祈祷","req":null,"dsl":"upgrade"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"再会！","desc":["欢快的旧识想和你交易。"],"options":[{"label":"给药水（消耗 1 瓶）","req":{"potion":1},"dsl":"relic;losePotion"},{"label":"给金币（50+）","req":{"gold":50},"dsl":"gold-50;relic"},{"label":"给牌（随机失去一张）","req":null,"dsl":"removeRand;relic"},{"label":"攻击","req":null,"dsl":"none"}]},{"act":0,"title":"变化之轮","desc":["必须转动一次命运之轮。"],"options":[{"label":"转动","req":null,"dsl":"wheel"}]},{"act":0,"title":"蓝衣女子","desc":["蓝衣女子出售药水。"],"options":[{"label":"买1瓶（20 金）","req":{"gold":20},"dsl":"gold-20;potion"},{"label":"买2瓶（30 金）","req":{"gold":30},"dsl":"gold-30;potion;potion"},{"label":"买3瓶（40 金）","req":{"gold":40},"dsl":"gold-40;potion;potion;potion"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"面具商人","desc":["持面具的怪人提供交易。"],"options":[{"label":"触摸","req":null,"dsl":"lhpPct10;gold75"},{"label":"交易（75 金）","req":{"gold":75},"dsl":"gold-75;relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"面具商人","desc":["持面具的怪人提供交易。"],"options":[{"label":"触摸","req":null,"dsl":"lhpPct10;gold75"},{"label":"交易（75 金）","req":{"gold":75},"dsl":"gold-75;relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"尖塔设计师","desc":["衣着滑稽的设计师提供收费服务。"],"options":[{"label":"调整（40 金）","req":{"gold":40},"dsl":"gold-40;upRand2"},{"label":"整理（60 金）","req":{"gold":60},"dsl":"gold-60;remove"},{"label":"全套（90 金）","req":{"gold":90},"dsl":"gold-90;remove;upRand1"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"尖塔设计师","desc":["衣着滑稽的设计师提供收费服务。"],"options":[{"label":"调整（40 金）","req":{"gold":40},"dsl":"gold-40;upRand2"},{"label":"整理（60 金）","req":{"gold":60},"dsl":"gold-60;remove"},{"label":"全套（90 金）","req":{"gold":90},"dsl":"gold-90;remove;upRand1"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"尼奥的祝福","desc":["重生鲸尼奥给予开局祝福。"],"options":[{"label":"移除一张牌","req":null,"dsl":"remove"},{"label":"转化一张牌","req":null,"dsl":"transform"},{"label":"升级一张牌","req":null,"dsl":"upgrade"},{"label":"金币","req":null,"dsl":"gold100"},{"label":"遗物","req":null,"dsl":"relic"},{"label":"最大生命","req":null,"dsl":"mhp8"}]},{"act":1,"title":"大鱼","desc":["香蕉、甜甜圈与箱子悬在空中。"],"options":[{"label":"香蕉","req":null,"dsl":"healPct33"},{"label":"甜甜圈","req":null,"dsl":"mhp5"},{"label":"箱子","req":null,"dsl":"relic;curse:诅咒·懊悔"}]},{"act":1,"title":"牧师","desc":["流浪牧师收费提供帮助。"],"options":[{"label":"治疗（35 金）","req":{"gold":35},"dsl":"gold-35;healPct25"},{"label":"净化（50 金）","req":{"gold":50},"dsl":"gold-50;remove"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"死者冒险家","desc":["被精英杀死的冒险家，遗物尚存。"],"options":[{"label":"搜索金币","req":null,"dsl":"gold30"},{"label":"搜索遗物","req":null,"dsl":"relic;lhp5"},{"label":"逃跑","req":null,"dsl":"none"}]},{"act":1,"title":"金色神像","desc":["基座上的金神像价值连城，但有陷阱。"],"options":[{"label":"拿走并跑","req":null,"dsl":"relic:金色神像;curse:受伤"},{"label":"拿走并砸","req":null,"dsl":"relic:金色神像;lhpPct25"},{"label":"拿走并躲","req":null,"dsl":"relic:金色神像;mhpPct-8"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"催眠彩色蘑菇","desc":["彩色蘑菇诱惑你吃下。"],"options":[{"label":"踩碎","req":null,"dsl":"evReward:relic;fight60"},{"label":"吃下","req":null,"dsl":"healPct25;curse:寄生"}]},{"act":1,"title":"活体墙","desc":["墙落下困住你，须留一张牌。"],"options":[{"label":"遗忘","req":null,"dsl":"remove"},{"label":"改变","req":null,"dsl":"transform"},{"label":"成长","req":null,"dsl":"upgrade"}]},{"act":1,"title":"废泥怪","desc":["吞了金属废料的泥怪，体内或有遗物。"],"options":[{"label":"伸手进去","req":null,"dsl":"ooze"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"闪光","desc":["温暖光团邀请你进入。"],"options":[{"label":"进入","req":null,"dsl":"upRand2;lhpPct20"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"蛇蛇蛇","desc":["蛇提出一笔交易。"],"options":[{"label":"同意","req":null,"dsl":"gold175;curse:怀疑"},{"label":"拒绝","req":null,"dsl":"none"}]},{"act":1,"title":"黏液世界","desc":["满地黏液与金币。"],"options":[{"label":"收集金币","req":null,"dsl":"gold75;lhp11"},{"label":"不管它","req":null,"dsl":"gold-35"}]},{"act":1,"title":"翼雕像","desc":["带翼雕像可供祈祷或摧毁。"],"options":[{"label":"祈祷","req":null,"dsl":"remove;lhp7"},{"label":"摧毁","req":null,"dsl":"gold65"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"古代文字","desc":["石壁上的古代文字。"],"options":[{"label":"优雅","req":null,"dsl":"remove"},{"label":"朴素","req":null,"dsl":"upBasics"}]},{"act":2,"title":"强化者","desc":["强化者提供实验。"],"options":[{"label":"测试 J.A.X","req":null,"dsl":"gain:J.A.X"},{"label":"成为实验体","req":null,"dsl":"transformN2"},{"label":"摄入诱变剂","req":null,"dsl":"relic:变异力量"}]},{"act":2,"title":"竞技场","desc":["观众渴望鲜血。"],"options":[{"label":"战斗","req":null,"dsl":"evReward:relic;fight80"},{"label":"怯懦","req":null,"dsl":"none"},{"label":"胜利","req":null,"dsl":"evReward:relic;fight120;gold100"}]},{"act":2,"title":"幽灵议会","desc":["幽灵提供幻影之力。"],"options":[{"label":"接受","req":null,"dsl":"gain:幻影x5;mhpPct-50"},{"label":"拒绝","req":null,"dsl":"none"}]},{"act":2,"title":"诅咒之书","desc":["一本诅咒之书，翻页需代价。"],"options":[{"label":"阅读并拿走","req":null,"dsl":"lhp16;relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"遗忘祭坛","desc":["祭坛渴望金神像或牺牲。"],"options":[{"label":"献祭金神像","req":{"relic":"金色神像"},"dsl":"loseRelic:金色神像;relic:血腥神像"},{"label":"牺牲","req":null,"dsl":"mhp5;lhpPct25"},{"label":"渎神","req":null,"dsl":"curse:诅咒·腐朽"}]},{"act":2,"title":"比武","desc":["押注一场比武。"],"options":[{"label":"押凶手（50 金）","req":{"gold":50},"dsl":"joust1"},{"label":"押主人（50 金）","req":{"gold":50},"dsl":"joust2"}]},{"act":2,"title":"知颅","desc":["知颅以生命换取答案。"],"options":[{"label":"财富？","req":null,"dsl":"gold90;lhp6"},{"label":"成功？","req":null,"dsl":"gainColorless;lhp6"},{"label":"来点提神的？","req":null,"dsl":"potion;lhp6"},{"label":"怎么离开？","req":null,"dsl":"none"}]},{"act":2,"title":"图书馆","desc":["满架书籍可供阅读或小睡。"],"options":[{"label":"阅读","req":null,"dsl":"evcard20"},{"label":"小睡","req":null,"dsl":"healPct33"}]},{"act":2,"title":"蒙面强盗","desc":["蒙面强盗索要过路费。"],"options":[{"label":"付钱","req":null,"dsl":"loseAllGold"},{"label":"战斗！","req":null,"dsl":"evReward:relic;fight70;gold30"}]},{"act":2,"title":"陵墓","desc":["石棺中或有遗物。"],"options":[{"label":"开棺","req":null,"dsl":"relic;curseHalf:扭动"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"巢穴","desc":["巢穴中有钱与仪式匕首。"],"options":[{"label":"砸抢","req":null,"dsl":"gold99"},{"label":"排队","req":null,"dsl":"gain:仪式匕首;lhp6"}]},{"act":2,"title":"恩洛斯","desc":["恩洛斯想要一件遗物。"],"options":[{"label":"献上","req":null,"dsl":"loseRelicRand;relic:恩洛斯的礼物"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"老乞丐","desc":["老乞丐乞求金币。"],"options":[{"label":"给金币（75 金）","req":{"gold":75},"dsl":"gold-75;remove"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"哀求流浪者","desc":["流浪者哀求施舍。"],"options":[{"label":"给85金","req":null,"dsl":"gold-85;relic"},{"label":"抢劫","req":null,"dsl":"relic;curse:诅咒·羞耻"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"吸血鬼","desc":["吸血鬼提供噬咬之力。"],"options":[{"label":"献祭小血瓶","req":{"relic":"小血瓶"},"dsl":"loseRelic:小血瓶;removeStrikes;gain:噬咬x5"},{"label":"接受","req":null,"dsl":"removeStrikes;gain:噬咬x5;mhpPct-30"},{"label":"拒绝","req":null,"dsl":"none"}]},{"act":3,"title":"坠落","desc":["你在坠落中须舍弃一张牌。"],"options":[{"label":"落地","req":null,"dsl":"loseRandType:skl"},{"label":"引导","req":null,"dsl":"loseRandType:pwr"},{"label":"打击","req":null,"dsl":"loseRandType:atk"}]},{"act":3,"title":"心智绽放","desc":["心智绽放给出抉择。"],"options":[{"label":"我是战争","req":null,"dsl":"evReward:relic;fight200;gold50"},{"label":"我是清醒","req":null,"dsl":"upAllDeck;noheal"},{"label":"我是富有","req":null,"dsl":"gold999;curse:凡庸;curse:凡庸"},{"label":"我是健康","req":null,"dsl":"healPct100;curse:怀疑"}]},{"act":3,"title":"摩艾石像","desc":["巨大石像张口以待。"],"options":[{"label":"跳进去","req":null,"dsl":"healPct100;mhpPct-12"},{"label":"献祭金神像","req":{"relic":"金色神像"},"dsl":"gold333;loseRelic:金色神像"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"神秘球体","desc":["球体中封存着战斗与宝藏。"],"options":[{"label":"打开球体","req":null,"dsl":"evReward:relic;fight90;gold50"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"秘密传送门","desc":["传送门直通本幕 BOSS。"],"options":[{"label":"进入传送门","req":null,"dsl":"portal"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"感官之石","desc":["石头唤起回忆，代价递增。"],"options":[{"label":"回忆1","req":null,"dsl":"gainColorless"},{"label":"回忆2","req":null,"dsl":"gainColorlessx2;lhp5"},{"label":"回忆3","req":null,"dsl":"gainColorlessx3;lhp10"}]},{"act":3,"title":"红面具之墓","desc":["红面具之墓索要全部金币。"],"options":[{"label":"戴上面具","req":{"hp":15},"dsl":"gold222;lhp10"},{"label":"献上全部金币","req":null,"dsl":"loseAllGold;relic:红面具"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"蜿蜒回廊","desc":["回廊扭曲，低语不断。"],"options":[{"label":"拥抱疯狂","req":null,"dsl":"gain:疯狂x2;lhpPct12"},{"label":"继续前进","req":null,"dsl":"curse:扭动;healPct25"},{"label":"原路返回","req":null,"dsl":"lhpPct5"}]},{"act":4,"title":"最后的营火","desc":["登顶前最后一处火光。"],"options":[{"label":"休息","req":null,"dsl":"healPct30"},{"label":"锻造","req":null,"dsl":"upgrade"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"混沌香气","desc":["花香与腐朽交织，世界在你眼前扭曲。"],"options":[{"label":"放手","req":null,"dsl":"transform"},{"label":"保持控制","req":null,"dsl":"upgrade"}]},{"act":1,"title":"拜尔多尼斯巢","desc":["被遗弃的巢里躺着一枚发光的蛋。"],"options":[{"label":"吃掉蛋","req":null,"dsl":"mhp7"},{"label":"带走蛋","req":null,"dsl":"gain:拜尔多尼斯蛋"}]},{"act":1,"title":"茂密植被","desc":["蕨类与藤蔓缠住去路，疲惫袭来。"],"options":[{"label":"休息","req":null,"dsl":"healPct30"},{"label":"继续跋涉","req":null,"dsl":"gold80;lhp8"}]},{"act":1,"title":"丛林迷宫","desc":["冒险者邀你共探迷宫，或独吞宝藏。"],"options":[{"label":"合作","req":null,"dsl":"gold50"},{"label":"单独探索","req":null,"dsl":"gold150;lhp18"}]},{"act":1,"title":"光辉唱诗班","desc":["发光的唱诗班以祝福换取祭品。"],"options":[{"label":"祭品（40 金）","req":{"gold":40},"dsl":"gold-40;mhp5"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"变形林地","desc":["林地不断变形，提供蜕变或稳定。"],"options":[{"label":"蜕变","req":null,"dsl":"transform"},{"label":"稳定","req":null,"dsl":"upgrade"}]},{"act":1,"title":"蓝宝石种子","desc":["发光的种子提供治愈与强化。"],"options":[{"label":"培育","req":null,"dsl":"hp12;upRand1"},{"label":"永久附魔","req":null,"dsl":"upRand2"}]},{"act":1,"title":"真理石板","desc":["石板上的铭文可以解读，也可以粉碎。"],"options":[{"label":"解读","req":null,"dsl":"mhp-3;upRand1"},{"label":"粉碎","req":null,"dsl":"hp20"},{"label":"解读全部","req":null,"dsl":"mhp-40;upAll"}]},{"act":1,"title":"不安营地","desc":["威胁之树下的营火，休息但有代价。"],"options":[{"label":"休息","req":null,"dsl":"healPct30;curse"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"泉源","desc":["清泉可净化污秽，或装瓶带走。"],"options":[{"label":"净化","req":null,"dsl":"removeCurse"},{"label":"装瓶","req":null,"dsl":"potion"}]},{"act":1,"title":"低语树洞","desc":["树洞低语，提供交易或转化。"],"options":[{"label":"交易（25 金）","req":{"gold":25},"dsl":"gold-25;gainColorless"},{"label":"转化","req":null,"dsl":"transform"}]},{"act":1,"title":"木雕","desc":["三尊图腾各提供一次强化。"],"options":[{"label":"攻击雕刻","req":null,"dsl":"upgrade:atk"},{"label":"技能雕刻","req":null,"dsl":"upgrade:skl"},{"label":"能力雕刻","req":null,"dsl":"upgrade:pwr"}]},{"act":1,"title":"深渊浴池","desc":["变色热水池冒着蒸汽。"],"options":[{"label":"克制","req":null,"dsl":"hp10"},{"label":"浸入","req":null,"dsl":"mhp2;lhp3"}]},{"act":1,"title":"光暗之门","desc":["一明一暗两扇门。"],"options":[{"label":"暗门","req":null,"dsl":"remove"},{"label":"光门","req":null,"dsl":"upRand2"}]},{"act":1,"title":"溺亡灯塔","desc":["下沉的灯塔发出反光。"],"options":[{"label":"装瓶","req":null,"dsl":"potion:发光水"},{"label":"攀爬","req":null,"dsl":"relic:菲涅尔透镜;mhp-13"}]},{"act":1,"title":"无尽传送带","desc":["多臂厨师不停备餐，每份 40 金。"],"options":[{"label":"观察厨师","req":null,"dsl":"upRand1"},{"label":"进食（40 金）","req":{"gold":40},"dsl":"gold-40;hp12"}]},{"act":1,"title":"拳击赛","desc":["两个拳击构造体互殴，中间有遗物。"],"options":[{"label":"偷走遗物","req":null,"dsl":"relic;curse"},{"label":"加入战斗","req":null,"dsl":"evReward:relic;fight60"}]},{"act":1,"title":"旋转漩涡","desc":["漩涡翻涌着奇怪能量。"],"options":[{"label":"潜入","req":null,"dsl":"gold60;lhp6"},{"label":"掠过","req":null,"dsl":"hp8"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"沉没雕像","desc":["石像持剑守着宝藏。"],"options":[{"label":"取剑与宝","req":{"hp":10},"dsl":"lhp8;relic;gold40"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"沉没宝库","desc":["两箱一金钥，深箱明显被诅咒。"],"options":[{"label":"小箱","req":null,"dsl":"gold60"},{"label":"大箱","req":null,"dsl":"gold330;curse:贪婪"}]},{"act":1,"title":"垃圾堆","desc":["废弃之物中或藏珍宝。"],"options":[{"label":"翻找","req":null,"dsl":"gainColorless"},{"label":"深挖","req":null,"dsl":"relic;lhp5"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"浸水书房","desc":["被淹的图书馆里有附魔文具。"],"options":[{"label":"研读","req":null,"dsl":"upgrade"},{"label":"装瓶","req":null,"dsl":"potion"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"合并者","desc":["六臂巨人要把你的牌合并！"],"options":[{"label":"合并打击","req":null,"dsl":"removeN2;gain:究极打击"},{"label":"合并防御","req":null,"dsl":"removeN2;gain:究极防御"}]},{"act":2,"title":"灭虫者","desc":["壮汉传授灭虫技巧。"],"options":[{"label":"学灭绝","req":null,"dsl":"gain:灭绝"},{"label":"学碾碎","req":null,"dsl":"gain:碾碎"}]},{"act":2,"title":"彩色哲学家","desc":["三色雕像争论哪种颜色最好。"],"options":[{"label":"蓝","req":null,"dsl":"gain3:defect"},{"label":"红","req":null,"dsl":"gain3:iron"},{"label":"粉","req":null,"dsl":"gain3:necro"},{"label":"橙","req":null,"dsl":"gain3:regent"},{"label":"绿","req":null,"dsl":"gain3:silent"},{"label":"平等","req":null,"dsl":"relic:棱彩碎片"}]},{"act":2,"title":"巨花","desc":["骨山巨花，中心有花粉团。"],"options":[{"label":"采蜜","req":null,"dsl":"gold35"},{"label":"深入","req":null,"dsl":"lhp5;relic"}]},{"act":2,"title":"人形坑洞","desc":["田野里有人形坑，其一与你吻合。"],"options":[{"label":"躺入","req":null,"dsl":"upgrade"},{"label":"抗拒","req":null,"dsl":"removeN2;curse:凡庸"}]},{"act":2,"title":"受侵自动机","desc":["死机器人中一台核心微光。"],"options":[{"label":"研究","req":null,"dsl":"gainPower"},{"label":"触碰核心","req":null,"dsl":"gainZero"}]},{"act":2,"title":"迷失灵光","desc":["微弱灵光可捕捉或跟随。"],"options":[{"label":"捕捉","req":null,"dsl":"potion"},{"label":"跟随","req":null,"dsl":"gold70;lhp6"}]},{"act":2,"title":"灵魂嫁接","desc":["灵体愿与你融合或被驱逐。"],"options":[{"label":"融合","req":null,"dsl":"relic:遗忘之魂"},{"label":"驱逐","req":null,"dsl":"hp10"}]},{"act":2,"title":"禅织者","desc":["织者提供三档服务。"],"options":[{"label":"基础（30 金）","req":{"gold":30},"dsl":"gold-30;upgrade"},{"label":"进阶（60 金）","req":{"gold":60},"dsl":"gold-60;upRand2"},{"label":"大师（90 金）","req":{"gold":90},"dsl":"gold-90;relic"}]},{"act":3,"title":"训练假人","desc":["假人三档难度，三回合内击倒。"],"options":[{"label":"档位1","req":null,"dsl":"evReward:potion;fight75"},{"label":"档位2","req":null,"dsl":"evReward:up2;fight150"},{"label":"档位3","req":null,"dsl":"evReward:relic;fight300"}]},{"act":3,"title":"遗忘者之墓","desc":["蓝焰坟墓里战士之魂不安。"],"options":[{"label":"接纳灵魂","req":null,"dsl":"relic:遗忘之魂"},{"label":"以真相面对","req":null,"dsl":"curse;upgrade"}]},{"act":3,"title":"想吃蘑菇","desc":["营地里煮着美味蘑菇。"],"options":[{"label":"大蘑菇","req":null,"dsl":"hp15;curse"},{"label":"香蘑菇","req":null,"dsl":"hp8;upRand1"}]},{"act":3,"title":"镜像","desc":["镜中倒影自行移动。"],"options":[{"label":"对视","req":null,"dsl":"upgrade"},{"label":"打碎","req":null,"dsl":"gold50;lhp5"}]},{"act":3,"title":"圆桌茶会","desc":["茶会客人提供款待或挑战。"],"options":[{"label":"喝茶","req":null,"dsl":"hp10"},{"label":"接受挑战","req":null,"dsl":"evReward:relic;fight80"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"审判","desc":["法庭上你作为裁决者。"],"options":[{"label":"悔悟","req":null,"dsl":"removeCurse;lhp5"},{"label":"罪责","req":null,"dsl":"gold80;curse"}]},{"act":3,"title":"修补时间","desc":["工坊里可定制一张牌。"],"options":[{"label":"定制","req":null,"dsl":"evcard3"}]},{"act":0,"title":"脑蛭","desc":["脑蛭刺痛：共享知识？"],"options":[{"label":"共享知识","req":null,"dsl":"evcard5"},{"label":"扯掉蛭","req":null,"dsl":"lhp5;gainColorless"}]},{"act":0,"title":"水晶球","desc":["占卜师要你签免责书。"],"options":[{"label":"付费（75 金）","req":{"gold":75},"dsl":"gold-75;divine3"},{"label":"分期","req":null,"dsl":"curse:债务;divine6"}]},{"act":0,"title":"玩偶房","desc":["满屋玩偶各自藏着遗物。"],"options":[{"label":"细看（失15血）","req":null,"dsl":"lhp15;relic:R"},{"label":"随机拿","req":null,"dsl":"relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"药水信使","desc":["信使背着药水。"],"options":[{"label":"买（30 金 · 2 瓶）","req":{"gold":30},"dsl":"gold-30;potion;potion"},{"label":"帮忙","req":null,"dsl":"potion"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"长者兰维德","desc":["长者以遗物换祭品。"],"options":[{"label":"祭品（80 金）","req":{"gold":80},"dsl":"gold-80;relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"遗物商人","desc":["商人可换一件遗物。"],"options":[{"label":"交换（随机换一件）","req":{"relics":1},"dsl":"loseRelicRand;relic"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"奶酪房","desc":["满屋奶酪！"],"options":[{"label":"吃","req":null,"dsl":"evcard2"},{"label":"搜寻","req":null,"dsl":"relic:被选中的奶酪"}]},{"act":0,"title":"自助书","desc":["《征服尖塔三法》沾血的手抄本。","三章分别对应攻击牌、技能牌与能力牌。"],"options":[{"label":"读下封底 · 攻击牌附魔「锋利」","req":{"type":"atk"},"dsl":"enchant:锋利:atk"},{"label":"随便读一段 · 技能牌附魔「灵巧」","req":{"type":"skl"},"dsl":"enchant:灵巧:skl"},{"label":"读完整本书 · 能力牌附魔「迅速」","req":{"type":"pwr"},"dsl":"enchant:迅速:pwr"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"滑桥","desc":["危桥可紧抓或放手一搏。"],"options":[{"label":"紧抓","req":null,"dsl":"lhp6"},{"label":"放手","req":null,"dsl":"gold60;curse"}]},{"act":0,"title":"万古之石","desc":["古石有两种仪式。"],"options":[{"label":"仪式一","req":null,"dsl":"mhp5;lhp5"},{"label":"仪式二","req":null,"dsl":"upRand2;curse"}]},{"act":0,"title":"共生体","desc":["活体组织可结合或烧掉。"],"options":[{"label":"结合","req":null,"dsl":"upgrade"},{"label":"烧掉","req":null,"dsl":"hp10;removeCurse"}]},{"act":0,"title":"茶道","desc":["茶铺三种茶。"],"options":[{"label":"清茶","req":null,"dsl":"hp8"},{"label":"甜茶","req":null,"dsl":"gold30"},{"label":"浓茶","req":null,"dsl":"upgrade"}]},{"act":0,"title":"旺戈商店","desc":["古怪商店与神秘盒。"],"options":[{"label":"买药水（40 金）","req":{"gold":40},"dsl":"gold-40;potion"},{"label":"神秘盒（60 金）","req":{"gold":60},"dsl":"gold-60;relic;curse"},{"label":"离开","req":null,"dsl":"none"}]},{"act":0,"title":"传说成真","desc":["神话发现可引路或即时奖励。"],"options":[{"label":"引路","req":null,"dsl":"relic:宝藏地图"},{"label":"即时奖励","req":null,"dsl":"gold100"}]},{"act":0,"title":"二选一","desc":["金币与带代价的遗物。"],"options":[{"label":"金币","req":null,"dsl":"gold80"},{"label":"遗物","req":null,"dsl":"relic;curse"}]},{"act":0,"title":"附魔工坊","desc":["一位附魔师愿为你的卡牌注入魔力。"],"options":[{"label":"锋利 · 伤害+3","req":null,"dsl":"enchant:锋利"},{"label":"灵巧 · 格挡+2","req":null,"dsl":"enchant:灵巧"},{"label":"蛇行 · 费用随机0-3","req":null,"dsl":"enchant:蛇行"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"魔匠熔炉","desc":["熔炉中翻腾着各色魔力。"],"options":[{"label":"华彩 · 首打重放（可叠加）","req":null,"dsl":"enchant:华彩"},{"label":"动量 · 每次打出+5伤害","req":null,"dsl":"enchant:动量"},{"label":"腐化 · 伤害+50%但失2血","req":null,"dsl":"enchant:腐化"},{"label":"离开","req":null,"dsl":"none"}]},{"act":1,"title":"秘法书库","desc":["古老的附魔典籍摊开在桌上。"],"options":[{"label":"注能 · 战初自动打出","req":null,"dsl":"enchant:注能"},{"label":"稳定 · 保留","req":null,"dsl":"enchant:稳定"},{"label":"播种 · 首打+1能量","req":null,"dsl":"enchant:播种"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"幽光祭坛","desc":["幽光在卡牌上流转，赐予奇异特性。"],"options":[{"label":"本能 · 伤害翻倍","req":null,"dsl":"enchant:本能"},{"label":"王室认证 · 固有与保留","req":null,"dsl":"enchant:王室认证"},{"label":"墨影 · 全场虚弱","req":null,"dsl":"enchant:墨影"},{"label":"离开","req":null,"dsl":"none"}]},{"act":2,"title":"余烬之匣","desc":["匣中盛着仍在燃烧的余烬。"],"options":[{"label":"余烬 · 0费伤害+3","req":null,"dsl":"enchant:特兹卡塔拉的余烬"},{"label":"活力 · 首打+8伤害","req":null,"dsl":"enchant:活力"},{"label":"涡旋 · 重放1","req":null,"dsl":"enchant:涡旋"},{"label":"离开","req":null,"dsl":"none"}]},{"act":3,"title":"灵魂织机","desc":["织机以灵魂为线，为卡牌编织新性质。"],"options":[{"label":"灵魂之力 · 失去消耗","req":null,"dsl":"enchant:灵魂之力"},{"label":"黏糊 · 格挡永久增长","req":null,"dsl":"enchant:黏糊"},{"label":"沉眠精华 · 手中降费","req":null,"dsl":"enchant:沉眠精华"},{"label":"迅速 · 首打抽牌","req":null,"dsl":"enchant:迅速"},{"label":"完美契合 · 洗回置顶","req":null,"dsl":"enchant:完美契合"},{"label":"伶俐 · 打出得格挡","req":null,"dsl":"enchant:伶俐"},{"label":"克隆 · 可复制","req":null,"dsl":"enchant:克隆"},{"label":"离开","req":null,"dsl":"none"}]}].map(function(e){return EV(e.act,e.title,e.desc,e.options.map(function(o){return [o.label,o.req,o.dsl];}));});
 
 /* ================= 组装 ================= */
 var cards = {};
@@ -3316,7 +3318,7 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
     '炼金箱':{d:'拾起时，获得4个放有随机药水的药水栏位。',h:{static:[[{k:'alchemize4',v:4}]]}},
     '奥术卷轴':{d:'拾起时，将一张随机稀有牌加入你的牌组。',h:{static:[[{k:'rareCard',v:1}]]}},
     '浴袍':{d:'在下一场Boss战开始时，回复你的所有生命值。',h:{boss:[[{k:'healPct',v:100}]]}},
-    '大帽子':{d:'在每场战斗开始时，将2张随机虚无牌加入你的手牌。',h:{start:[[{k:'addRandEth',v:2}]]}},
+    '大帽子':{d:'在每场战斗开始时，将2张随机虚无牌加入你的手牌。每当你打出能力牌，抽1张牌。',h:{start:[[{k:'addRandEth',v:2}]],pwr:[[{k:'draw',v:1}]]}},
     '风箱':{d:'你在每场战斗开始时的手牌，将被升级。',h:{start:[[{k:'upHandAll',v:1}]]}},
     '奇怪的灯':{d:'在每场战斗开始时，将一张喜悦和一张悲伤添加到你的手牌中。',h:{start:[[{k:'joy',v:1},{k:'addHand',v:'悲伤',n:1}]]}},
     '骨茶':{d:'在你接下来的?场战斗开始时，升级你的初始手牌。',h:{start:[[{k:'upHandAll',v:1}]]}},
@@ -3324,7 +3326,8 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
     '齿轮玻璃':{d:'查看来自故障机器人的15张牌。选择任意数量加入牌组。',h:{static:[[{k:'charCards3',v:'defect'}]]}},
     /* 第二批：描述明确、可复用现有触发/操作码的遗物 */
     '健身垫':{d:'在每场战斗开始时，获得6点拉伸。',h:{start:[[{k:'stretch',v:6}]]}},
-    '异蛇之眼？？？':{d:'在每场战斗开始时获得混乱效果：本场战斗中所有牌费用随机 0~3。',h:{start:[[{k:'confuse',v:1}]]}},
+    '异蛇之眼？？？':{d:'每回合多抽1张牌。每场战斗开始时获得混乱效果：本场战斗中所有牌费用随机 0~3。',h:{static:[[{k:'draw',v:1}]],start:[[{k:'confuse',v:1}]]}},
+    '诅咒水壶':{d:'战斗开始时获得 2 点力量。每回合少抽 1 张牌。',h:{start:[[{k:'str',v:2}]],static:[[{k:'draw',v:-1}]]}},
     '风的女儿':{d:'每当你打出一张攻击牌时，获得1点格挡。',h:{atk:[[{k:'b',v:1}]]}},
     '棋子':{d:'每当你打出一张能力牌时，抽1张牌。',h:{pwr:[[{k:'draw',v:1}]]}},
     '迷失鬼火':{d:'每当你打出一张能力牌时，对所有敌人造成8点伤害。',h:{pwr:[[{k:'m',v:8}]]}},
@@ -3337,7 +3340,7 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
     '音叉':{d:'你每打出10张技能牌，获得7点格挡。',h:{skl10:[[{k:'b',v:7}]]}},
     '墨水瓶':{d:'你每打出10张牌，就抽1张牌。',h:{any10:[[{k:'draw',v:1}]]}},
     '铁棒':{d:'你每打出4张牌，就抽1张牌。',h:{any4:[[{k:'draw',v:1}]]}},
-    '无礼之茶':{d:'在下一场战斗开始时，将2张晕眩放入你的抽牌堆。',h:{start:[[{k:'addD',v:'晕眩',n:2}]]}},
+    '无礼之茶':{d:'在每场战斗开始时，将2张晕眩放入你的抽牌堆，并在第一回合获得1点能量。',h:{start:[[{k:'addD',v:'晕眩',n:2}],[{k:'Nen',v:1}]]}},
     '发光珍珠':{d:'在每场战斗开始时，将1张冷光加入你的手牌。',h:{start:[[{k:'addHand',v:'冷光',n:1}]]}},
     '烦人机关盒':{d:'在每场战斗开始时，将一张随机卡牌加入你的手牌。这张牌在本回合可以免费打出。',h:{start:[[{k:'addRandFree',v:1}]]}},
     '王室猛毒':{d:'回复全部生命。在每场战斗开始时，失去4点生命。',h:{static:[[{k:'healPct',v:100}]],start:[[{k:'lhp',v:4}]]}},
@@ -3366,7 +3369,7 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
     '巨口储蓄罐':{d:'每攀爬一层楼层，就获得12金币。一旦在商店中花费金币就会使其失效。',h:{floor:[[{k:'pig12',v:12}]]}},
     '活动星图':{d:'每当你进入？房间的时候，回复5点生命。',h:{event:[[{k:'hp',v:5}]]}},
     /* 第三批：拾取/回合结束/战初可复用操作码 */
-    '幽灵种子':{d:'打击和防御获得虚无。',h:{static:[[{k:'ghostSeed'}]]}},
+    '幽灵种子':{d:'打击和防御获得虚无。每当你打出技能牌，获得1点格挡。',h:{static:[[{k:'ghostSeed'}]],skl:[[{k:'b',v:1}]]}},
     '利爪':{d:'拾起时，将至多6张牌变化为撕咬。',h:{static:[[{k:'toBite6'}]]}},
     '娇嫩蕨草':{d:'在每场战斗开始时，用随机药水将你的空药水栏位填满。',h:{start:[[{k:'fillPotions'}]]}},
     '碎石钻':{d:'在每场战斗开始时，在本场战斗中随机升级你抽牌堆中的2张牌。',h:{start:[[{k:'upDraw2',v:2}]]}},
@@ -4255,6 +4258,29 @@ function loadSave(){
     return JSON.parse(s);
   }catch(e){ return null; }
 }
+/* 读档后恢复卡牌 uid 计数器；奖励/商店里与旧牌撞号的卡牌重新分配 uid。 */
+function repairLoadedCardUids(){
+  var max=0, reserved={};
+  function reserve(c,fixDup){
+    if(!c) return;
+    var u=+c.uid;
+    if(!(u>0)||(fixDup&&reserved[u])){
+      do{ u=++max; }while(reserved[u]);
+      c.uid=u;
+    }
+    reserved[u]=1;
+    if(u>max) max=u;
+  }
+  if(run&&run.deck) run.deck.forEach(function(c){ reserve(c, true); });
+  if(b) ['hand','draw','discard','exhaust','playedThisTurn'].forEach(function(k){
+    (b[k]||[]).forEach(function(c){ reserve(c,false); });
+  });
+  var loose=[];
+  if(reward){ if(reward.cards) loose.push(reward.cards); if(reward.cards2) loose.push(reward.cards2); }
+  if(shop&&shop.cards) loose.push(shop.cards);
+  loose.forEach(function(a){ (a||[]).forEach(function(c){ reserve(c,true); }); });
+  _uid=Math.max(_uid,max+1);
+}
 function continueRun(){
   var s = loadSave();
   if(!s) return;
@@ -4287,6 +4313,7 @@ function continueRun(){
   if((S==='neow'||S==='ancient') && !run.blessing) S='map';
   if(S==='combat' && !b) S='map';
   if(S==='chest' && !run.chest) S='map';
+  repairLoadedCardUids();
   save();
   render();
   if(run && run.cauldronPicks) setTimeout(function(){ if(window.SPIRE_UI&&SPIRE_UI.cauldronOpen) SPIRE_UI.cauldronOpen(); },0);
@@ -5000,7 +5027,8 @@ function replaceRandomWith(name,n){
   }
 }
 function fillEmptyPotionSlots(){
-  while(run.potions.length<potionSlotCap()){ gainPotion(JSON.parse(JSON.stringify(choice(D.potions)))); }
+  var _fesN=Math.max(0, potionSlotCap()-run.potions.length);
+  for(var _fesI=0;_fesI<_fesN;_fesI++) gainPotion(JSON.parse(JSON.stringify(choice(D.potions))));
 }
 function upgradeDrawRandom(n){
   var pool=(b&&b.draw)?b.draw.filter(function(c){var d=cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}):[];
@@ -5291,7 +5319,20 @@ var DBG={ god:false, drawBonus:0, handBonus:0, energyBonus:0, rewardMult:1, enem
 function markDbg(action){ if(typeof STATS!=='undefined' && STATS && STATS.markLoadout) STATS.markLoadout(action); }
 function dbgGiveRelic(name){ var r=D.relics.filter(function(x){return x.name===name;})[0]; if(r){ addRelic(JSON.parse(JSON.stringify(r))); markDbg('获得遗物'); toast('获得遗物：'+name); } }
 function dbgRemoveRelic(i){ if(run.relics[i]){ toast('移除遗物：'+run.relics[i].name); run.relics.splice(i,1); markDbg('移除遗物'); } }
-function dbgGivePotion(name){ var p=D.potions.filter(function(x){return x.name===name;})[0]; if(p){ if(run.potions.length>=run.potionSlots) run.potionSlots=run.potions.length+1; gainPotion(JSON.parse(JSON.stringify(p))); markDbg('获得药水'); toast('获得药水：'+name); } }
+function dbgGivePotion(name){
+  var p=D.potions.filter(function(x){return x.name===name;})[0];
+  if(!p) return;
+  if(!Array.isArray(run.potions)) run.potions=[];
+  var cap=potionSlotCap(), copy=JSON.parse(JSON.stringify(p));
+  if(run.potions.length>=cap){
+    run.potions.push(copy); STATS.add('potionsGained',1);
+    addLog('配装超载放入药水：'+copy.name+'（'+run.potions.length+'/'+cap+'）');
+    markDbg('获得药水');
+    toast('获得药水：'+name+'（超载 '+run.potions.length+'/'+cap+'，上限未变）');
+  } else {
+    gainPotionDirect(copy); markDbg('获得药水'); toast('获得药水：'+name);
+  }
+}
 function makeDebugCard(char,idx,ups,name){
   var c=null;
   if(char==='__curse'){
@@ -5361,17 +5402,20 @@ function dbgRemoveAllRelics(){ if(!dbgNeedRun())return; var n=run.relics.length;
 function dbgRandomRelics(n){ if(!dbgNeedRun())return; var got=0; for(var i=0;i<(n||1);i++){ var r=rollRelicSilent(); if(r){ addRelic(r); got++; } } dbgDone('随机获得遗物','获得 '+got+' 件随机遗物'); }
 function dbgFillPotions(){
   if(!dbgNeedRun())return;
-  var n=0;
-  while(run.potions.length<run.potionSlots && n<50){ gainPotion(JSON.parse(JSON.stringify(choice(D.potions)))); n++; }
+  var n=Math.max(0, potionSlotCap()-run.potions.length);
+  for(var i=0;i<n;i++) gainPotionDirect(JSON.parse(JSON.stringify(choice(D.potions))));
   dbgDone('装满药水栏','装入 '+n+' 瓶药水');
 }
 function dbgClearPotions(){ if(!dbgNeedRun())return; var n=run.potions.length; run.potions=[]; dbgDone('清空药水栏','丢弃 '+n+' 瓶药水'); }
 function dbgSetPotionSlots(v){ if(!dbgNeedRun())return; run.potionSlots=Math.max(0,Math.min(20,v|0)); dbgDone('设置药水栏','药水栏：'+run.potionSlots); }
 function dbgGiveAllPotions(){
   if(!dbgNeedRun())return;
-  var n=0;
-  D.potions.forEach(function(p){ if(run.potions.length>=run.potionSlots) run.potionSlots++; gainPotion(JSON.parse(JSON.stringify(p))); n++; });
-  dbgDone('获得全部药水','获得 '+n+' 瓶药水');
+  if(!Array.isArray(run.potions)) run.potions=[];
+  var cap=potionSlotCap(), n=0;
+  D.potions.forEach(function(p){
+    run.potions.push(JSON.parse(JSON.stringify(p))); STATS.add('potionsGained',1); n++;
+  });
+  dbgDone('获得全部药水','获得 '+n+' 瓶药水'+(run.potions.length>cap?('（超载 '+run.potions.length+'/'+cap+'，上限未变）'):''));
 }
 function dbgRandomCards(n,rarity){
   if(!dbgNeedRun())return;
@@ -7929,7 +7973,7 @@ function finishBattle(){
     return;
   }
   if(b.grimoire){ b.grimoire=false; openPicker({mode:'remove',n:1,title:'禁忌魔典：移除一张牌',after:function(){ if(S==='reward') render(); }}); }
-  if(run.pendingEventReward){ var pr=run.pendingEventReward; run.pendingEventReward=null; if(pr==='potion') gainPotion(D.potions[randInt(0,D.potions.length-1)]); else if(pr==='up2') upgradeRandomAny(2); else if(pr==='relic'){ var rr3=rollRelicSilent(); if(rr3) addRelic(rr3); } }
+  if(run.pendingEventReward){ var pr=run.pendingEventReward; run.pendingEventReward=null; if(pr==='potion'){ gainPotion(D.potions[randInt(0,D.potions.length-1)]); } else if(pr==='up2') upgradeRandomAny(2); else if(pr==='relic'){ var rr3=rollRelicSilent(); if(rr3) addRelic(rr3); } }
   var gold = randInt(10,20) + (b.tier==='elite'?randInt(25,35):0) + (b.tier==='boss'?Math.floor(randInt(95,105)*(ascOn(13)?0.75:1)):0);
   if(cmOn('midas')) gold=Math.floor(gold*3);
   if(hasRelic('紫水晶茄子')) gold+=15;
@@ -7957,7 +8001,7 @@ function finishBattle(){
   if(b.winGold>0) gainGold(b.winGold);
   // 药水掉落
   var potionChance = hasRelic('白兽雕像')?1:0.4;
-  if(!hasRelic('祖祖') && CMOD.rnd()<potionChance && !potionSlotsFull()){
+  if(!hasRelic('祖祖') && CMOD.rnd()<potionChance){
     gainPotion(choice(D.potions.filter(function(p){return !p.char||p.char===run.char;})));
   }
   STATS.battleEnd('win'); STATS.add('goldFromCombat',gold);
@@ -8041,7 +8085,7 @@ function rollRelicSilent(rarity, excludeNames){
   if(!pool.length) return null;
   return rarity ? choice(pool) : (relicTierPick(pool)||choice(pool));
 }
-function gainPotion(p){
+function gainPotionDirect(p){
   if(!p) return;
   if(!Array.isArray(run.potions)) run.potions=[];
   var cap=potionSlotCap();
@@ -8050,6 +8094,11 @@ function gainPotion(p){
   run.potions.push(p);
   STATS.add('potionsGained',1);
   addLog('获得药水：'+p.name);
+}
+function gainPotion(p){
+  if(!p) return;
+  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){ window.SPIRE_POTION_UI.offer(p); return; }
+  return gainPotionDirect(p);
 }
 function gameOver(){
   if(b) b.over=true;
@@ -8289,7 +8338,7 @@ function openPicker(cfg){
   } else if(cfg.mode==='upgrade'||cfg.mode==='remove'||cfg.mode==='transform'){
     picker.cards = run.deck.map(function(c,i){return {inst:c, i:i};}).filter(function(x){
       var d=cardDef(x.inst);
-      if(cfg.mode==='upgrade') return d && !d.curse && x.inst.ups<(d.maxUp||1);
+      if(cfg.mode==='upgrade') return d && !d.curse && x.inst.ups<(d.maxUp||1) && (!cfg.type || d.type===cfg.type);
       return true;
     });
   } else if(cfg.mode==='card'){
@@ -8603,6 +8652,9 @@ function chooseEvent(i){
   if(opt.req){
     if(opt.req.gold && run.gold<opt.req.gold){ toast('金币不足。'); return; }
     if(opt.req.hp && run.hp<=opt.req.hp){ toast('生命不足。'); return; }
+    if(opt.req.relic && !hasRelic(opt.req.relic)){ toast('没有 '+opt.req.relic+'。'); return; }
+    if(opt.req.potion && (run.potions||[]).length<opt.req.potion){ toast('药水不足。'); return; }
+    if(opt.req.relics && (run.relics||[]).length<opt.req.relics){ toast('遗物不足。'); return; }
     if(opt.req.type){
       var _rtn=({atk:'攻击牌',skl:'技能牌',pwr:'能力牌'})[opt.req.type]||'牌';
       var _rhas=run.deck.some(function(c){ var d=cardDef(c); return d && !d.curse && !d.token && d.type===opt.req.type; });
@@ -8632,7 +8684,7 @@ function buyCard(i){ var c=shop.cards[i]; if(!c)return; var p=shopPrice(c.price)
   deckPush(c,{noFx:true});
   if(hasRelic('送货员')){ var nc=shopRestockCard(c); if(nc) shop.cards[i]=nc; else shop.cards.splice(i,1); } else shop.cards.splice(i,1); save(); render(); }
 function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); save(); render(); }
-function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(run.gold<p){toast('金币不足。');return;} if(potionSlotsFull()){toast('药水栏已满。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotion(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
+function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(run.gold<p){toast('金币不足。');return;} if(potionSlotsFull()){ if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offerBuy==='function'){ window.SPIRE_POTION_UI.offerBuy(po,p,i); return; } toast('药水栏已满。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotion(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
 function buyRemove(){ if(shop.removeUsed){toast('本次已移除过。');return;} var p=cardRemovalPrice(); if(run.gold<p){toast('金币不足。');return;} openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){shop.removeUsed=true;run.cardRemoves=(run.cardRemoves||0)+1;run.gold-=p;run.mawSpent=true; run.pigDisabled=true;STATS.add('goldSpent',p);wongoBadgeCashback(p);save();render();}}); }
 function restGirya(){ applyOps([{k:'girya',v:1}],{}, true); afterRest(); }
 function restPipe(){ applyOps([{k:'pipe',v:1}],{}, true); }
@@ -8663,7 +8715,7 @@ return {
   openPicker:openPicker, pickerClick:pickerClick, pickChoice:pickChoice, closePicker:closePicker, pickerToggle:pickerToggle, pickerConfirm:pickerConfirm, takeRewardHp:takeRewardHp,
   chooseBlessing:function(i){ var bl=run&&run.blessing; if(!bl||!bl.opts||!bl.opts[i]) return; STATS.map('blessings',bl.opts[i].id,1); if(STATS.cur()){ if(bl.kind==='neow') STATS.cur().neow=bl.opts[i].id; else STATS.cur().ancients.push((bl.who||'')+'：'+bl.opts[i].id); } var _deckBefore=deckSnapshot(); var _deckPrev=deckAnimBegin('事件 · '+(bl.title||bl.who||'祝福')); try { BLESSING.apply(bl.opts[i].id); } finally { deckAnimFinish(_deckPrev,_deckBefore); } },
   takeRewardCard:takeRewardCard, takeRewardRelic:takeRewardRelic, takeRewardBossRelic:takeRewardBossRelic, skipReward:skipReward, driftReward:driftReward, wingReward:wingReward,
-  gainPotion:gainPotion, usePotion:function(i,t){
+  gainPotion:gainPotion, gainPotionDirect:gainPotionDirect, usePotion:function(i,t){
     var _p=run&&run.potions&&run.potions[i];
     var _deckBefore=deckSnapshot();
     var _combatBefore=combatCardMap();
@@ -9632,7 +9684,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'upHandRand': { var uh2=B.hand.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}); if(uh2.length) uh2[Math.floor(CMOD.rnd()*uh2.length)].ups++; break; }
       case 'bloodPotion': I.healHp(Math.floor(run().maxHp*0.2)); break;
       case 'fairyPotion': run().fairyPotion=true; run().fairyUsed=false; run().fairyPct=(typeof op.v==='number'?op.v:30); break;
-      case 'fillPotions': while(run().potions.length<run().potionSlots) E.gainPotion(D.potions[Math.floor(CMOD.rnd()*D.potions.length)]); break;
+      case 'fillPotions': { var _fpNeed=Math.max(0, E.potionSlotCap()-run().potions.length); for(var _fpi=0;_fpi<_fpNeed;_fpi++) E.gainPotion(D.potions[Math.floor(CMOD.rnd()*D.potions.length)]); break; }
       case 'upDraw2': { var _udp=B.draw.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}); for(var _udi=0;_udi<v&&_udp.length;_udi++){ var _udk=Math.floor(CMOD.rnd()*_udp.length); var _udc=_udp.splice(_udk,1)[0]; _udc.ups=(_udc.ups||0)+1; } break; }
       case 'zeroHand2': { for(var _zhi=0;_zhi<v;_zhi++){ var _zidx=B.draw.findIndex(function(c){var d=E.cardDef(c);return d&&d.cost===0;}); if(_zidx<0)break; var _zc=B.draw.splice(_zidx,1)[0]; _zc.free=true; B.hand.push(_zc); } break; }
       case 'dupNext': B.dupNext=true; break;
@@ -9643,11 +9695,12 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'healPct': I.healHp(Math.floor(run().maxHp*v/100)); break;
       case 'drink': if(CMOD.rnd()<0.5){ I.healHp(20); } else { I.addCurse(); } break;
       case 'remove': E.openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
+      case 'removeRand': { var _rrd=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&!d.token;}); if(_rrd.length){ run().deck.splice(run().deck.indexOf(_rrd[Math.floor(CMOD.rnd()*_rrd.length)]),1); } break; }
       case 'removeCurse': { var ci2=run().deck.findIndex(function(c){return c.curse;}); if(ci2>=0)run().deck.splice(ci2,1); break; }
-      case 'upgrade': E.openPicker({mode:'upgrade',n:(v||1),title:'升级一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
+      case 'upgrade': { var _ut=(typeof op.v==='string')?op.v:null; var _ulbl=_ut?({atk:'攻击',skl:'技能',pwr:'能力'}[_ut]||''):''; E.openPicker({mode:'upgrade',n:(typeof v==='number'?v:1),type:_ut,title:_ut?('升级一张'+_ulbl+'牌'):'升级一张牌',after:function(){E._internals.advanceFloorDone();}}); break; }
       case 'transform': E.openPicker({mode:'transform',n:1,title:'转化一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'card': E.openPicker({mode:'card',title:'选择一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
-      case 'relic': { if(typeof op.v==='string'){ var rr2=D.relics.filter(function(x){return x.name===op.v;})[0]; if(rr2) E.addRelic(rr2); else E.rollRelic(); } else E.rollRelic(); break; }
+      case 'relic': { if(typeof op.v==='string'){ if(op.v==='C'||op.v==='U'||op.v==='R'||op.v==='L'){ E.rollRelic(op.v); break; } var rr2=D.relics.filter(function(x){return x.name===op.v;})[0]; if(rr2) E.addRelic(rr2); else E.rollRelic(); } else E.rollRelic(); break; }
       case 'curse': { if(typeof op.v==='string'){ var cidx=-1; D.curses.forEach(function(d,i){if(d.name===op.v)cidx=i;}); if(cidx>=0){ var nc=I.makeCurse?I.makeCurse(cidx):null; if(nc) run().deck.push(nc); else I.addCurse(); } else I.addCurse(); } else I.addCurse(); break; }
       case 'potion': { if(typeof op.v==='string'){ var pp2=D.potions.filter(function(x){return x.name===op.v;})[0]; E.gainPotion(pp2||D.potions[Math.floor(CMOD.rnd()*D.potions.length)]); } else E.gainPotion(D.potions[Math.floor(CMOD.rnd()*D.potions.length)]); break; }
       /* ===== 卡牌效果补齐（描述已存在但此前没有处理器） ===== */
@@ -9777,6 +9830,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'loseAllGold': run().gold=0; break;
       case 'loseRelic': { var lri=run().relics.findIndex(function(r){return r.name===op.v;}); if(lri>=0) run().relics.splice(lri,1); break; }
       case 'loseRelicRand': { if(run().relics.length){ run().relics.splice(Math.floor(CMOD.rnd()*run().relics.length),1); } break; }
+      case 'losePotion': { var _lps=run().potions; if(_lps&&_lps.length){ _lps.splice(Math.floor(CMOD.rnd()*_lps.length),1); } break; }
       case 'wheel': { var w=Math.floor(CMOD.rnd()*6); if(w===0) I.gainGold(100*run().act); else if(w===1) E.rollRelic(); else if(w===2) I.healHp(run().maxHp); else if(w===3) I.addCurse(); else if(w===4) E.openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){E._internals.advanceFloorDone();}}); else I.loseHp(Math.floor(run().maxHp*0.10),'card'); break; }
       case 'joust': { run().gold-=50; if(v===1){ if(CMOD.rnd()<0.7) I.gainGold(100); } else { if(CMOD.rnd()<0.3) I.gainGold(250); } break; }
       case 'curseHalf': { if(CMOD.rnd()<0.5){ var cn=op.v,ci3=-1; D.curses.forEach(function(d,i){if(d.name===cn)ci3=i;}); var mc2=ci3>=0?I.makeCurse(ci3):I.makeCurse(); if(mc2) run().deck.push(mc2); } break; }
@@ -12485,7 +12539,7 @@ function cauldronPick(i){
     cauldronDiscardPrompt();
     return;
   }
-  E.gainPotion(JSON.parse(JSON.stringify(p)));
+  E.gainPotionDirect(JSON.parse(JSON.stringify(p)));
   E.run.cauldronPicks--;
   E.save();
   if(E.run.cauldronPicks<=0) cauldronFinish(); else cauldronRender();
@@ -12505,13 +12559,121 @@ function cauldronDiscard(i){
   var pending=D.potions[cauldronState.pending];
   if(!pending||!E.run.potions[i]) return;
   E.discardPotion(i);
-  E.gainPotion(JSON.parse(JSON.stringify(pending)));
+  E.gainPotionDirect(JSON.parse(JSON.stringify(pending)));
   E.run.cauldronPicks--;
   cauldronState.pending=null;
   E.save();
   if(E.run.cauldronPicks<=0) cauldronFinish(); else cauldronRender();
 }
 function cauldronPendingCancel(){ cauldronState.pending=null; cauldronRender(); }
+
+/* ---------- 统一药水获取界面：有空位自动获取，满栏先丢一瓶 ---------- */
+var potionOfferQueue=[], potionOfferPending=null, potionOfferTimer=null, potionOfferRun=null;
+function potionOffer(p){
+  if(!p) return;
+  if(E.run && potionOfferRun && potionOfferRun!==E.run){ potionOfferQueue=[]; potionOfferPending=null; }
+  if(E.run) potionOfferRun=E.run;
+  try{ p=JSON.parse(JSON.stringify(p)); }catch(_e){}
+  potionOfferQueue.push(p);
+  potionOfferNext();
+}
+function potionOfferNext(){
+  if(potionOfferPending || potionOfferTimer || !potionOfferQueue.length) return;
+  potionOfferTimer=setTimeout(function(){ potionOfferTimer=null; potionOfferPump(); },0);
+}
+function potionOfferPump(){
+  if(potionOfferPending || !potionOfferQueue.length) return;
+  var p=potionOfferQueue.shift();
+  if(!p) return;
+  if(!E.run || !Array.isArray(E.run.potions)){ potionOfferQueue.unshift(p); return; }
+  var cap=E.potionSlotCap();
+  if(E.run.potions.length<cap){
+    E.gainPotionDirect(p);
+    potionOfferPending={p:p,mode:'ok'};
+  } else {
+    potionOfferPending={p:p,mode:'full'};
+  }
+  if(typeof E.save==='function'){ try{ E.save(); }catch(_e2){} }
+  potionOfferModal();
+}
+function potionOfferCardHtml(p){
+  return '<div style="display:flex;gap:12px;align-items:center;justify-content:center;margin:12px 0 6px">'+
+    itemIcon(p.name,'pot',44)+
+    '<div style="max-width:320px;text-align:left">'+
+    '<div style="color:#e8dfc8;font-size:15px;font-weight:600">'+esc(p.name)+'</div>'+
+    '<div style="color:#8b969f;font-size:12px;line-height:1.5;margin-top:4px">'+esc(p.desc||p.d||'')+'</div>'+
+    '</div></div>';
+}
+function potionOfferModal(){
+  var o=potionOfferPending; if(!o) return;
+  var p=o.p, cap=E.potionSlotCap(), cur=E.run.potions.length;
+  var card=potionOfferCardHtml(p);
+  if(o.mode==='ok'){
+    modal('<h2>获得药水</h2>'+card+
+      '<p style="text-align:center;color:#8b969f;font-size:12px">已自动放入药水栏（'+cur+'/'+cap+'）</p>'+
+      '<div style="text-align:center;margin-top:14px"><button class="btn primary" data-act="potion-offer-ok">确定</button></div>',null,true);
+    return;
+  }
+  var isBuy=o.mode==='buy';
+  var actName=isBuy?'potion-offer-buy':'potion-offer-discard';
+  var rows=E.run.potions.map(function(q,i){
+    return '<button class="btn" data-act="'+actName+'" data-i="'+i+'" style="display:block;width:100%;margin:4px 0">'+
+      (isBuy?'丢弃「'+esc(q.name)+'」并购买':'丢弃「'+esc(q.name)+'」并拾取')+'</button>';
+  }).join('');
+  var note=isBuy
+    ? '当前药水栏 '+cur+'/'+cap+'。购买「'+esc(p.name)+'」（'+o.price+' 金）前，请先丢弃一瓶。'
+    : '当前药水栏 '+cur+'/'+cap+'。要拾取「'+esc(p.name)+'」，请先丢弃一瓶（不会覆盖）。';
+  modal('<h2>药水栏已满</h2>'+card+
+    '<p style="text-align:center;color:#d9a066;font-size:12px">'+note+'</p>'+
+    '<div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">'+rows+'</div>'+
+    '<div style="text-align:center;margin-top:8px"><button class="btn" data-act="potion-offer-skip">'+(isBuy?'取消购买':'放弃这瓶')+'</button></div>',null,true);
+}
+function potionOfferBuy(po,price,idx){
+  if(!po) return;
+  potionOfferPending={p:po,mode:'buy',price:price,index:idx};
+  potionOfferModal();
+}
+function potionOfferBuyDiscard(i){
+  var o=potionOfferPending; if(!o||o.mode!=='buy') return;
+  var q=E.run.potions[i]; if(!q) return;
+  E.run.potions.splice(i,1);
+  E.addLog('丢弃了 '+q.name+'。');
+  if(window.STATS && STATS.add) STATS.add('potionsDiscarded',1);
+  if(E.run.potions.length>=E.potionSlotCap()){
+    if(typeof E.save==='function'){ try{ E.save(); }catch(_e5){} }
+    potionOfferPending={p:o.p,mode:'buy',price:o.price,index:o.index};
+    closeModal(); render(); return;
+  }
+  potionOfferPending=null; closeModal();
+  E.buyPotion(o.index);
+  render(); potionOfferNext();
+}
+function potionOfferOk(){
+  if(!potionOfferPending) return;
+  potionOfferPending=null; closeModal(); render(); potionOfferNext();
+}
+function potionOfferSkip(){
+  if(!potionOfferPending) return;
+  var o=potionOfferPending;
+  E.addLog(o.mode==='buy'?('取消了购买：'+o.p.name):('放弃了药水：'+o.p.name));
+  potionOfferPending=null; closeModal(); render(); potionOfferNext();
+}
+function potionOfferDiscard(i){
+  var o=potionOfferPending; if(!o) return;
+  var q=E.run.potions[i]; if(!q) return;
+  E.run.potions.splice(i,1);
+  E.addLog('丢弃了 '+q.name+'。');
+  if(window.STATS && STATS.add) STATS.add('potionsDiscarded',1);
+  if(E.run.potions.length>=E.potionSlotCap()){
+    if(typeof E.save==='function'){ try{ E.save(); }catch(_e4){} }
+    potionOfferPending={p:o.p,mode:'full'};
+    closeModal(); render(); return;
+  }
+  E.gainPotionDirect(o.p);
+  if(typeof E.save==='function'){ try{ E.save(); }catch(_e3){} }
+  potionOfferPending=null; closeModal(); render(); potionOfferNext();
+}
+window.SPIRE_POTION_UI={offer:potionOffer, offerBuy:potionOfferBuy};
 function cauldronFinish(){
   if(!E.run) return;
   var left=E.run.cauldronPicks||0;
@@ -12628,13 +12790,13 @@ function relicRewardHtml(r, opt){
 }
 function rewardModal(){
   var rw=E.reward; if(!rw){ return; }
-  var cards=rw.cards.length?'<div class="reward-grid">'+rw.cards.map(function(c,i){return cardHTML(c,{reward:true,act:'reward-card',i:i,info:true});}).join('')+'</div>':'';
+  var cards=rw.cards.length?'<div class="reward-grid" data-reward-group="0">'+rw.cards.map(function(c,i){return cardHTML(c,{reward:true,act:'reward-card',i:i,info:true});}).join('')+'</div>':'';
   var bowl=(rw.cards.length&&!rw.cardTaken&&E.hasRelic('颂钵'))?'<div style="text-align:center;margin-top:8px"><button class="btn" data-act="reward-hp">颂钵：改为 +2 最大生命</button></div>':'';
   var cardTools='';
   if(rw.cards.length&&!rw.cardTaken&&E.hasRelic('浮木')&&!rw.driftUsed) cardTools+='<button class="btn sm" data-act="reward-reroll">浮木：重掷卡牌奖励</button>';
   if(rw.cards.length&&!rw.cardTaken&&E.hasRelic('佩尔之翼')&&!rw.wingUsed) cardTools+='<button class="btn sm" data-act="reward-wing">佩尔之翼：献祭本次卡牌奖励</button>';
   if(cardTools) cardTools='<div style="text-align:center;margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+cardTools+'</div>';
-  var cards2=rw.cards2&&rw.cards2.length?'<div class="rw-sub">转经轮：额外一组卡牌奖励</div><div class="reward-grid">'+rw.cards2.map(function(c,i){return cardHTML(c,{reward:true,act:'reward-card2',i:i,info:true});}).join('')+'</div>':'';
+  var cards2=rw.cards2&&rw.cards2.length?'<div class="rw-sub">转经轮：额外一组卡牌奖励</div><div class="reward-grid" data-reward-group="1">'+rw.cards2.map(function(c,i){return cardHTML(c,{reward:true,act:'reward-card2',i:i,info:true});}).join('')+'</div>':'';
   var relicCard=rw.relic?relicRewardHtml(rw.relic,{act:'reward-relic',label:'战斗遗物',cta:'点击获得'}):'';
   var relic2Card=rw.relic2?relicRewardHtml(rw.relic2,{act:'reward-relic',label:'黑星额外遗物',cta:'点击获得'}):'';
   var relicBox=(relicCard||relic2Card)?'<div class="rw-items">'+relicCard+relic2Card+'</div>':'';
@@ -12788,6 +12950,9 @@ function eventText(s){
 }
 function eventEffHtml(o){
   var parts=(o.effects||[]).map(function(op){
+    if(op.k==='relic' && typeof op.v==='string' && ({C:1,U:1,R:1,L:1})[op.v]){
+      return '获得'+({C:'普通',U:'罕见',R:'稀有',L:'首领'}[op.v])+'遗物';
+    }
     if(op.k==='relic' && typeof op.v==='string'){
       return '获得遗物：'+relicHoverName(op.v)+(op.n>1?' ×'+op.n:'');
     }
@@ -12822,6 +12987,9 @@ function eventModal(){
     var dis='',bad='';
     if(o.req&&o.req.gold&&E.run.gold<o.req.gold){ dis='disabled'; bad='（金币不足）'; }
     if(o.req&&o.req.hp&&E.run.hp<=o.req.hp){ dis='disabled'; bad='（生命不足）'; }
+    if(o.req&&o.req.relic&&!(E.run.relics||[]).some(function(x){return x.name===o.req.relic;})){ dis='disabled'; bad='（没有'+o.req.relic+'）'; }
+    if(o.req&&o.req.potion&&(E.run.potions||[]).length<o.req.potion){ dis='disabled'; bad='（药水不足）'; }
+    if(o.req&&o.req.relics&&(E.run.relics||[]).length<o.req.relics){ dis='disabled'; bad='（遗物不足）'; }
     if(o.req&&o.req.type){
       var _rtn2=({atk:'攻击牌',skl:'技能牌',pwr:'能力牌'})[o.req.type]||'牌';
       var _rhas2=(E.run.deck||[]).some(function(c){ var d=E.cardDef(c); return d && !d.curse && !d.token && d.type===o.req.type; });
@@ -12895,18 +13063,20 @@ function opText(o){
     addCurse:function(){ return cnt('获得诅咒'); },
     curseHalf:function(){ return '50% 概率获得诅咒'+(sv?'：'+sv:''); },
     potion:function(){ return cnt('获得药水'+(sv?'：'+sv:'')); },
-    relic:function(){ return cnt('获得遗物'+(sv?'：'+sv:'')); },
+    relic:function(){ if(sv&&({C:1,U:1,R:1,L:1})[sv]){ return '获得'+({C:'普通',U:'罕见',R:'稀有',L:'首领'}[sv])+'遗物'; } return cnt('获得遗物'+(sv?'：'+sv:'')); },
     noheal:function(){ return '无法再回复生命'; },
     loseRelic:function(){ return '失去遗物'+(sv?'：'+sv:''); },
     loseRelicRand:function(){ return '随机失去一件遗物'; },
+    losePotion:function(){ return '随机失去 '+n+' 瓶药水'; },
     loseAllGold:function(){ return '失去全部金币'; },
     loseRandType:function(){ return '随机失去一张'+({atk:'攻击',skl:'技能',pwr:'能力'}[sv]||'')+'牌'; },
     remove:function(){ return '移除一张牌'; },
+    removeRand:function(){ return '随机失去一张牌'; },
     removeN2:function(){ return '移除两张牌'; },
     removeCurse:function(){ return '移除一张诅咒'; },
     purgeCurses:function(){ return '移除全部诅咒'; },
     removeStrikes:function(){ return '移除全部打击牌'; },
-    upgrade:function(){ return '升级一张牌'; },
+    upgrade:function(){ return '升级一张'+(sv?({atk:'攻击',skl:'技能',pwr:'能力'}[sv]||''):'')+'牌'; },
     upRand1:function(){ return '随机升级一张牌'; },
     upRand2:function(){ return '随机升级两张牌'; },
     upAll:function(){ return '升级全部牌'; },
@@ -13202,6 +13372,12 @@ function render(){
     var _nl=$('overlay').querySelector('.lo-scroll');
     if(_nl&&_loSel) _nl.scrollTop=_loScroll;
   }
+  if(E.run && E.run.cauldronPicks>0){
+    cauldronActive=true;
+    cauldronState=cauldronState||{pending:null};
+    if(cauldronState.pending!=null) cauldronDiscardPrompt(); else cauldronRender();
+  }
+  if(potionOfferPending) potionOfferModal();
   renderToast();
 }
 function renderToast(){
@@ -13284,14 +13460,14 @@ function loBody(){
   } else if(loTab==='potion'){
     var pots=E.run.potions||[];
     h+=sec('药水快捷操作');
-    h+=item(glyph('满','ct-buff'),'药水栏','装满、清空，或获得全部药水种类（会自动扩充栏位）。',
+    h+=item(glyph('满','ct-buff'),'药水栏','装满、清空，或获得全部药水种类（不会自动扩充栏位，超出部分标记为超载）。',
       '<button class="btn sm" data-act="lo-fill-pots">装满</button>'+
       '<button class="btn sm" data-act="lo-all-pots">全部种类</button>'+
       '<button class="btn sm danger" data-act="lo-clear-pots">清空</button>','compact');
     h+=item(glyph('栏','ct-buff'),'药水栏位 · '+E.run.potionSlots,
       '<input type="number" id="lo-pot-slots" value="'+E.run.potionSlots+'" style="width:80px;background:#0d1216;border:1px solid #2a3844;color:#dfe6ea;padding:4px 6px;border-radius:2px">',
       '<button class="btn sm" data-act="lo-pot-slots">应用</button>','compact');
-    h+=sec('当前药水 · '+pots.length+' / '+E.run.potionSlots+'（点击右侧丢弃）');
+    h+=sec('当前药水 · '+pots.length+' / '+E.run.potionSlots+(pots.length>E.run.potionSlots?'（超载）':'')+'（点击右侧丢弃）');
     var ph='';
     pots.forEach(function(p,i){
       if(!hit(p.name)) return;
@@ -13996,7 +14172,7 @@ function onClick(e){
   if(act==='stats-tab'){ statsTab=t.getAttribute('data-tab')||'overview'; render(); return; }
   if(act==='stats-scope'){ statsScope=t.getAttribute('data-scope')||'global'; render(); return; }
   if(act==='stats-reset'){ if(typeof confirm!=='function'||confirm('确定清空全部统计数据？此操作不可撤销。')){ STATS.resetAll(); statsScope='global'; statsTab='overview'; render(); } return; }
-  if(act==='scrim'){ if(cauldronActive) return; if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); return; } if(deckModalOpen){ closeModal(); render(); return; } if(statsOpen){ statsOpen=false; render(); return; } if(!E.picker&&E.S!=='reward'&&E.S!=='event'&&E.S!=='eventresult'&&E.S!=='chest'&&E.S!=='neow'&&E.S!=='ancient') closeModal(); return; }
+  if(act==='scrim'){ if(cauldronActive) return; if(potionOfferPending) return; if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); return; } if(deckModalOpen){ closeModal(); render(); return; } if(statsOpen){ statsOpen=false; render(); return; } if(!E.picker&&E.S!=='reward'&&E.S!=='event'&&E.S!=='eventresult'&&E.S!=='chest'&&E.S!=='neow'&&E.S!=='ancient') closeModal(); return; }
   if(act==='close-modal'){ if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); render(); return; } if(deckModalOpen){ closeModal(); render(); return; } if(E.S==='neow'||E.S==='ancient'){ return; } if(E.S==='reward'){ closeModal(); rewardModal(); return; } if(E.S==='eventresult'){E.eventContinue();} else if(E.S==='event'){ if(E.run.eventResolved){ if(E.run.evBefore) E._internals.advanceFloorDone(); else E.eventContinue(); } else E.chooseEvent(0); } else closeModal(); render(); return; }
   if(act==='newrun'){ closeModal(); codexOpen=false; loOpen=false; E.newRun(t.getAttribute('data-char')); sel.card=null; sel.potion=null; render(); return; }
   if(act==='asc-plus'||act==='asc-minus'){ var ck=t.getAttribute('data-char'); var cur=E.ascSelected(ck); var nx=Math.max(0,Math.min(E.ascUnlocked(ck), cur+(act==='asc-plus'?1:-1))); E.ascSetSelected(ck,nx); render(); return; }
@@ -14129,7 +14305,20 @@ function onClick(e){
   if(act==='deck'){ deckModal(); return; }
   if(act==='deck-player'){ var dmp=window.SPIRE_MP; if(dmp){ dmp.deckPlayerId=t.getAttribute('data-id')||''; } deckModal(); return; }
   if(act==='pile'){ pileModal(t.getAttribute('data-pile')); return; }
-  if(act==='deck-card'||act==='pile-card'||act==='card-info-generic'){
+  if(act==='card-info-generic'){
+    var icel=t.closest('.card');
+    var igrid=icel&&icel.closest('.reward-grid');
+    if(igrid&&E.reward){
+      var group=igrid.getAttribute('data-reward-group');
+      var iarr=(group==='1'?E.reward.cards2:E.reward.cards)||[];
+      var ri=+icel.getAttribute('data-i');
+      if(iarr[ri]){ openCardDetailFromOverlay(iarr[ri]); return; }
+    }
+    var ist=icel?cardByUid(icel.getAttribute('data-uid')):null;
+    if(ist) openCardDetailFromOverlay(ist);
+    return;
+  }
+  if(act==='deck-card'||act==='pile-card'){
     var cel=t.closest('.card');
     var cinst=cardByUid(cel&&cel.getAttribute('data-uid'));
     if(cinst) openCardDetailFromOverlay(cinst);
@@ -14172,6 +14361,10 @@ function onClick(e){
   if(act==='cauldron-discard'){ cauldronDiscard(+t.getAttribute('data-i')); return; }
   if(act==='cauldron-pending-cancel'){ cauldronPendingCancel(); return; }
   if(act==='cauldron-finish'){ cauldronFinish(); return; }
+  if(act==='potion-offer-ok'){ potionOfferOk(); return; }
+  if(act==='potion-offer-discard'){ potionOfferDiscard(+t.getAttribute('data-i')); return; }
+  if(act==='potion-offer-buy'){ potionOfferBuyDiscard(+t.getAttribute('data-i')); return; }
+  if(act==='potion-offer-skip'){ potionOfferSkip(); return; }
   if(act==='potion-use'){
     if(mpWaiting()){ toast('已结束回合，等待队友…'); return; }
     var pi=+t.getAttribute('data-i'), pp=E.run.potions[pi]; if(!pp){closeModal();return;}
@@ -14244,7 +14437,7 @@ function bind(){
     if(t){ menuChar=t.value; render(); }
   });
   document.addEventListener('keydown',function(e){
-    if(e.key==='Escape'){ if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); render(); return; } sel.card=null; sel.potion=null; if(E.picker&&E.picker.mode==='scry')E.closePicker(); render(); }
+    if(e.key==='Escape'){ if(potionOfferPending) return; if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); render(); return; } sel.card=null; sel.potion=null; if(E.picker&&E.picker.mode==='scry')E.closePicker(); render(); }
     if((e.key==='e'||e.key==='E')&&E.S==='combat'&&E.b&&E.b.playerTurn&&!mpWaiting()){ E.endTurn(); render(); }
     if(e.key==='d'&&E.run){ deckModal(); }
   });
