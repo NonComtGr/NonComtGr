@@ -121,7 +121,7 @@ canvas { touch-action: none; }
                 overflow: hidden;
             }
             .canvas-wrap > canvas {
-                /* 显示尺寸由 JS 按可用区域等比计算（fitCanvasDisplay / applyPixelPerfect），
+                /* 显示尺寸由 JS 按可用区域等比计算（applyPixelPerfect），
                    保证 1 CSS 像素 = 定值，鼠标坐标换算才准确，也方便全屏时铺满 */
                 grid-area: 1 / 1;
                 width: 1280px;
@@ -251,43 +251,6 @@ canvas { touch-action: none; }
             .ai-log { max-height:22vh; }
         }
 
-    /* ===== 显示设置（分辨率 / 全屏）悬浮入口 ===== */
-    #dispFab {
-        position: fixed; left: 10px; top: 50%; transform: translateY(-50%); z-index: 60;
-        width: 44px; height: 44px; border-radius: 50%;
-        border: 1px solid #2b4a63; background: rgba(12,22,34,.88); color: #8ed4ff;
-        font-size: 18px; line-height: 1; cursor: pointer;
-        display: flex; align-items: center; justify-content: center;
-        box-shadow: 0 4px 14px rgba(0,0,0,.45);
-    }
-    #dispFab:hover { background: #163247; color: #cfe8ff; }
-    .disp-panel {
-        position: fixed; left: 64px; top: 50%; transform: translateY(-50%); z-index: 61;
-        width: 300px; padding: 12px 14px 14px;
-        background: rgba(9,17,27,.97); border: 1px solid #2b4a63; border-radius: 12px;
-        color: #cfe8ff; font-size: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.55);
-    }
-    .disp-panel.hidden { display: none; }
-    .disp-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 13px; }
-    .disp-head button { background: none; border: 0; color: #7fa6c4; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
-    .disp-head button:hover { color: #cfe8ff; }
-    .disp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .disp-row button {
-        display: flex; flex-direction: column; align-items: center; gap: 2px;
-        padding: 7px 4px; border-radius: 8px; cursor: pointer;
-        border: 1px solid #26455c; background: #0d1a26; color: #bcd8ee; font-size: 12px;
-    }
-    .disp-row button small { color: #6d90a8; font-size: 10px; }
-    .disp-row button.active {
-        border-color: #4aa3e0; background: #12314a; color: #e6f4ff;
-        box-shadow: inset 0 0 0 1px rgba(74,163,224,.35);
-    }
-    .disp-info { margin: 10px 0 6px; color: #8fb6d0; font-size: 11px; text-align: center; }
-    .disp-tip { color: #6d90a8; font-size: 11px; line-height: 1.5; margin-bottom: 10px; }
-    .disp-full {
-        width: 100%; padding: 8px; border-radius: 8px; cursor: pointer;
-        border: 1px solid #26455c; background: #0d1a26; color: #bcd8ee; font-size: 12px;
-    }
     /* 桌面（非触屏）也要两张画布叠在一起：补一份不依赖媒体查询的规则，
        否则它们会按普通块级元素上下各占一行 */
     .canvas-wrap {
@@ -384,19 +347,6 @@ canvas { touch-action: none; }
     </label>
 </div>
 <div id="towerTip" class="tower-tip hidden"></div>
-<button type="button" id="dispFab" title="显示设置（分辨率 / 全屏）">⛶</button>
-<div id="dispPanel" class="disp-panel hidden" role="dialog" aria-label="显示设置">
-    <div class="disp-head"><strong>显示 / 画质</strong><button type="button" id="dispClose" title="关闭">×</button></div>
-    <div class="disp-row">
-        <button type="button" data-res="saving">流畅<small>0.6×</small></button>
-        <button type="button" data-res="normal">标准<small>1.0×</small></button>
-        <button type="button" data-res="sharp">清晰<small>1.3×</small></button>
-        <button type="button" data-res="auto">像素对齐<small>1:1</small></button>
-    </div>
-    <div class="disp-info" id="dispInfo">—</div>
-    <div class="disp-tip">档位只改渲染像素数，不改游戏画面布局：数值越小越省显卡、画面越软，掉帧时先降这一档。</div>
-    <button type="button" class="disp-full" id="dispFullscreen">进入全屏</button>
-</div>
 <script>
     (function() {
         const canvas = document.getElementById('gameCanvas');
@@ -429,14 +379,8 @@ canvas { touch-action: none; }
             }
         } catch (e) { /* 某些平台不让改就保持原样，不影响游戏 */ }
 
-        // ===== 显示设置：渲染分辨率档位 + 全屏 =====
-        const RES_PRESETS = [
-            { key: 'saving', label: '流畅', scale: 0.6 },
-            { key: 'normal', label: '标准', scale: 1.0 },
-            { key: 'sharp',  label: '清晰', scale: 1.3 },
-            { key: 'auto',   label: '像素对齐', scale: 0 }
-        ];
-        let resMode = 'auto';
+        // ===== 显示：只有「像素对齐」一种画质，全屏走浏览器 F11 =====
+        // 位图像素永远和屏幕物理像素 1:1；帧率不够时由 drScale 自动兜底（显示尺寸不变）。
         let drScale = 1;               // 动态分辨率乘数：帧率撑不住时自动把位图缩小（显示尺寸不变），先保帧率
         let _drBad = 0, _drGood = 0;
         const MAX_BACKING = 4096;      // 单边上限，防止 4K + 高 dpr 超出浏览器/显卡位图限制
@@ -467,7 +411,6 @@ canvas { touch-action: none; }
             ctx.setTransform(s, 0, 0, s, 0, 0);
             syncStaticCanvasSize();
             _staticDirty = true;       // 位图尺寸/显示尺寸变了，静态层要按新尺寸重画
-            syncDisplayPanel();
         }
 
         function syncStaticCanvasSize() {
@@ -524,102 +467,16 @@ canvas { touch-action: none; }
             redrawStaticLayer(!!previewChanged);
         }
 
-        function fitCanvasDisplay() {
-            const wrap = canvas.parentElement;
-            if (!wrap) return;
-            const cw = wrap.clientWidth, ch = wrap.clientHeight;
-            if (cw <= 0 || ch <= 0) return;
-            let w = cw, h = cw * VH / VW;
-            if (h > ch) { h = ch; w = ch * VW / VH; }
-            canvas.style.width = Math.floor(w) + 'px';
-            canvas.style.height = Math.floor(h) + 'px';
-        }
-
-        function syncDisplayPanel() {
-            const info = document.getElementById('dispInfo');
-            if (info) {
-                const bw = canvas.width, bh = canvas.height;
-                info.textContent = bw + '×' + bh
-                    + ' · ' + Math.round(bw * bh / 10000) + ' 万像素'
-                    + ' · ×' + (bw / VW).toFixed(2)
-                    + (resMode === 'auto' ? (drScale >= 0.99 ? ' · 1:1 像素' : ' · 自适应 ×' + drScale.toFixed(2)) : '');
-            }
-            const btns = document.querySelectorAll('#dispPanel [data-res]');
-            for (let i = 0; i < btns.length; i++) {
-                btns[i].classList.toggle('active', btns[i].getAttribute('data-res') === resMode);
-            }
-            const fsBtn = document.getElementById('dispFullscreen');
-            if (fsBtn) fsBtn.textContent = document.fullscreenElement ? '退出全屏（Esc）' : '进入全屏';
-        }
-
-        // 只改位图尺寸，不动任何布局：绘制坐标仍是 1480×1000
-        function applyRenderScale(rawScale) {
-            renderScale = Math.round(Math.max(0.5, Math.min(2, rawScale)) * 100) / 100;
-            const w = Math.round(VW * renderScale), h = Math.round(VH * renderScale);
-            if (canvas.width !== w || canvas.height !== h) {
-                canvas.width = w;
-                canvas.height = h;
-            }
-            ctx.setTransform(renderScale, 0, 0, renderScale, 0, 0);
-            syncStaticCanvasSize();
-            _staticDirty = true;       // 位图尺寸/显示尺寸变了，静态层要按新尺寸重画
-            syncDisplayPanel();
-        }
-
+        // 画质只有一种：后备位图永远与屏幕物理像素 1:1；全屏交给 F11 / 浏览器自带的全屏。
         function refreshDisplay() {
-            if (resMode === 'auto') applyPixelPerfect();
-            else fitCanvasDisplay();
-            syncDisplayPanel();
+            applyPixelPerfect();
         }
 
-        function setResMode(key, persist) {
-            if (!RES_PRESETS.some(p => p.key === key)) key = 'auto';
-            resMode = key;
-            if (key === 'auto') {
-                applyPixelPerfect();
-            } else {
-                const preset = RES_PRESETS.find(p => p.key === key);
-                fitCanvasDisplay();
-                applyRenderScale(preset.scale);
-            }
-            if (persist !== false) { try { localStorage.setItem('df_resMode', key); } catch (e) {} }
-            syncDisplayPanel();
-        }
-
-        (function initDisplayPanel() {
-            const fab = document.getElementById('dispFab');
-            const panel = document.getElementById('dispPanel');
-            if (fab && panel) {
-                fab.addEventListener('click', () => {
-                    const opening = panel.classList.contains('hidden');
-                    panel.classList.toggle('hidden');
-                    if (opening) refreshDisplay();
-                });
-            }
-            const closeBtn = document.getElementById('dispClose');
-            if (closeBtn && panel) closeBtn.addEventListener('click', () => panel.classList.add('hidden'));
-            if (panel) {
-                panel.addEventListener('click', (e) => {
-                    const resBtn = e.target.closest('[data-res]');
-                    if (resBtn) { setResMode(resBtn.getAttribute('data-res')); return; }
-                    if (e.target.closest('#dispFullscreen')) {
-                        const root = document.documentElement;
-                        if (!document.fullscreenElement) {
-                            if (root.requestFullscreen) root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-                        } else if (document.exitFullscreen) {
-                            document.exitFullscreen().catch(() => {});
-                        }
-                    }
-                });
-            }
-            document.addEventListener('fullscreenchange', () => {
-                setTimeout(refreshDisplay, 60);
-            });
+        (function initDisplayLayout() {
+            document.addEventListener('fullscreenchange', () => setTimeout(refreshDisplay, 60));
             window.addEventListener('resize', refreshDisplay);
-
-            let saved = null;
-            try { saved = localStorage.getItem('df_resMode'); } catch (e) {}
-            setResMode(saved && RES_PRESETS.some(p => p.key === saved) ? saved : 'auto', false);
+            applyPixelPerfect();
+            requestAnimationFrame(refreshDisplay);   // 字体/布局度量落定后再对齐一次
         })();
         const moneyDisplay = document.getElementById('moneyDisplay');
         const coreDisplay = document.getElementById('coreDisplay');
@@ -17145,9 +17002,9 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 _perfBad = 0; _perfGood = 0;
             }
 
-            // 动态分辨率：帧时撑不住就缩位图（只作用于"像素对齐"档，手动档位不受影响）。
+            // 动态分辨率：帧时撑不住就缩位图。
             // 位图变小、显示尺寸不变 → 画面略软但立刻变顺；稳下来后再慢慢补回清晰度。
-            if (resMode === 'auto') {
+            {
                 if (_perfAvgMs > 19 && drScale > 0.52) {
                     if (++_drBad >= 6) {                       // 约 0.1 秒的持续超时
                         _drBad = 0; _drGood = 0;
