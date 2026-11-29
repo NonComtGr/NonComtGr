@@ -500,8 +500,6 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .rw-sub{font-size:11px;letter-spacing:.16em;color:#7f8b95;text-align:center;margin-top:16px}
 .shop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:14px;margin-top:14px}
 .shop-screen{overscroll-behavior:contain}
-.shop-screen.shop-buy{animation:shopBuyPulse .4s cubic-bezier(.2,.8,.2,1)}
-@keyframes shopBuyPulse{0%{opacity:.45;transform:translateY(18px) scale(.96);box-shadow:inset 0 0 0 2px rgba(230,201,106,.35)}55%{opacity:1;transform:translateY(-3px) scale(1.008);box-shadow:inset 0 0 26px rgba(230,201,106,.12)}100%{opacity:1;transform:none;box-shadow:none}}
 .price{font-size:11px;color:#e0c07a;text-align:center;margin-top:4px}
 .event-art{height:150px;border:1px solid #313b43;background:radial-gradient(circle at 50% 30%,#232c33,#0d1216);display:flex;align-items:center;justify-content:center;margin:12px 0 4px;position:relative;overflow:hidden}
 .rest-wrap{flex:1;min-height:0;display:grid;place-items:center;overflow:auto;padding:10px}
@@ -8631,12 +8629,11 @@ function wongoBadgeCashback(paid){
   return back;
 }
 function buyCard(i){ var c=shop.cards[i]; if(!c)return; var p=shopPrice(c.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p);
-  var _deckBefore=deckSnapshot(); var _deckPrev=deckAnimBegin('商店 · 买牌','gain','deck');
-  try{ deckPush(c,{noFx:true}); } finally { deckAnimFinish(_deckPrev,_deckBefore); }
-  if(hasRelic('送货员')){ var nc=shopRestockCard(c); if(nc) shop.cards[i]=nc; else shop.cards.splice(i,1); } else shop.cards.splice(i,1); window.__shopBuyPulse=Date.now(); save(); render(); }
-function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); window.__shopBuyPulse=Date.now(); save(); render(); }
-function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(run.gold<p){toast('金币不足。');return;} if(potionSlotsFull()){toast('药水栏已满。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotion(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); window.__shopBuyPulse=Date.now(); save(); render(); }
-function buyRemove(){ if(shop.removeUsed){toast('本次已移除过。');return;} var p=cardRemovalPrice(); if(run.gold<p){toast('金币不足。');return;} openPicker({mode:'remove',n:1,title:'移除一张牌',deckAnimSrc:'商店 · 删牌',after:function(){shop.removeUsed=true;run.cardRemoves=(run.cardRemoves||0)+1;run.gold-=p;run.mawSpent=true; run.pigDisabled=true;STATS.add('goldSpent',p);wongoBadgeCashback(p);save();window.__shopBuyPulse=Date.now();render();}}); }
+  deckPush(c,{noFx:true});
+  if(hasRelic('送货员')){ var nc=shopRestockCard(c); if(nc) shop.cards[i]=nc; else shop.cards.splice(i,1); } else shop.cards.splice(i,1); save(); render(); }
+function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); save(); render(); }
+function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(run.gold<p){toast('金币不足。');return;} if(potionSlotsFull()){toast('药水栏已满。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotion(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
+function buyRemove(){ if(shop.removeUsed){toast('本次已移除过。');return;} var p=cardRemovalPrice(); if(run.gold<p){toast('金币不足。');return;} openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){shop.removeUsed=true;run.cardRemoves=(run.cardRemoves||0)+1;run.gold-=p;run.mawSpent=true; run.pigDisabled=true;STATS.add('goldSpent',p);wongoBadgeCashback(p);save();render();}}); }
 function restGirya(){ applyOps([{k:'girya',v:1}],{}, true); afterRest(); }
 function restPipe(){ applyOps([{k:'pipe',v:1}],{}, true); }
 function restShovel(){ applyOps([{k:'shovel',v:1}],{}, true); afterRest(); }
@@ -12659,12 +12656,11 @@ function shopScreen(){
   var s=E.shop; if(!s){ mapScreen(); return; }
   var oldWrap=$('screen').firstElementChild;
   var oldScroll=(oldWrap&&oldWrap.classList.contains('shop-scroll'))?oldWrap.scrollTop:0;
-  var buyFx=!!(window.__shopBuyPulse&&Date.now()-window.__shopBuyPulse<900);
   var cards=s.cards.map(function(c,i){ return '<div style="position:relative">'+cardHTML(c,{reward:true,i:i,info:true})+'<div class="price">'+E.shopPrice(c.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-card" data-i="'+i+'" '+(E.run.gold<E.shopPrice(c.price)?'disabled':'')+'>购买</button></div>'; }).join('');
   var relics=s.relics.map(function(r,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(r.name,'rel',40)+'</div><b>'+esc(r.name)+'</b><br><span>'+esc(r.desc)+'</span><div class="price">'+E.shopPrice(r.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-relic" data-i="'+i+'" '+(E.run.gold<E.shopPrice(r.price)?'disabled':'')+'>购买</button></div>'; }).join('');
   var potions=s.potions.map(function(p,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b><br><span>'+esc(p.desc)+'</span><div class="price">'+E.shopPrice(p.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-potion" data-i="'+i+'" '+(E.run.gold<E.shopPrice(p.price)?'disabled':'')+'>购买</button></div>'; }).join('');
   var rmPrice=E.cardRemovalPrice();
-  $('screen').innerHTML='<div class="shop-screen shop-scroll'+(buyFx?' shop-buy':'')+'" style="flex:1;overflow:auto;padding:26px 0"><div style="max-width:1240px;margin:0 auto;padding:0 34px"><h2 style="font-size:22px">塔中的商人</h2>'+
+  $('screen').innerHTML='<div class="shop-screen shop-scroll" style="flex:1;overflow:auto;padding:26px 0"><div style="max-width:1240px;margin:0 auto;padding:0 34px"><h2 style="font-size:22px">塔中的商人</h2>'+
     '<p style="font-size:12px;color:#8b969f">你的金币：<b style="color:#e0c07a">'+E.run.gold+'</b></p>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:18px">卡牌</h3><div class="shop-grid">'+cards+'</div>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:22px">遗物</h3><div class="shop-grid">'+relics+'</div>'+
