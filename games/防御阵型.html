@@ -64,6 +64,12 @@
         .tower-tip .rogue-note { white-space: normal; word-break: break-word; max-width: 100%; line-height: 1.55; text-align: center; }
                 .save-bar { display: flex; justify-content: center; align-items: center; gap: 0.6rem; margin-top: 0.6rem; min-height: 1.9rem; flex-wrap: wrap; }
         .save-info { color: #6f8fb5; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 260px; }
+        /* 防御塔自动升级：放在画布外的按钮栏里，字号固定，不随画布缩放变小 */
+        .auto-up { display: inline-flex; align-items: center; gap: 6px; height: 1.9rem; padding: 0 8px; border-radius: 8px;
+                   border: 1px solid #2e4a6e; background: #101a26; color: #7a9ac0; font-size: 0.78rem; cursor: pointer; white-space: nowrap; }
+        .auto-up:hover { border-color: #4aa3e0; color: #cfe8ff; }
+        .auto-up input { width: 15px; height: 15px; margin: 0; accent-color: #4affd0; cursor: pointer; }
+        .auto-up.on { border-color: #4affd0; color: #4affd0; box-shadow: 0 0 10px rgba(74,255,208,.22); }
         #saveBtn { background: #1a3a2a; color: #7dffb0; box-shadow: inset 0 -2px 0 #2a6a4a; }
         #loadBtn { background: #2a2a1a; color: #ffe066; box-shadow: inset 0 -2px 0 #6a5a2a; }
         #loadBtn.disabled { background: #262a30; color: #6a7a88; box-shadow: inset 0 -2px 0 #414850; cursor: not-allowed; }
@@ -146,6 +152,8 @@ canvas { touch-action: none; }
             }
             .save-bar .save-info { display: none; }
             .save-bar button.action { height: 26px; font-size: 11px; padding: 0 8px; }
+            .save-bar .auto-up { height: 26px; font-size: 11px; padding: 0 7px; }
+            .save-bar .auto-up input { width: 13px; height: 13px; }
 
             .hud {
                 flex: 0 0 auto;                /* ★ 不再被挤走 */
@@ -300,6 +308,7 @@ canvas { touch-action: none; }
         <button class="action" id="saveBtn">💾 存档</button>
         <button class="action" id="loadBtn">📂 读档</button>
         <span class="save-info" id="saveInfo">（无存档）</span>
+        <label class="auto-up" id="autoUpLabel"><input type="checkbox" id="autoUpgradeChk"><span>防御塔自动升级</span></label>
     </div>
     <div class="hud hidden" id="hud">
         <div class="stats">
@@ -389,12 +398,14 @@ canvas { touch-action: none; }
         // 先按可用区域等比算出显示尺寸 → × devicePixelRatio 得到位图尺寸 → 再把 CSS 尺寸钉成 位图/dpr。
         // 这样浏览器完全不做放大或缩小采样，1 个画布像素正好落在 1 个物理像素上，画面最锐利。
         // drScale < 1 时位图主动缩小（画面会软一点），这是保证全程不掉帧的兜底手段。
+        let _lastWrapW = 0, _lastWrapH = 0;
         function applyPixelPerfect() {
             const wrap = canvas.parentElement;
             if (!wrap) return;
             const dpr = window.devicePixelRatio || 1;
             const cw = wrap.clientWidth, ch = wrap.clientHeight;
             if (cw <= 0 || ch <= 0) return;
+            _lastWrapW = cw; _lastWrapH = ch;
             let cssW = Math.round(cw), cssH = Math.round(cw * VH / VW);   // 先按 1480:1000 等比 contain
             if (cssH > ch) { cssH = Math.round(ch); cssW = Math.round(ch * VW / VH); }
             let bw = Math.round(cssW * dpr * drScale);
@@ -477,6 +488,24 @@ canvas { touch-action: none; }
             window.addEventListener('resize', refreshDisplay);
             applyPixelPerfect();
             requestAnimationFrame(refreshDisplay);   // 字体/布局度量落定后再对齐一次
+
+            // 画布容器的大小不只随窗口变：进入游戏后顶部 HUD、底部信息栏从隐藏变显示，
+            // 可用高度会突然变小。不跟着重算的话，画布就会比容器高，底部（地图下半截）被裁掉。
+            let _roQueued = false;
+            function onWrapResize() {
+                if (_roQueued) return;
+                _roQueued = true;
+                requestAnimationFrame(() => {
+                    _roQueued = false;
+                    const wrap = canvas.parentElement;
+                    if (!wrap) return;
+                    if (wrap.clientWidth === _lastWrapW && wrap.clientHeight === _lastWrapH) return;
+                    refreshDisplay();
+                });
+            }
+            if (window.ResizeObserver && canvas.parentElement) {
+                try { new ResizeObserver(onWrapResize).observe(canvas.parentElement); } catch (e) {}
+            }
         })();
         const moneyDisplay = document.getElementById('moneyDisplay');
         const coreDisplay = document.getElementById('coreDisplay');
@@ -1466,6 +1495,7 @@ function makeDraftRng(seed, waveNo, kind, seq) {
             waveIntervalNext = s.waveIntervalNext || 10;
             waveCountdownStarted = !!s.waveCountdownStarted;
             globalAutoUpgrade = !!s.globalAutoUpgrade;
+            syncAutoUpChk();
             const _sb = s.battleStats || {};
             battleStats = {
                 kills: _sb.kills || 0, leaked: _sb.leaked || 0,
@@ -4710,6 +4740,30 @@ function makeSeededRng(seed) {
         let showRouteOverlay = true;
         let globalAutoUpgrade = false;
         let autoUpgradeHover = false;
+        // 自动升级开关现在是画布外按钮栏里的 DOM 勾选框：字号固定，不会随画布缩放变小
+        const autoUpChk = document.getElementById('autoUpgradeChk');
+        const autoUpLabel = document.getElementById('autoUpLabel');
+        function syncAutoUpChk() {
+            if (!autoUpChk) return;
+            autoUpChk.checked = !!globalAutoUpgrade;
+            if (autoUpLabel) autoUpLabel.classList.toggle('on', !!globalAutoUpgrade);
+        }
+        if (autoUpChk) {
+            autoUpChk.addEventListener('change', () => {
+                globalAutoUpgrade = !!autoUpChk.checked;
+                for (const t of towers) t.autoUpgrade = globalAutoUpgrade;
+                try { SFX.click(); } catch (e) {}
+                if (msgDisplay) {
+                    msgDisplay.textContent = globalAutoUpgrade
+                        ? '🤖 已勾选全部防御塔的自动升级'
+                        : '🤖 已取消全部防御塔的自动升级';
+                }
+                syncAutoUpChk();
+                updateUI();
+                if (selectedTower) updateSellButton();
+            });
+            syncAutoUpChk();
+        }
         // 地图美术风格：每个关卡指定一种地形风格，风景装饰每局随机
         let mapStyleKey = 'void';
         let mapStyleSeed = 0;
@@ -4726,8 +4780,10 @@ function makeSeededRng(seed) {
             ROWS = Math.max(1, mapRows);
             COLS = Math.max(1, mapCols);
             const fitCell = Math.floor(Math.min(VW / COLS, VH / ROWS));
-            baseCellPx = Math.max(CELL_MIN, Math.min(CELL_MAX, fitCell));
-            CELL = Math.max(CELL_MIN, Math.round(baseCellPx * zoom));
+            // 格子尺寸优先保证整张地图完整落在画布内：CELL_MIN 只在"放得下"时才当最小值，
+            // 否则超宽 / 超大的地图会因为格子被强行抬到 16px 而溢出画布，右边和下边就看不到了。
+            baseCellPx = Math.min(CELL_MAX, fitCell);
+            CELL = Math.max(Math.min(CELL_MIN, baseCellPx), Math.round(baseCellPx * zoom));
             TOWER_RADIUS = Math.max(9, Math.round(CELL * 0.375));
             const gridW = COLS * CELL, gridH = ROWS * CELL;
             mapOffX = Math.round((VW - gridW) / 2);
@@ -4743,8 +4799,8 @@ function makeSeededRng(seed) {
             const anchorR = (anchorY - oldOffY) / oldCell;
             zoom = newZoom;
             const fitCell = Math.floor(Math.min(VW / COLS, VH / ROWS));
-            baseCellPx = Math.max(CELL_MIN, Math.min(CELL_MAX, fitCell));
-            CELL = Math.max(CELL_MIN, Math.round(baseCellPx * zoom));
+            baseCellPx = Math.min(CELL_MAX, fitCell);
+            CELL = Math.max(Math.min(CELL_MIN, baseCellPx), Math.round(baseCellPx * zoom));
             TOWER_RADIUS = Math.max(9, Math.round(CELL * 0.375));
             const gridW = COLS * CELL, gridH = ROWS * CELL;
             mapOffX = Math.round(anchorX - anchorC * CELL);
@@ -5152,6 +5208,7 @@ function makeSeededRng(seed) {
             // 自动升级与 AI 托管：每局开局默认关闭
             globalAutoUpgrade = false;
             autoUpgradeHover = false;
+            syncAutoUpChk();
             aiAutoMode = false; aiAutoTimer = 0; aiLastRecommendation = null;
             const aiAutoBox = document.getElementById('aiAutoCheck');
             if (aiAutoBox) aiAutoBox.checked = false;
@@ -14507,43 +14564,13 @@ if (up.id === 'synBoost' && rogueState) {
             msgDisplay.textContent = globalAutoUpgrade
                 ? '🤖 已勾选全部防御塔的自动升级'
                 : '🤖 已取消全部防御塔的自动升级';
+            syncAutoUpChk();
             updateUI();
             if (selectedTower) updateSellButton();
         }
 
         function drawAutoUpgradeToggle() {
-            if (screen !== 'game' || gameOver) return;
-            const r = getAutoUpgradeBtnRect();
-            const on = globalAutoUpgrade;
-            ctx.save();
-            ctx.fillStyle = 'rgba(8, 14, 24, 0.9)';
-            ctx.strokeStyle = autoUpgradeHover
-                ? (on ? '#4affd0' : '#7ec8ff')
-                : (on ? 'rgba(74, 255, 208, 0.75)' : 'rgba(58, 106, 154, 0.9)');
-            ctx.lineWidth = autoUpgradeHover ? 2 : 1.2;
-            if (autoUpgradeHover) { ctx.shadowColor = on ? '#4affd0' : '#7ec8ff'; ctx.shadowBlur = 12; }
-            roundRect(ctx, r.x, r.y, r.w, r.h, 9);
-            ctx.fill(); ctx.stroke();
-            ctx.shadowBlur = 0;
-
-            const bx = r.x + 12, by = r.y + r.h / 2 - 8, bs = 16;
-            ctx.fillStyle = on ? 'rgba(42, 95, 138, 0.9)' : '#1a2536';
-            roundRect(ctx, bx, by, bs, bs, 4); ctx.fill();
-            ctx.strokeStyle = on ? '#4affd0' : '#3a5a7e';
-            ctx.lineWidth = 1.5; ctx.stroke();
-            if (on) {
-                ctx.strokeStyle = '#4affd0'; ctx.lineWidth = 2.2;
-                ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-                ctx.beginPath();
-                ctx.moveTo(bx + 3.5, by + 8); ctx.lineTo(bx + 6.5, by + 12); ctx.lineTo(bx + 12.5, by + 4);
-                ctx.stroke();
-            }
-
-            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
-            ctx.font = 'bold 14px "Microsoft YaHei"';
-            ctx.fillStyle = on ? '#4affd0' : '#8fb0d0';
-            ctx.fillText('防御塔自动升级', bx + bs + 8, r.y + r.h / 2 + 1);
-            ctx.restore();
+            // 开关已移到画布外的按钮栏（DOM 勾选框，字号固定），画布内不再绘制。
         }
 
 
@@ -17333,11 +17360,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
             }
             if (screen !== 'game') return;
 
-            autoUpgradeHover = !gameOver && hitRect(mx, my, getAutoUpgradeBtnRect());
-            if (autoUpgradeHover) {
-                canvas.style.cursor = 'pointer';
-                return;
-            }
+            autoUpgradeHover = false;
 
             if (selectedEnemy) {
                 if (selectedEnemy.hp <= 0 || enemies.indexOf(selectedEnemy) === -1) {
@@ -17597,12 +17620,6 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 return;
             }
             if (gameOver) return;
-
-            // 全局自动升级开关
-            if (hitRect(mx, my, getAutoUpgradeBtnRect())) {
-                toggleGlobalAutoUpgrade();
-                return;
-            }
 
             // 进阶难度面板：点击标题栏折叠/展开
             if (ascGamePanelRect && hitRect(mx, my, ascGamePanelRect)) {
