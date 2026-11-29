@@ -276,6 +276,9 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .card.t-skl{background:linear-gradient(170deg,#1b262c,#141b20 60%,#101519);border-color:#33515e}
 .card.t-pwr{background:linear-gradient(170deg,#2a2517,#1c1a12 60%,#131109);border-color:#5c4c22}
 .card.t-curse{background:linear-gradient(170deg,#241b2a,#16121a 60%,#100d13);border-color:#4a3355}
+/* 无色牌：银白粗边框，和职业/类型牌区分 */
+.card[data-char="colorless"]{border-width:2px;border-color:#b6c7d7}
+.card[data-char="colorless"].selected{border-color:var(--brass)}
 .card .cost{position:absolute;left:-7px;top:-7px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
   font-family:var(--font-t);font-weight:700;font-size:15px;color:#fff3d0;background:radial-gradient(circle at 35% 30%,#54606a,#1b2228);
   border:1px solid #7d8a94;box-shadow:0 3px 8px rgba(0,0,0,.6);overflow:visible}
@@ -3525,7 +3528,7 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
     '肌肉药水':{d:'获得5点力量。在你的这个回合结束时，失去5点力量。',e:[{k:'str',v:5},{k:'recur',when:'end',times:1,ops:[{k:'strDself',v:5}]}]},
     '明晰提取物':{d:'抽1张牌。在你的下3个回合开始时，额外抽1张牌。',e:[{k:'draw',v:1},{k:'recur',when:'turn',times:3,ops:[{k:'draw',v:1}]}]},
     '瓶中船':{d:'获得10点格挡。在下个回合开始时获得10点格挡。',e:[{k:'b',v:10},{k:'recur',when:'turn',times:1,ops:[{k:'b',v:10}]}]},
-    '瓶中潜能':{d:'将你的所有牌洗入你的抽牌堆。抽5张牌。',e:[{k:'shuffleAllDraw',v:5}]},
+    '瓶装潜能':{d:'将你的所有牌洗入你的抽牌堆。抽5张牌。',e:[{k:'shuffleAllDraw',v:5}]},
     '异蛇之油':{d:'抽7张牌。在本回合随机化你手牌中所有牌的耗能。',e:[{k:'draw',v:7},{k:'randomizeHandCost',v:1}]},
     '异鱼之油':{d:'获得1点力量和1点敏捷。',e:[{k:'str',v:1},{k:'dex',v:1}]},
     '缚魂药水':{d:'给予所有敌人1层虚弱和1层易伤。',e:[{k:'weaka',v:1},{k:'vula',v:1}]},
@@ -4433,14 +4436,34 @@ function applyGlitterReward(cards){
 function ancientFor(inst){
   var d=cardDef(inst)||{};
   var name=d.type==='atk'?'先古·破晓':(d.type==='skl'?'先古·壁垒':'先古·灵光');
-  return makeCardByName(name)||makeCardByName('先古·破晓');
+  var nc=makeCardByName(name)||makeCardByName('先古·破晓');
+  if(nc && inst){
+    // 官方规则：升级过的初始牌，变化后的先古牌也保持升级。
+    if(inst.ups>0){ var nd=cardDef(nc)||{}; nc.ups=Math.min(inst.ups, nd.maxUp||1); }
+    // 官方规则：原牌上的附魔会复制到先古牌上。
+    if(inst.ench) nc.ench=inst.ench;
+    if(inst.enchLevel) nc.enchLevel=inst.enchLevel;
+    if(Array.isArray(inst.enchants)) nc.enchants=inst.enchants.slice();
+    if(inst.enchState) nc.enchState=JSON.parse(JSON.stringify(inst.enchState));
+  }
+  return nc;
 }
 function archaicTooth(){
-  var pool=run.deck.filter(function(c){ var d=cardDef(c); return d && !d.token && !d.curse && d.rarity==='B'; });
+  var ch=D.chars&&D.chars[run.char];
+  var starterNames=(ch&&ch.startDeck)?ch.startDeck.map(function(x){return x[0];}):[];
+  var pool=run.deck.filter(function(c){
+    var d=cardDef(c);
+    if(!d || d.token || d.curse) return false;
+    // 按角色初始牌组判断，而不是按稀有度 B：
+    // 愚者的「愚蠢射击」、奥术师的「静思」、武僧的「缠丝手」是 C 稀有度初始牌；
+    // 「异鸟扑击/猛击」是 B 稀有度但不是初始牌。
+    if(starterNames.length) return starterNames.indexOf(d.name)>=0;
+    return d.rarity==='B';
+  });
   if(!pool.length){ toast('古老牙齿：牌组中没有可变化的初始牌。'); return; }
   openPicker({mode:'op',cards:pool.map(function(c){return {inst:c};}),title:'古老牙齿：选择一张初始牌变化为先古版本',onPick:function(sel){
     var c=sel&&sel[0]; if(!c) return;
-    var i=run.deck.indexOf(c); if(i>=0){ run.deck[i]=ancientFor(c); addLog('古老牙齿：'+cardDef(c).name+' 变化为先古版本。'); }
+    var i=run.deck.indexOf(c); if(i>=0){ var nc=ancientFor(c); if(nc){ run.deck[i]=nc; addLog('古老牙齿：'+cardDef(c).name+' 变化为先古版本。'); } }
   }});
 }
 function cardChoicesOfRarity(rar,n){
@@ -6516,7 +6539,7 @@ function startCombat(enemyDef, groupIds, groupDefs){
   var ch = D.chars[run.char];
   b = {
     enemies: [], turn: 0, energy: 0, maxEnergy: ch.energy + relicStat('energy1') + (run.permStr?0:0),
-    block: 0, buff: {str:run.permStr||0, dex:run.permDex||0, met:0, thn:0, reg:0, art:0, bar:0, plat:0, intang:0, vul:0, weak:0, frail:0, poi:0, shivBuff:0, focus:0, buffer:0, fur:0},
+    block: 0, buff: {str:run.permStr||0, dex:run.permDex||0, met:0, thn:0, reg:0, art:0, bar:0, plat:0, intang:0, vul:0, weak:0, frail:0, poi:0, shivBuff:0, focus:0, buffer:0, fur:0, rit:0},
     stance:'none', mantra:0, res:{rage:0,edge:0,arc:0,soul:0}, yy:'none',
     orbs:[], orbSlots:3, stars:0, forge:0, bladeHits:1, bladeCostUp:0, bladeAoe:false, bladeDblTurn:false,
     osty:null, aim:0, arrows:1, stretch:0, vigor:0,
@@ -6791,6 +6814,10 @@ function startPlayerTurn(){
   if(b.paleBlue && b.cardsPlayedPrev>=b.paleBlue){ drawN+=1; }
   addLog('能量 '+b.energy+'/'+b.maxEnergy+'，抽 '+drawN+' 张牌。');
   drawCards(drawN+DBG.drawBonus);
+  if(b.upHandAllPending){
+    (b.hand||[]).forEach(function(c){ var d=cardDef(c); if(d && !d.curse && (c.ups||0)<(d.maxUp||1)) c.ups=(c.ups||0)+1; });
+    b.upHandAllPending=false;
+  }
   if(cmOn('chaos') && b.draw.length){
     var chaosCards=[];
     for(var ci=0;ci<10;ci++) chaosCards.push(makeRewardCard());
@@ -6983,6 +7010,11 @@ function endTurn(){
   if(b.stampede){ var stc=B.hand.filter(function(c){var d=cardDef(c);return d&&d.type==='atk';}); if(stc.length){ var stx=stc[Math.floor(CMOD.rnd()*stc.length)]; SPIRE_ENGINE_CARDS.playCard(stx,{free:true}); } }
   b.endTurnDiscarded = null;
   relicHook('end');
+  // 仪式：回合结束时获得等同层数的力量
+  if(b.buff.rit>0){
+    b.buff.str += b.buff.rit;
+    addLog('仪式：回合结束获得 '+b.buff.rit+' 点力量（当前 '+b.buff.str+'）。');
+  }
   // 再生：回合结束时回复生命并减 1 层
   if(b.buff.reg>0){ healHp(b.buff.reg); b.buff.reg--; }
   // 金属化/覆甲
@@ -7999,15 +8031,17 @@ function finishBattle(){
   BLESSING.onCombatWin();
   if(b.selfRepair>0) healHp(b.selfRepair);
   if(b.winGold>0) gainGold(b.winGold);
-  // 药水掉落
+  // 药水掉落：只决定掉落物，不立即发放；留到战斗结算奖励里由玩家拾取。
+  var _potionDrop = null;
   var potionChance = hasRelic('白兽雕像')?1:0.4;
   if(!hasRelic('祖祖') && CMOD.rnd()<potionChance){
-    gainPotion(choice(D.potions.filter(function(p){return !p.char||p.char===run.char;})));
+    var _pd=choice(D.potions.filter(function(p){return !p.char||p.char===run.char;}));
+    if(_pd) _potionDrop = JSON.parse(JSON.stringify(_pd));
   }
   STATS.battleEnd('win'); STATS.add('goldFromCombat',gold);
   lastResult = {gold:gold, tier:b.tier};
   // 奖励
-  reward = {gold:gold, cards:[], relic:null, relic2:null, relics:null, potion:null, tier:b.tier};
+  reward = {gold:gold, cards:[], relic:null, relic2:null, relics:null, potion:_potionDrop, tier:b.tier};
   var cardN = 3 + relicStat('reward1') - relicStat('rewardcut2');
   if((cmOn('binary')||cmOn('starterdeck')) && !hasRelic('问号牌')) cardN=2;
   // 复古：普通敌人改为掉落遗物
@@ -8266,8 +8300,27 @@ function cardRemovalPrice(){
 }
 function openEvent(){
   var pool = D.events.filter(function(e){return e.act===run.act||e.act===0;});
+  var beads = hasRelic('佛珠手链');
+  function evHasFight(o){
+    var arr=((o&&o.effects)||[]).concat((o&&o.ops)||[]);
+    return arr.some(function(x){ return x.k==='fight'; });
+  }
+  function evHasNonFight(e){
+    return ((e&&e.options)||[]).some(function(o){ return !evHasFight(o); });
+  }
+  if(beads){
+    // 佛珠手链：? 房间不再出现会直接进入怪物战斗的事件；
+    // 有非战斗选项的事件仍保留，但隐藏战斗选项。
+    pool = pool.filter(evHasNonFight);
+    if(!pool.length) pool = D.events.filter(evHasNonFight);
+    if(!pool.length) pool = [{act:run.act,title:'空荡的房间',desc:['这里已经没有任何值得停留的东西。'],options:[{label:'离开',req:null,ops:[{k:'none',v:1}]}]}];
+  }
   if(!pool.length) pool=D.events;
   run.event = choice(pool);
+  if(beads && run.event){
+    run.event = JSON.parse(JSON.stringify(run.event));
+    run.event.options = (run.event.options||[]).filter(function(o){ return !evHasFight(o); });
+  }
   run.eventResolved = false;
   run.eventSnap = null;
   STATS.map('eventsSeen',run.event.title||'?',1);
@@ -8571,6 +8624,13 @@ function deckPush(inst, opts){
   }
 }
 function takeRewardHp(){ if(!reward||reward.cardTaken) return; run.maxHp+=2; run.hp+=2; reward.cardTaken=true; reward.cards=[]; toast('颂钵：最大生命 +2。'); save(); render(); }
+function takeRewardPotion(){
+  if(!reward || !reward.potion) return;
+  var p=reward.potion;
+  reward.potion=null;
+  gainPotion(p);   // 沿用统一药水获取界面：空栏自动放入，满栏先丢一瓶
+  save(); render();
+}
 function pickerToggle(i){ if(!picker||(picker.mode!=='gamble'&&picker.mode!=='purity'&&picker.mode!=='cmseal'&&picker.mode!=='opmulti')) return; var s=picker.selected; var k=s.indexOf(i); if(k>=0)s.splice(k,1); else { var max=(picker.mode==='opmulti')?(picker.max||picker.n||1):((picker.mode==='purity'||picker.mode==='cmseal')?(picker.n||3):999); if(s.length>=max) return; s.push(i); } render(); }
 function pickerConfirm(){
   if(!picker) return;
@@ -8712,7 +8772,7 @@ return {
   aliveEnemies:aliveEnemies, targetEnemy:targetEnemy, faceTarget:faceTarget, flankBack:flankBack,
   restHeal:restHeal, restSmith:restSmith, restClone:restClone, restCook:restCook, restSkip:restSkip, openShop:openShop, shopPrice:shopPrice, cardRemovalPrice:cardRemovalPrice, restartRoom:restartRoom, discardPotion:discardPotion,
   chestTake:chestTake, chestSkip:chestSkip, chestSkipAll:chestSkipAll,
-  openPicker:openPicker, pickerClick:pickerClick, pickChoice:pickChoice, closePicker:closePicker, pickerToggle:pickerToggle, pickerConfirm:pickerConfirm, takeRewardHp:takeRewardHp,
+  openPicker:openPicker, pickerClick:pickerClick, pickChoice:pickChoice, closePicker:closePicker, pickerToggle:pickerToggle, pickerConfirm:pickerConfirm, takeRewardHp:takeRewardHp, takeRewardPotion:takeRewardPotion,
   chooseBlessing:function(i){ var bl=run&&run.blessing; if(!bl||!bl.opts||!bl.opts[i]) return; STATS.map('blessings',bl.opts[i].id,1); if(STATS.cur()){ if(bl.kind==='neow') STATS.cur().neow=bl.opts[i].id; else STATS.cur().ancients.push((bl.who||'')+'：'+bl.opts[i].id); } var _deckBefore=deckSnapshot(); var _deckPrev=deckAnimBegin('事件 · '+(bl.title||bl.who||'祝福')); try { BLESSING.apply(bl.opts[i].id); } finally { deckAnimFinish(_deckPrev,_deckBefore); } },
   takeRewardCard:takeRewardCard, takeRewardRelic:takeRewardRelic, takeRewardBossRelic:takeRewardBossRelic, skipReward:skipReward, driftReward:driftReward, wingReward:wingReward,
   gainPotion:gainPotion, gainPotionDirect:gainPotionDirect, usePotion:function(i,t){
@@ -8927,8 +8987,10 @@ function applyOps(ops, ctx, relicMode){
   // 战斗若在本张牌结算中途结束，剩余效果仍应结算（否则击杀奖励会丢失）
   var overAtStart = B ? B.over : true;
   ops.forEach(function(op){
-    if(!relicMode && (!B || overAtStart)) return;
     var k=op.k, v=op.v==null?1:op.v;
+    // 脱战药水：只允许结算不依赖战斗对象的恢复/上限类效果，其余效果仍然跳过
+    var _runOnlyPotion = ctx.item==='potion' && (!B || B.over) && ({hpPct:1,healPct:1,bloodPotion:1,mhp:1,mhpPct:1})[k];
+    if(!relicMode && (!B || overAtStart) && !_runOnlyPotion) return;
     var e=lockTarget || tgt(ctx);
     switch(k){
       case 'paradox': {
@@ -9107,6 +9169,7 @@ case 'beetle4': B.beetleTurns=4; break;
       case 'choChorus': I.gainBlock(v); B.hand.slice().forEach(function(c){ var d=E.cardDef(c); if(d&&(d.wah||d.ki)) playCard(c,{free:true}); }); break;
       /* 自身增益 */
       case 'str': if(!ctx.mpRemote && (op.ally||op.all||op.allies)){ if(mpGive(op,ctx)) break; } if(E.hasRelic('损毁头盔') && !B.dhDone){ B.dhDone=true; v*=2; } B.buff.str+=v; if(v) E.addLog('你获得 '+v+' 点力量（当前 '+B.buff.str+'）。'); break;
+      case 'rit': B.buff.rit=(B.buff.rit||0)+v; if(v) E.addLog('你获得 '+v+' 层仪式（当前 '+B.buff.rit+'）。'); break;
       case 'strT': if(!ctx.mpRemote && (op.ally||op.all||op.allies)){ if(mpGive(op,ctx)) break; } B.buff.str+=v; B.tempStr=(B.tempStr||0)+v; if(v) E.addLog('你获得 '+v+' 点临时力量（当前 '+B.buff.str+'）。'); break;
       case 'dex': if(!ctx.mpRemote && (op.ally||op.all||op.allies)){ if(mpGive(op,ctx)) break; } B.buff.dex+=v; if(v) E.addLog('你获得 '+v+' 点敏捷（当前 '+B.buff.dex+'）。'); break;
       case 'dexD': B.buff.dex-=v; if(v) E.addLog('你失去 '+v+' 点敏捷（当前 '+B.buff.dex+'）。'); break;
@@ -9401,7 +9464,12 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
         pickMany(uh,Math.min(v||1,uh.length),'升级手牌中的 '+(v||1)+' 张牌',function(sel){ sel.forEach(function(c){ c.ups++; }); });
         break;
       }
-      case 'upHandAll': B.hand.forEach(function(c){ var d=E.cardDef(c); if(d&&!d.curse) c.ups=Math.max(c.ups,1); }); break;
+      case 'upHandAll': {
+        // 战斗开始钩子执行时首回合手牌还没抽，先记下，等开局抽牌后再升级。
+        if(B.turn===0) B.upHandAllPending=true;
+        (B.hand||[]).forEach(function(c){ var d=E.cardDef(c); if(d && !d.curse && (c.ups||0)<(d.maxUp||1)) c.ups=(c.ups||0)+1; });
+        break;
+      }
       case 'upAll': ['draw','hand','discard','exhaust'].forEach(function(zn){ (B[zn]||[]).forEach(function(c){ var d=E.cardDef(c); if(d&&!d.curse) c.ups=Math.max(c.ups,1); }); }); break;
       case 'charge': {
         var cgn=Math.min(v,B.draw.length);
@@ -9693,6 +9761,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'gambleBig': I.gainGold(CMOD.rnd()<0.5?150:0); break;
       case 'permStr': run().permStr+=v; if(B)B.buff.str+=v; break;
       case 'healPct': I.healHp(Math.floor(run().maxHp*v/100)); break;
+      case 'hpPct': I.healHp(Math.floor(run().maxHp*v/100)); break;
       case 'drink': if(CMOD.rnd()<0.5){ I.healHp(20); } else { I.addCurse(); } break;
       case 'remove': E.openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'removeRand': { var _rrd=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&!d.token;}); if(_rrd.length){ run().deck.splice(run().deck.indexOf(_rrd[Math.floor(CMOD.rnd()*_rrd.length)]),1); } break; }
@@ -12800,17 +12869,23 @@ function rewardModal(){
   var relicCard=rw.relic?relicRewardHtml(rw.relic,{act:'reward-relic',label:'战斗遗物',cta:'点击获得'}):'';
   var relic2Card=rw.relic2?relicRewardHtml(rw.relic2,{act:'reward-relic',label:'黑星额外遗物',cta:'点击获得'}):'';
   var relicBox=(relicCard||relic2Card)?'<div class="rw-items">'+relicCard+relic2Card+'</div>':'';
+  var potionCard=rw.potion?'<div class="rw-items"><div class="rw-relic" data-act="reward-potion">'+
+    '<div class="rw-relic-icon">'+itemIcon(rw.potion.name,'pot',38)+'</div>'+
+    '<div class="rw-relic-body"><div class="rw-relic-kicker">战斗药水</div>'+
+    '<div class="rw-relic-name">'+esc(rw.potion.name)+'</div>'+
+    '<div class="rw-relic-desc">'+esc(rw.potion.desc||rw.potion.d||'')+'</div></div>'+
+    '<div class="rw-relic-cta">点击拾取</div></div></div>':'';
   var bossBox=(rw.relics&&rw.relics.length)?('<div class="rw-sub">击败首领：从以下 '+rw.relics.length+' 件首领遗物中选择一件</div>'+
     '<div class="rw-items rw-boss-items">'+rw.relics.map(function(r,i){return relicRewardHtml(r,{act:'reward-boss-relic',i:i,label:'首领遗物 '+(i+1),cta:'选择此遗物',cls:'boss'});}).join('')+'</div>'):'';
   var bossTaken=rw.bossRelicTaken?'<div class="rw-sub">已选择首领遗物：'+esc(rw.bossRelicTaken)+'</div>':'';
   var title=rw.tier==='boss'?'首领倒下':rw.tier==='elite'?'精英已清除':'战斗结束';
   modal('<div class="rw-head"><h2>'+title+'</h2><button class="btn sm" data-act="reward-skip">跳过奖励</button></div>'+
     '<p style="color:#e0c07a;margin:2px 0 6px">获得 '+rw.gold+' 金币。</p>'+
-    relicBox+bossBox+bossTaken+
+    relicBox+bossBox+bossTaken+potionCard+
     (rw.cards.length?'<div class="rw-sub">选择一张卡牌加入牌组</div>':'')+cards+bowl+cardTools+cards2,'',true);
 }
 function rewardPending(rw){
-  return !!(rw && ((rw.relics&&rw.relics.length)||rw.relic||rw.relic2||(rw.cards&&rw.cards.length)||(rw.cards2&&rw.cards2.length)));
+  return !!(rw && ((rw.relics&&rw.relics.length)||rw.relic||rw.relic2||rw.potion||(rw.cards&&rw.cards.length)||(rw.cards2&&rw.cards2.length)));
 }
 
 /* ---------- 商店 ---------- */
@@ -14379,6 +14454,7 @@ function onClick(e){
   if(act==='reward-card'){ E.takeRewardCard(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-relic'){ E.takeRewardRelic(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-boss-relic'){ E.takeRewardBossRelic(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
+  if(act==='reward-potion'){ E.takeRewardPotion(); render(); return; }
   if(act==='reward-skip'){ E.skipReward(); closeModal(); render(); return; }
   if(act==='reward-reroll'){ E.driftReward(); render(); return; }
   if(act==='reward-wing'){ E.wingReward(); render(); return; }
