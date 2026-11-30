@@ -330,7 +330,11 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .node.boss .boss-ava svg{width:100%;height:100%;display:block}
 .node.boss .lbl{z-index:3;color:#e8b9ae;text-shadow:0 1px 4px #000}
 .node.rest{color:#8fd0bf}.node.shop{color:#e0c07a}.node.event{color:#b79ad8}.node.chest{color:#d8b45e}
-.map-hud{position:sticky;top:0;z-index:10;padding:8px 18px 10px;background:linear-gradient(#0e1216 60%,rgba(14,18,22,.6),transparent);display:flex;justify-content:space-between;align-items:center}
+.map-hud{position:sticky;top:0;z-index:10;padding:8px 18px 10px;background:linear-gradient(#0e1216 60%,rgba(14,18,22,.6),transparent)}
+.map-hud-top{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.map-hud-relics{display:flex;align-items:center;flex-wrap:wrap;gap:5px;margin:0 0 5px}
+.map-hud-relics:empty{display:none}
+.topbar.on-map .relic-strip{display:none}
 .act-label{font-family:var(--font-t);letter-spacing:.3em;font-size:12px;color:#8b97a1}
 .act-name{font-family:var(--font-t);font-size:20px;color:#ead9ac}
 .act-bg{position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden}
@@ -1088,6 +1092,58 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .fx-hurt{animation:fxHurt .42s ease-out}
 @keyframes fxHurt{0%{filter:none}18%{filter:brightness(2.2) sepia(1) saturate(8) hue-rotate(-35deg)}
   55%{filter:brightness(1.4) sepia(.6) saturate(4) hue-rotate(-35deg)}100%{filter:none}}
+/* 攻击前冲：由 JS 按攻击者→目标的向量设置 --lx / --ly */
+.fx-lunge{animation:fxLunge .44s cubic-bezier(.22,.82,.3,1);will-change:transform}
+@keyframes fxLunge{0%,100%{transform:translate(0,0)}
+  30%{transform:translate(var(--lx,18px),var(--ly,0)) scale(1.045)}
+  52%{transform:translate(0,0)}
+  70%{transform:translate(var(--lx,18px),var(--ly,0)) scale(1.02)}
+  86%{transform:translate(0,0)}}
+/* 进攻残影：即使战斗界面重绘，也保持攻击者前冲的视觉 */
+.fx-attacker{position:absolute;pointer-events:none;z-index:8;opacity:0;
+  filter:drop-shadow(0 0 12px var(--gc,rgba(240,207,122,.55)));
+  animation:fxAttacker .52s cubic-bezier(.2,.75,.3,1) forwards;will-change:transform,opacity}
+.fx-attacker svg{width:100%;height:100%;overflow:visible}
+@keyframes fxAttacker{0%{opacity:0;transform:translate(0,0) scale(.98)}
+  14%{opacity:.82}
+  34%{opacity:.9;transform:translate(var(--lx,18px),var(--ly,0)) scale(1.06)}
+  56%{opacity:.72;transform:translate(0,0) scale(1)}
+  100%{opacity:0;transform:translate(0,0) scale(1)}}
+/* 刀光 / 冲击环 / 死亡残影 */
+.fx-slash{position:absolute;height:16px;margin-top:-8px;transform-origin:0 50%;pointer-events:none;z-index:5;
+  color:#e8c96a;filter:drop-shadow(0 0 7px currentColor)}
+.fx-slash i{display:block;height:100%;transform-origin:left center;
+  background:linear-gradient(90deg,transparent 0,currentColor 24%,#fff 50%,currentColor 76%,transparent 100%);
+  clip-path:polygon(0 42%,100% 0,100% 58%,0 100%);
+  animation:fxSlashGrow .3s cubic-bezier(.18,.8,.25,1) both}
+@keyframes fxSlashGrow{0%{transform:scaleX(0);opacity:0}26%{opacity:1}100%{transform:scaleX(1);opacity:0}}
+.fx-impact{position:absolute;width:56px;height:56px;margin:-28px 0 0 -28px;border:2px solid currentColor;
+  border-radius:50%;pointer-events:none;z-index:5;color:#e8c96a;
+  box-shadow:0 0 20px currentColor,inset 0 0 18px color-mix(in srgb,currentColor 55%,transparent);
+  animation:fxImpact .42s ease-out forwards}
+@keyframes fxImpact{0%{opacity:1;transform:scale(.22)}100%{opacity:0;transform:scale(1.65)}}
+.fx-death{position:absolute;transform:translate(-50%,-50%);pointer-events:none;z-index:7;overflow:visible;
+  filter:drop-shadow(0 0 16px rgba(230,201,106,.45))}
+.fx-death .fx-death-fig{width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  transform-origin:50% 65%;animation:fxDeathFig .94s cubic-bezier(.18,.72,.2,1) forwards}
+.fx-death .fx-death-fig svg{width:100%;height:100%;overflow:visible}
+.fx-death .fx-death-ring{position:absolute;left:50%;top:50%;width:68%;height:68%;margin:-34% 0 0 -34%;
+  border:2px solid rgba(230,201,106,.9);border-radius:50%;
+  animation:fxDeathRing .82s ease-out forwards}
+.fx-death .fx-death-name{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);
+  font:700 10px/1 var(--font-t);letter-spacing:.18em;color:#f2df9d;white-space:nowrap;
+  text-shadow:0 0 10px #000,0 0 16px rgba(230,201,106,.55);opacity:0;animation:fxDeathName .82s ease-out forwards}
+@keyframes fxDeathFig{0%{opacity:1;filter:brightness(1) saturate(1);transform:scale(1) rotate(0)}
+  16%{opacity:1;filter:brightness(2.6) saturate(0);transform:scale(1.06) rotate(-2deg)}
+  42%{opacity:.86;filter:brightness(1.5) saturate(.35);transform:scale(1.02) rotate(-1deg)}
+  100%{opacity:0;filter:brightness(.55) saturate(0);transform:scale(.52) rotate(9deg) translateY(18px)}}
+@keyframes fxDeathRing{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(1.9)}}
+@keyframes fxDeathName{0%,35%{opacity:0;transform:translate(-50%,6px)}65%{opacity:1;transform:translate(-50%,0)}100%{opacity:0;transform:translate(-50%,-8px)}}
+.fx-death-shard{position:absolute;left:50%;top:50%;width:5px;height:13px;pointer-events:none;
+  background:linear-gradient(180deg,#f6e6ad,#a97d2c);clip-path:polygon(50% 0,100% 100%,0 100%);
+  animation:fxDeathShard .82s cubic-bezier(.15,.7,.25,1) forwards}
+@keyframes fxDeathShard{0%{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(1)}
+  100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy))) rotate(var(--rot)) scale(.18)}}
 .fx-banner{position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);
   font-family:var(--font-t);font-size:clamp(23px,4.6vw,50px);color:#f3e6c4;letter-spacing:.28em;
   text-shadow:0 0 32px rgba(201,162,39,.75),0 4px 20px #000;white-space:nowrap;
@@ -1103,12 +1159,6 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   16%{opacity:1;transform:translate(-50%,-50%) scale(1);letter-spacing:.28em}
   70%{opacity:1;transform:translate(-50%,-50%) scale(1)}
   100%{opacity:0;transform:translate(-50%,-64%) scale(1.07)}}
-.fx-death{position:absolute;transform:translate(-50%,-50%);border-radius:8px;
-  border:1px solid rgba(201,162,39,.6);
-  background:radial-gradient(circle,rgba(201,162,39,.35),transparent 72%);
-  animation:fxDeath .72s ease-out forwards}
-@keyframes fxDeath{0%{opacity:.95;transform:translate(-50%,-50%) scale(.9)}
-  100%{opacity:0;transform:translate(-50%,-50%) scale(1.9)}}
 .fx-spark{position:absolute;width:7px;height:7px;background:var(--brass);border-radius:1px;
   animation:fxSpark .75s cubic-bezier(.2,.7,.3,1) forwards}
 @keyframes fxSpark{0%{opacity:1;transform:translate(-50%,-50%) rotate(0) scale(1)}
@@ -1146,7 +1196,7 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 @media (prefers-reduced-motion:reduce){
   #fx-layer,#fx-flash{display:none}
   .fx-screen-in>*,.fx-card-in,.fx-enemy-in,.fx-menu .btn,.fx-end h1,
-  .node.avail::before,.fx-hit,.fx-hurt,.fx-energy,.fx-pop,.fx-log-in{animation:none!important}
+  .node.avail::before,.fx-hit,.fx-hurt,.fx-lunge,.fx-energy,.fx-pop,.fx-log-in{animation:none!important}
 }
 /* 配装面板：通用条目卡片 */
 .lo-sec{font-size:10.5px;letter-spacing:.12em;color:#7f8d97;margin:10px 0 6px;padding-bottom:4px;border-bottom:1px solid #1e2c35}
@@ -1296,6 +1346,16 @@ function cardEffectsAt(d, ups){
   if(d.upgrade) return d.upgrade;
   return d.effects;
 }
+/* 初始牌组里的基础伤害/格挡牌在规则上等同「打击」/「防御」，
+   即使角色使用「斩击」「铁壁」等别名，也能触发遗物和事件。 */
+function isStrikeCard(d){
+  return !!d && (d.basicStrike===true || (d.name&&String(d.name).indexOf('打击')>=0));
+}
+function isDefendCard(d){
+  return !!d && (d.basicDefend===true || d.name==='防御');
+}
+window.isStrikeCard = isStrikeCard;
+window.isDefendCard = isDefendCard;
 
 var CHARS = {
   iron: {
@@ -2756,7 +2816,7 @@ var RELIC_LINES = [
   '自成型黏土|U|hit:clay3|战斗中每当你失去生命，下回合获得 3 点格挡。|defect',
   '手里剑|U|atk3:str1|一回合内每打出 3 张攻击牌，获得 1 点力量。',
   '颂钵|U||卡牌奖励可以改为选择 +2 最大生命。',
-  '打击木偶|U|static:strikeDummy|名字含「打击」的牌额外造成 3 点伤害。',
+  '打击木偶|U|static:strikeDummy|打击类牌（含各角色基础攻击）额外造成 3 点伤害。',
   '日晷|U|shuffle3:en2|每洗牌 3 次，获得 2 点能量。',
   '共生病毒|U|start:orbD1|战斗开始时引导 1 个黑暗充能球。|defect',
   '泪滴吊坠盒|U|start:calm|战斗开始时进入平静姿态。|watcher',
@@ -3253,6 +3313,53 @@ var SITE_LEGACY_NAMES={};
   list.push(d);
 })();
 
+/* 站点卡池覆盖时漏掉了铁甲战士的 1 代「灼热攻击」：2 费、12 伤害，可无限升级；
+   第 n 次升级增加 n+3 伤害（+4、+5、+6…），不是固定 +4。 */
+(function restoreSearingBlow(){
+  var list=cards.iron||[];
+  if(list.some(function(d){return d.name==='灼热攻击';})) return;
+  var d=parseCard('灼热攻击|A|U|2|a12~a4|MUI','iron',list.length);
+  d.char='iron'; d.id='iron_special_灼热攻击';
+  d.gen2=false; d.rarity='U';
+  list.push(d);
+})();
+
+/* 无色稀有牌「大奖」的站点数据只保留了伤害，漏掉“将 3 张随机 0 费牌加入手牌”。
+   普通版加入普通 0 费牌，升级版加入升级过的 0 费牌。 */
+(function repairJackpot(){
+  var list=cards.colorless||[];
+  var d=list.filter(function(c){return c&&c.name==='大奖';})[0];
+  if(!d) return;
+  function add(arr, up){
+    if(!Array.isArray(arr)) return;
+    if(arr.some(function(o){return o&&o.k==='addZeroHand';})) return;
+    arr.push({k:'addZeroHand', v:3, up:!!up});
+  }
+  add(d.effects, false);
+  add(d.upgrade, true);
+})();
+
+/* 把每个角色初始牌组中的基础攻击/格挡牌标记为打击/防御的等价牌；
+   只标记初始牌组对应的那两张，不影响同名的衍生牌或普通卡。 */
+(function markBasicStrikeDefend(){
+  var pairs={
+    iron:['打击','防御'], silent:['打击','防御'], defect:['打击','防御'],
+    watcher:['打击','防御'], regent:['打击','防御'], necro:['打击','防御'],
+    fool:['打击','防御'], warden:['斩击','铁壁'], shade:['短匕','闪避'],
+    arcanist:['火花','护符'], beast:['兽爪','兽皮'], wuj:['推掌','架势']
+  };
+  Object.keys(pairs).forEach(function(ck){
+    var list=cards[ck]||[], pair=pairs[ck];
+    function mark(name, field, type){
+      var d=list.filter(function(x){return x&&x.name===name&&x.type===type;})[0];
+      if(!d) d=list.filter(function(x){return x&&x.name===name;})[0];
+      if(d) d[field]=true;
+    }
+    mark(pair[0], 'basicStrike', 'atk');
+    mark(pair[1], 'basicDefend', 'skl');
+  });
+})();
+
 /* 站点自然语言卡池会把「保留你的手牌」误识别成「这张牌自身保留」，这里补回真正的全手牌保留效果。 */
 (function repairRetainHandCards(){
   Object.keys(cards).forEach(function(ck){
@@ -3570,7 +3677,8 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
 return {
   chars:CHARS, cards:cards, tokens:tokens, curses:curses, siteLegacy:SITE_LEGACY_NAMES,
   relics:relics, potions:potions, enemies:ENEMIES, events:EVENTS,
-  parseEffects:parseEffects, cardEffectsAt:cardEffectsAt
+  parseEffects:parseEffects, cardEffectsAt:cardEffectsAt,
+  isStrikeCard:isStrikeCard, isDefendCard:isDefendCard
 };
 })();</script>
 <script id="s-custommode">
@@ -3956,7 +4064,7 @@ var A = [
 var A2 = [
   {id:'memento',  n:'遗物',   en:"'s Memento",    r:'U', k:'any', d:'虚无；被消耗时抽 2 张牌。', ethereal:true, onExhaust:'draw2'},
   {id:'crypt',    n:'墓穴',   en:'Crypt',         r:'R', k:'any', d:'打出后从本场战斗中移除。', sp:'grave'},
-  {id:'blasphemy',n:'亵渎',   en:'Blasphemous',   r:'R', k:'any', d:'格挡与伤害 +400%；下回合开始时死亡。', aM:5, bM:5, sp:'doom'},
+  {id:'blasphemy',n:'亵渎',   en:'Blasphemous',   r:'R', k:'any', d:'卡面上的所有数值 +400%；下回合开始时死亡。', allM:5, sp:'doom'},
   {id:'absolute', n:'绝对',   en:'Absolute',      r:'U', k:'any', d:'格挡与伤害 +33%；必须在本回合其他牌之前打出。', aM:1.33, bM:1.33, sp:'absolute'},
   {id:'ritual',   n:'仪式',   en:'Ritual',        r:'R', k:'any', d:'消耗；若击杀敌人，此牌永久 +2 伤害。', exhaust:true, sp:'ritual'},
   {id:'amplified',n:'增幅',   en:'Amplified',     r:'U', k:'any', d:'费用 +1；非伤害/格挡的数值效果 +25%。', cost:1, eMul:1.25, sp:'amplified'},
@@ -4147,9 +4255,9 @@ function apply(inst,id,def){
   return true;
 }
 var AUTO_DEFAULT={
-  shop:   {on:true, n:1, p:100},
-  instant:{on:true, n:1, p:100},
-  combat: {on:true, n:1, p:100}
+  shop:   {on:false, n:1, p:100},
+  instant:{on:false, n:1, p:100},
+  combat: {on:false, n:1, p:100}
 };
 function _autoRnd(){
   var C=window.CMOD;
@@ -4159,6 +4267,15 @@ function autoCfg(cat){
   var E=window.SPIRE_ENGINE, d=AUTO_DEFAULT[cat]||AUTO_DEFAULT.instant;
   if(!E||!E.run) return {on:d.on,n:d.n,p:d.p};
   if(!E.run.chimAuto || typeof E.run.chimAuto!=='object') E.run.chimAuto={};
+  // 旧版本把三类自动增幅的默认值写成开启；对旧存档做一次迁移，
+  // 只关闭仍保持旧默认（开、1 张、100%）的配置，保留玩家改过的设置。
+  if(!E.run._chimAutoDefaultOffV1){
+    ['shop','instant','combat'].forEach(function(k){
+      var old=E.run.chimAuto[k];
+      if(old && old.on===true && (old.n==null||Number(old.n)===1) && (old.p==null||Number(old.p)===100)) old.on=false;
+    });
+    E.run._chimAutoDefaultOffV1=true;
+  }
   var c=E.run.chimAuto[cat];
   if(!c || typeof c!=='object') c=E.run.chimAuto[cat]={};
   if(c.on==null) c.on=d.on;
@@ -4272,9 +4389,16 @@ function eMulOf(inst,id){
   return 1;
 }
 function eff(inst, arr){
+  function _copyOp(op){
+    var q={};
+    if(!op || typeof op!=='object') return q;
+    for(var k in op) q[k]=op[k];
+    if(Array.isArray(op.ops)) q.ops=op.ops.map(_copyOp);
+    return q;
+  }
   var ids=idsOf(inst);
   var out=[];
-  (arr||[]).forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; out.push(q); });
+  (arr||[]).forEach(function(op){ out.push(_copyOp(op)); });
   if(!ids.length) return out;
   var baseA=0;
   out.forEach(function(q){ if(typeof q.v==='number' && (q.k==='a'||q.k==='ap'||q.k==='m'||q.k==='ra')) baseA=Math.max(baseA,q.v); });
@@ -4297,10 +4421,10 @@ function eff(inst, arr){
       var E0=window.SPIRE_ENGINE; var _mc=E0?E0.cardCost(inst):1;
       if(typeof _mc==='number') out.push({k:'mantra', v:_mc});
     }
-    (a.ops||[]).forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; out.push(q); });
+    (a.ops||[]).forEach(function(op){ out.push(_copyOp(op)); });
     if(a.pre && a.pre.length){
       var pre=[];
-      a.pre.forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; pre.push(q); });
+      a.pre.forEach(function(op){ pre.push(_copyOp(op)); });
       out=pre.concat(out);
     }
   });
@@ -4324,7 +4448,7 @@ function eff(inst, arr){
   /* 第三遍：数值倍率/增减，作用到所有已合并的数值项 */
   ids.forEach(function(id){
     var a=BY[id], s=st(inst,id);
-    var am=aMulOf(inst,id), bm=bMulOf(inst,id), em=eMulOf(inst,id);
+    var am=aMulOf(inst,id), bm=bMulOf(inst,id), em=eMulOf(inst,id), allM=a.allM||1;
     var scA=(am!==1||a.aF)?_hasOp(inst,_AOPS):false;
     var scB=(bm!==1||a.bF)?_hasOp(inst,_BOPS):false;
     out.forEach(function(q){
@@ -4342,6 +4466,18 @@ function eff(inst, arr){
         q.v = q.v>=0 ? Math.max(1, Math.round(q.v*(a.eMul||1))) : -Math.max(1, Math.round(Math.abs(q.v)*(a.eMul||1)));
       }
     });
+    if(allM!==1){
+      var _scaleAll=function(list){
+        (list||[]).forEach(function(q){
+          if(!q || typeof q!=='object') return;
+          if(typeof q.v==='number' && q.k!=='hits'){
+            q.v = q.v>=0 ? Math.max(1, Math.round(q.v*allM)) : -Math.max(1, Math.round(Math.abs(q.v)*allM));
+          }
+          if(Array.isArray(q.ops)) _scaleAll(q.ops);
+        });
+      };
+      _scaleAll(out);
+    }
   });
   return out;
 }
@@ -5176,6 +5312,7 @@ function continueRun(){
   if(run && run.stats) STATS.attach(run.stats);
   if(s.rng) CMOD.restore(s.rng);
   CMOD.bind(run);
+  if(shop && Array.isArray(shop.cards)){ shop.cards.forEach(applyShopCardSale); ensureShopCardSale(shop.cards); }
   if(s.mp && window.SPIRE_MP && SPIRE_MP.restoreSavedRun){ try{ SPIRE_MP.restoreSavedRun(s.mp); }catch(e){ try{console.warn('MP restore save',e);}catch(_e){} } }
   if(!roomSnap && s.S==='combat' && s.b){ roomSnap = JSON.stringify({run:s.run,S:s.S,b:s.b,rng:CMOD.snapshot()}); }
   if(!roomSnap && (s.S==='event'||s.S==='eventresult') && s.run && s.run.event){ roomSnap = JSON.stringify({run:s.run,S:s.S,b:null,event:s.run.event,rng:CMOD.snapshot()}); }
@@ -5626,7 +5763,7 @@ function upgradeRandomAny(n){ var cands=run.deck.filter(function(c){var d=cardDe
 function transformStrikesDefends(){
   run.deck = run.deck.map(function(c){
     var d = cardDef(c);
-    if(d && (d.name==='打击'||d.name==='防御')){ var nc=makeRewardCard(); if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'instant'); return nc; }
+    if(d && (isStrikeCard(d)||isDefendCard(d))){ var nc=makeRewardCard(); if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'instant'); return nc; }
     return c;
   });
   if(typeof CHIM!=='undefined'&&CHIM.installDeckHook) CHIM.installDeckHook();
@@ -5862,23 +5999,24 @@ function addDeckCardByName(name,n){
   for(var i=0;i<(n||1);i++){ var c=makeCardByName(name); if(c) deckPush(c); }
 }
 function upgradeStarterPair(){
-  ['打击','防御'].forEach(function(nm){
-    var c=run.deck.filter(function(x){var d=cardDef(x);return d&&d.name===nm&&CHIM.canUp(x,d);})[0];
+  [isStrikeCard,isDefendCard].forEach(function(isFn){
+    var c=run.deck.filter(function(x){var d=cardDef(x);return d&&isFn(d)&&CHIM.canUp(x,d);})[0];
     if(c) c.ups=(c.ups||0)+1;
   });
 }
 function transformStarterCards(){
-  ['打击','防御'].forEach(function(nm){
-    var i=run.deck.findIndex(function(x){var d=cardDef(x);return d&&d.name===nm;});
+  [isStrikeCard,isDefendCard].forEach(function(isFn){
+    var i=run.deck.findIndex(function(x){var d=cardDef(x);return d&&isFn(d);});
     if(i>=0) run.deck[i]=makeRewardCard();
   });
 }
 function enchantDeckNamed(name,enchName){
   var id=ENCH.byName(enchName); if(!id) return 0;
+  var match = name==='打击' ? isStrikeCard : (name==='防御' ? isDefendCard : function(d){ return d.name===name; });
   var cnt=0;
   run.deck.forEach(function(c){
     var d=cardDef(c);
-    if(!d || d.name!==name) return;
+    if(!d || !match(d)) return;
     var had=ENCH.has(c,id);
     if(ENCH.apply(c,id,d) && !had) cnt++;
   });
@@ -5905,7 +6043,7 @@ function ensureClawEnchant(){
   var cnt=0;
   run.deck.forEach(function(c){
     var d=cardDef(c);
-    if(!d || d.name!=='防御' || ENCH.has(c,'goopy')) return;
+    if(!d || !isDefendCard(d) || ENCH.has(c,'goopy')) return;
     if(ENCH.apply(c,'goopy',d)) cnt++;
   });
   if(cnt) addLog('佩尔之爪：'+cnt+' 张「防御」获得了「黏糊」。');
@@ -5916,7 +6054,7 @@ function gainPotionByName(name){
   if(p) gainPotion(JSON.parse(JSON.stringify(p)));
 }
 function ghostSeedDeck(){
-  Object.keys(D.cards).forEach(function(ck){ D.cards[ck].forEach(function(d){ if(d.name==='打击'||d.name==='防御') d.ethereal=true; }); });
+  Object.keys(D.cards).forEach(function(ck){ D.cards[ck].forEach(function(d){ if(isStrikeCard(d)||isDefendCard(d)) d.ethereal=true; }); });
 }
 function replaceRandomWith(name,n){
   var pool=run.deck.filter(function(c){ var d=cardDef(c); return d && !d.curse && d.name!==name; });
@@ -6004,10 +6142,10 @@ function makeRewardCards(n, seen){ return uniqueCards(n, makeRewardCard, seen); 
 function cardCost(inst){
   var d = cardDef(inst);
   if(!d) return 99;
-  if(d.cost==='-') return (typeof CHIM!=='undefined' && inst.aug && CHIM.allowUnplayable(inst)) ? CHIM.cost(inst, 0) : 99;
+  if(d.cost==='-') return (typeof CHIM!=='undefined' && CHIM.count(inst) && CHIM.allowUnplayable(inst)) ? CHIM.cost(inst, 0) : 99;
   var base = (inst.ups>0 && d.upCost!=null) ? d.upCost : d.cost;
   if(inst.mod && inst.mod.cost!=null) base=inst.mod.cost;
-  if(typeof CHIM!=='undefined' && inst.aug) base=CHIM.cost(inst, base);
+  if(typeof CHIM!=='undefined' && CHIM.count(inst)) base=CHIM.cost(inst, base);
   if(base==='X') return 'X';
   if(ENCH.has(inst,'ember')) return 0;   // 附魔·特兹卡塔拉的余烬
   if(inst.free) return 0;
@@ -6110,6 +6248,15 @@ function _cardEffectsBase(inst){
   if(d.name==='不谐合曲') return [{k:'cacophony', v:(inst.ups>0?99:66)}];
   if(d.name==='曲中意') return [{k:'motifDraw', v:1}];
   var eu=(b&&b.apotheosis)?Math.max(inst.ups,1):inst.ups;
+  // 灼热攻击：第 n 次升级增加 n+3 伤害（累计 4+5+…+(n+3)），不是线性每级 +4。
+  if(d.name==='灼热攻击' && eu>0){
+    var _sb=eu*(eu+1)/2 + eu*3;
+    return (d.effects||[]).map(function(op){
+      var o=JSON.parse(JSON.stringify(op));
+      if(o.k==='a' && o.v!=null) o.v += _sb;
+      return o;
+    });
+  }
   if(d.maxUp>1 && eu>0 && d.upgrade){
     // 递增模式（灼热攻击）
     return d.effects.map(function(op){
@@ -6849,7 +6996,7 @@ var BLESSING = (function(){
           case 'b_wax': grantRelic('蜡制遗物 · 洞察', {static:['draw1']}, '每回合额外抽 1 张牌。', {wax:true}); grantRelic('蜡制遗物 · 力量', {start:['str1']}, '每场战斗开始时获得 1 点力量。', {wax:true}); grantRelic('蜡制遗物 · 生命', {static:['maxhp8']}, '获得时最大生命 +8。', {wax:true}); break;
           case 'b_candle': grantRelic('南瓜蜡烛', {turn:['en1']}, '每回合 +1 能量，5 场战斗后熄灭。', {candle:true}); run.candleLeft=5; break;
           case 'b_teeth': withPicker({mode:'remove',n:5,title:'祝福：尖牙 —— 移除 5 张牌',after:function(){ run.paelTeeth=5; }}); return;
-          case 'b_upBasic': run.deck.forEach(function(c){ var d=cardDef(c); if(d&&(d.name==='打击'||d.name==='防御')&&CHIM.canUp(c,d)) c.ups++; }); break;
+          case 'b_upBasic': run.deck.forEach(function(c){ var d=cardDef(c); if(d&&(isStrikeCard(d)||isDefendCard(d))&&CHIM.canUp(c,d)) c.ups++; }); break;
           case 'b_bossSwap': bossSwap(); break;
           case 'b_curse': addCurse(); break;
         }
@@ -7537,7 +7684,7 @@ function startCombat(enemyDef, groupIds, groupDefs){
   // 牌堆
   ensureClawEnchant();
   b.draw = shuffle(run.deck.map(cloneCard));
-  b.draw.forEach(function(_ec){ ENCH.resetCombat(_ec); if(_ec.aug && typeof CHIM!=='undefined') CHIM.resetCombat(_ec); var _sd=cardDef(_ec); if(_sd && _sd.dynCost==='sands') _ec.sandsTurns=0; });   // 附魔/增幅每战状态重置；时之沙降费仅本场战斗
+  b.draw.forEach(function(_ec){ ENCH.resetCombat(_ec); if(typeof CHIM!=='undefined' && CHIM.count(_ec)) CHIM.resetCombat(_ec); var _sd=cardDef(_ec); if(_sd && _sd.dynCost==='sands') _ec.sandsTurns=0; });   // 附魔/增幅每战状态重置；时之沙降费仅本场战斗
   b.draw.forEach(function(_ec){ var _sd=cardDef(_ec); if(_sd && _sd.name==='蒸汽护壁') _ec.steam=steamBase(_ec); });   // 蒸汽护壁本场初始格挡
   // 固有牌置顶
   var _isInnate = function(c){ var d=cardDef(c); return (d&&d.innate)||c.innate||(d&&d.innateUp&&c.ups>0)||ENCH.has(c,'royal'); };
@@ -7829,7 +7976,7 @@ function drawCards(n){
     if(b.confused && c.randomCost==null){ c.randomCost=Math.floor(CMOD.rnd()*4); c.randomCostSet=true; }
      if(ENCH.has(c,'slither') && c.randomCost==null){ c.randomCost=Math.floor(CMOD.rnd()*4); c.randomCostSet=true; }  // 附魔·蛇行
     handPush(c);
-    if(c && c.aug && typeof CHIM!=='undefined'){
+    if(c && typeof CHIM!=='undefined' && CHIM.idsOf && CHIM.idsOf(c).length){
       var _augD=CHIM.onDraw(c,b);
       if(_augD==='discard'){ var _di=b.hand.indexOf(c); if(_di>=0) b.hand.splice(_di,1); b.discard.push(c); addLog('滑溜：抽到即弃置。'); }
     }
@@ -7870,7 +8017,7 @@ function drawCards(n){
       if(d.name==='王者之踢'){ c.kickDraws=(c.kickDraws||0)+1; }
       if(d.name==='无尽苦痛'){ var cp=cloneCard(c); cp.uid=uid(); handPush(cp); }
       if(d.name==='机械降神'){ var dcn=c.ups>0?3:2; for(var dci=0;dci<dcn;dci++){ handPush(makeToken('奇迹')); } exhaustCard(c, true); }
-      if(b.hellraiser && d.name.indexOf('打击')>=0){ var hre=aliveEnemies(); if(hre.length){ SPIRE_ENGINE_CARDS.playCard(c,{free:true,target:hre[Math.floor(CMOD.rnd()*hre.length)].uid}); } }
+      if(b.hellraiser && isStrikeCard(d)){ var hre=aliveEnemies(); if(hre.length){ SPIRE_ENGINE_CARDS.playCard(c,{free:true,target:hre[Math.floor(CMOD.rnd()*hre.length)].uid}); } }
     }
     fireTrigger('draw', {card:c});
   }
@@ -8285,8 +8432,8 @@ function playerDamageValue(base, ctx, enemy, isArrow){
   if(ctx && ctx.card){
     var d = cardDef(ctx.card);
     if(d){
-      if(d.name.indexOf('打击')>=0 && hasRelic('打击木偶')) v+=3;
-      if(d.name.indexOf('打击')>=0 && hasRelic('打击木偶？？？')) v+=1;
+      if(isStrikeCard(d) && hasRelic('打击木偶')) v+=3;
+      if(isStrikeCard(d) && hasRelic('打击木偶？？？')) v+=1;
       if(hasRelic('微型大炮') && d.type==='atk' && (ctx.card.ups||0)>0) v+=3;
       if(hasRelic('维特鲁威仆从') && d.name.indexOf('仆从')>=0) v*=2;
       if(hasRelic('袖剑') && cardCost(ctx.card)===0 && d.type==='atk') v+=4;
@@ -8303,7 +8450,7 @@ function playerDamageValue(base, ctx, enemy, isArrow){
         if(_en==='vigorous' && !_es.firstDone) v += 8;
       });
     }
-    if(ctx.card && ctx.card.aug && typeof CHIM!=='undefined') v=CHIM.dmg(v, ctx.card, enemy);
+    if(ctx.card && typeof CHIM!=='undefined' && CHIM.count(ctx.card)) v=CHIM.dmg(v, ctx.card, enemy);
     if(ctx.card.ramp) v += ctx.card.ramp;
     if(ctx.card.kp) v += ctx.card.kp;
     if(ctx.card.glass!=null) v = ctx.card.glass;
@@ -8332,7 +8479,7 @@ function playerDamageValue(base, ctx, enemy, isArrow){
 }
 function playerAttack(base, hits, ctx, opts){
   opts = opts||{};
-  if(b.strikeReplay && ctx && ctx.card && cardDef(ctx.card).type==='atk' && cardDef(ctx.card).name.indexOf('打击')>=0) hits=(hits||1)*(1+b.strikeReplay);
+  if(b.strikeReplay && ctx && ctx.card && cardDef(ctx.card).type==='atk' && isStrikeCard(cardDef(ctx.card))) hits=(hits||1)*(1+b.strikeReplay);
   if(hasRelic('拇指夹') && (hits||1)>1) hits+=1;
   var enemy = opts.all ? null : targetEnemy(ctx);
   var targets = opts.all ? aliveEnemies() : (enemy?[enemy]:[]);
@@ -8700,8 +8847,19 @@ function addPlayerDebuff(key, n){
 
 /* ---------- 充能球 ---------- */
 function channelOrb(type){
+  var o={type:type, value: type==='dark'?6:(type==='glass'?4:0)};
+  /* 没有充能球栏时，新获得的球无处安放，直接结算一次激发效果。 */
+  if(b.orbSlots<=0){
+    b.orbs.push(o);
+    evokeOrb(b.orbs.length-1);
+    if(type==='lightning') b.lightningCreated=(b.lightningCreated||0)+1;
+    b.orbsCreated=(b.orbsCreated||0)+1;
+    if(hasRelic('节拍器') && b.orbsCreated===7){ aliveEnemies().forEach(function(e){ damageEnemy(e,30,{}); }); addLog('节拍器：第7个充能球引爆，造成30点伤害。'); }
+    addLog('没有充能球栏，'+orbName(type)+'充能球立即激发。');
+    return;
+  }
   if(b.orbs.length>=b.orbSlots){ evokeOrb(0); }
-  b.orbs.push({type:type, value: type==='dark'?6:(type==='glass'?4:0)});
+  b.orbs.push(o);
   if(type==='lightning') b.lightningCreated=(b.lightningCreated||0)+1;
   b.orbsCreated=(b.orbsCreated||0)+1;
   if(hasRelic('节拍器') && b.orbsCreated===7){ aliveEnemies().forEach(function(e){ damageEnemy(e,30,{}); }); addLog('节拍器：第7个充能球引爆，造成30点伤害。'); }
@@ -8893,7 +9051,7 @@ function exhaustCard(c, silent){
     b.energy += (c.ups&&d.upgrade? (d.upgrade.find(function(o){return o.k==='exhEn';})||op).v : op.v);
   }
   fireTrigger('exh', {card:c});
-  if(c && c.aug && typeof CHIM!=='undefined') CHIM.onExhaust(c,b);
+  if(c && typeof CHIM!=='undefined' && CHIM.count(c)) CHIM.onExhaust(c,b);
   // 非能力牌自身带 @exh 时，只有这张牌被消耗才结算（如战鼓）
   if(d && d.type!=='pwr'){
     var _selfFx=(c.ups&&d.upgrade)?d.upgrade:d.effects;
@@ -8917,6 +9075,26 @@ function returnSelfToHand(c){
 }
 
 /* ---------- 胜负 ---------- */
+/* 击杀后先让战斗界面停留在场上播放阵亡残影，再进入奖励/胜利结算。 */
+function queueBattleFinish(){
+  if(!b || b._finishTimer || b._finishDone) return;
+  b.over=true; b.won=true;
+  var token=b;
+  var delay=1050; // 与 .fx-death 的 0.98s 动画对齐
+  try{
+    if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) delay=0;
+  }catch(err){}
+  if(delay<=0){ finishBattle(); return; }
+  b._finishTimer=setTimeout(function(){
+    if(b!==token) return;
+    b._finishTimer=null;
+    if(!b || b._finishDone) return;
+    if(aliveEnemies().length){ b.over=false; b.won=false; return; }
+    finishBattle();
+  }, delay);
+  // 末日/毒/荆棘等非攻击击杀不会走 damageEnemy 的 render，这里补一帧让死亡残影出现。
+  setTimeout(function(){ if(b===token && !b._finishDone) render(); }, 0);
+}
 function checkWin(){
   if(!b||b.over) return false;
   if(window.SPIRE_MP_HOOK && SPIRE_MP_HOOK.onWinCheck && SPIRE_MP_HOOK.onWinCheck()) return true;
@@ -8927,7 +9105,7 @@ function checkWin(){
       pending.forEach(function(e){ e.reviveIn=0; });
       addLog('生命链接失效：场上没有其他敌人存活。');
     }
-    finishBattle();
+    queueBattleFinish();
     return true;
   }
   // 首领战：首领死后残余召唤物不再拖延结算（原作中随从会随首领溃散）
@@ -8936,7 +9114,7 @@ function checkWin(){
   if(primary.length && !bossAlive){
     addLog('首领倒下，残余随从四散。');
     alive.forEach(function(e){ e.hp=0; e.escaped=true; });
-    finishBattle();
+    queueBattleFinish();
     return true;
   }
   return false;
@@ -8961,6 +9139,10 @@ function rewardNeedsPick(rw){
   return !!(rw && ((rw.relics&&rw.relics.length)||rw.relic||rw.relic2||rw.potion||(rw.cards&&rw.cards.length)||(rw.cards2&&rw.cards2.length)));
 }
 function finishBattle(){
+  if(!b) return;
+  if(b._finishDone) return;
+  b._finishDone=true;
+  if(b._finishTimer){ clearTimeout(b._finishTimer); b._finishTimer=null; }
   roomSnap=null;  b.over=true; b.won=true;
   // 愧疚：战斗结束时计数，5 场战斗后自行离开牌组。
   if(run.deck && run.deck.length){
@@ -9254,6 +9436,7 @@ function shopRestockCard(old){
   if(!nc) return null;
   if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'shop');
   nc.price=Math.round(randInt(45,75)*(color==='colorless'?1.2:1));
+  applyShopCardSale(nc);
   return nc;
 }
 function openShop(){
@@ -9261,6 +9444,8 @@ function openShop(){
   shop = {cards:[], relics:[], potions:[], removeUsed:false};
   for(var i=0;i<5;i++){ var c=makeRewardCard(); if(c && c.char==='colorless'){ var rc=shopCardOfType(run.char,cardDef(c).type); if(rc) c=rc; } if(!c) continue; if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(c,'shop'); c.price=randInt(45,75); shop.cards.push(c); }
   for(var cc=0;cc<2;cc++){ if(D.cards.colorless&&D.cards.colorless.length){ var cl=shopCardOfType('colorless',choice(['atk','skl','pwr'])); if(!cl) cl=makeCard('colorless',Math.floor(CMOD.rnd()*D.cards.colorless.length)); if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(cl,'shop'); cl.price=Math.round(randInt(45,75)*1.2); shop.cards.push(cl); } }
+  shop.cards.forEach(applyShopCardSale);
+  ensureShopCardSale(shop.cards);
   for(var j=0;j<3;j++){ var _srNames=shop.relics.filter(Boolean).map(function(x){return x.name;}); var r=rollRelicSilent(null,_srNames); if(r){ r.price=randInt(140,180); shop.relics.push(r); } }
   for(var k=0;k<3;k++){ var p=choice(D.potions); p=JSON.parse(JSON.stringify(p)); p.price=randInt(48,60); shop.potions.push(p); }
   if(hasRelic('领主阳伞')){
@@ -9278,6 +9463,29 @@ function openShop(){
 function shopPrice(p){
   var disc = hasRelic('会员卡')?0.5:(hasRelic('送货员')?0.8:1);
   return Math.floor(p*disc*(ascOn(16)?1.1:1));
+}
+/* 商店卡牌：每张牌独立有概率以 2 折出售，并保证每次商店至少有一张 2 折牌。
+   价格在生成时固定，避免刷新界面时反复随机。 */
+var SHOP_CARD_SALE_CHANCE = 0.35;
+/* 购买卡牌时，额外获得一张同名复制品的概率（不再每次必赠）。 */
+var SHOP_CARD_BOGO_CHANCE = 0.35;
+function applyShopCardSale(c){
+  if(!c || c._saleRolled) return c;
+  c._saleRolled = true;
+  c.basePrice = Math.max(1, Math.round(Number(c.price)||1));
+  if(CMOD.rnd() < SHOP_CARD_SALE_CHANCE){
+    c.sale = true;
+    c.price = Math.max(1, Math.round(c.basePrice*0.2));
+  }
+  return c;
+}
+function ensureShopCardSale(cards){
+  var list=(cards||[]).filter(Boolean);
+  if(!list.length || list.some(function(c){return c.sale;})) return;
+  var c=list[Math.floor(CMOD.rnd()*list.length)];
+  c.basePrice = c.basePrice || Math.max(1, Math.round(Number(c.price)||1));
+  c.sale = true;
+  c.price = Math.max(1, Math.round(c.basePrice*0.2));
 }
 function cardRemovalPrice(){
   var base = hasRelic('微笑面具') ? 50 : 75 + 50*(run.cardRemoves||0);
@@ -9365,7 +9573,7 @@ function openPicker(cfg){
   var _inheritedSrc=(_prevPicker&&_prevPicker.deckAnimSrc)||__deckAnimSrc||'';
   var _inheritedSnap=(_prevPicker&&_prevPicker.deckSnapBefore)||null;
   picker = cfg;
-  picker.deckAnimSrc = cfg.deckAnimSrc || _inheritedSrc || '';
+  picker.deckAnimSrc = cfg.deckAnimSrc || _inheritedSrc || (cfg.mode==='remove'?'移除卡牌':'');
   picker.deckSnapBefore = cfg.deckSnapBefore || _inheritedSnap || deckSnapshot();
   picker.selected = [];
   if(b) b.pickerOpen = true;
@@ -9729,6 +9937,10 @@ function wongoBadgeCashback(paid){
 }
 function buyCard(i){ var c=shop.cards[i]; if(!c)return; var p=shopPrice(c.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p);
   deckPush(c,{noFx:true});
+  if(CMOD.rnd() < SHOP_CARD_BOGO_CHANCE){
+    var _copy=cloneCard(c); _copy.uid=uid(); deckPush(_copy,{noFx:true});
+    addLog('商店买一赠一：额外获得一张「'+((cardDef(c)||{}).name||'卡牌')+'」。');
+  }
   if(hasRelic('送货员')){ var nc=shopRestockCard(c); if(nc) shop.cards[i]=nc; else shop.cards.splice(i,1); } else shop.cards.splice(i,1); save(); render(); }
 function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); save(); render(); }
 function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(potionSlotsFull()) return; if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotionDirect(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
@@ -9757,7 +9969,7 @@ return {
   canPlay:function(c){ return SPIRE_ENGINE_CARDS.canPlay(c); },
   cardCost:cardCost, cardDef:cardDef, cardEffects:cardEffects, hasEx:hasEx, cardAllowed:cardAllowed, isMultiplayerMode:isMultiplayerMode, needsAllyTarget:needsAllyTarget,
   aliveEnemies:aliveEnemies, targetEnemy:targetEnemy, faceTarget:faceTarget, flankBack:flankBack,
-  restHeal:restHeal, restSmith:restSmith, restClone:restClone, restCook:restCook, restSkip:restSkip, openShop:openShop, shopPrice:shopPrice, cardRemovalPrice:cardRemovalPrice, restartRoom:restartRoom, discardPotion:discardPotion,
+  restHeal:restHeal, restSmith:restSmith, restClone:restClone, restCook:restCook, restSkip:restSkip, openShop:openShop, shopPrice:shopPrice, shopBogoChance:SHOP_CARD_BOGO_CHANCE, cardRemovalPrice:cardRemovalPrice, restartRoom:restartRoom, discardPotion:discardPotion,
   chestTake:chestTake, chestSkip:chestSkip, chestSkipAll:chestSkipAll,
   openPicker:openPicker, pickerClick:pickerClick, pickChoice:pickChoice, closePicker:closePicker, pickerToggle:pickerToggle, pickerConfirm:pickerConfirm, takeRewardHp:takeRewardHp, takeRewardPotion:takeRewardPotion,
   chooseBlessing:function(i){ var bl=run&&run.blessing; if(!bl||!bl.opts||!bl.opts[i]) return; STATS.map('blessings',bl.opts[i].id,1); if(STATS.cur()){ if(bl.kind==='neow') STATS.cur().neow=bl.opts[i].id; else STATS.cur().ancients.push((bl.who||'')+'：'+bl.opts[i].id); } var _deckBefore=deckSnapshot(); var _deckPrev=deckAnimBegin('事件 · '+(bl.title||bl.who||'祝福')); try { BLESSING.apply(bl.opts[i].id); } finally { deckAnimFinish(_deckPrev,_deckBefore); } },
@@ -9978,7 +10190,7 @@ function applyOps(ops, ctx, relicMode){
   ops.forEach(function(op){
     var k=op.k, v=op.v==null?1:op.v;
     // 脱战药水：只允许结算不依赖战斗对象的恢复/上限类效果，其余效果仍然跳过
-    var _runOnlyPotion = ctx.item==='potion' && (!B || B.over) && ({hpPct:1,healPct:1,bloodPotion:1,mhp:1,mhpPct:1})[k];
+    var _runOnlyPotion = ctx.item==='potion' && (!B || B.over) && ({hp:1,hpPct:1,healPct:1,bloodPotion:1,mhp:1,mhpPct:1,fillPotions:1})[k];
     if(!relicMode && (!B || overAtStart) && !_runOnlyPotion) return;
     var e=lockTarget || tgt(ctx);
     switch(k){
@@ -9999,7 +10211,7 @@ function applyOps(ops, ctx, relicMode){
         var _cr=run(); _cr.cocoonXp=(_cr.cocoonXp||0)+1;
         if(_cr.cocoonXp>=2){
           var _ci=_cr.deck.findIndex(function(c){var cd=E.cardDef(c);return cd&&(cd.name==='训练打击'||cd.name.indexOf('训练')>=0);});
-          if(_ci<0) _ci=_cr.deck.findIndex(function(c){var cd=E.cardDef(c);return cd&&cd.name.indexOf('打击')>=0;});
+          if(_ci<0) _ci=_cr.deck.findIndex(function(c){var cd=E.cardDef(c);return cd&&isStrikeCard(cd);});
           if(_ci>=0){ var _old=E.cardDef(_cr.deck[_ci]); var _new=E.makeToken('扎穿'); if(_new){ _cr.deck[_ci]=_new; E.addLog('谜之茧：'+_old.name+' 变化为扎穿。'); } }
           _cr.cocoonXp=0;
         }
@@ -10017,7 +10229,7 @@ function applyOps(ops, ctx, relicMode){
       case 'bx': I.gainBlock(v*(ctx.x||0)); break;
       case 'bodySlam': I.playerAttack(B.block,1,ctx); break;
       case 'heavy': if(e){ var hd=I.playerDamageValue(14,ctx,e)+B.buff.str*(v-1); I.damageEnemy(e,Math.max(0,hd),{attack:true,ctx:ctx}); } break;
-      case 'perfStrike': I.playerAttack(6+v*deckCount(function(d){return d.name.indexOf('打击')>=0;}),1,ctx); break;
+      case 'perfStrike': I.playerAttack(6+v*deckCount(function(d){return isStrikeCard(d);}),1,ctx); break;
       case 'bowl': I.playerAttack(v,Math.max(1,al().length),ctx); break;
       case 'bane': if(e&&e.buff.poi>0) I.playerAttack(v,1,ctx); break;
       case 'vulKick': if(e&&e.buff.vul>0){B.energy+=1;I.drawCards(1);} break;
@@ -10138,7 +10350,7 @@ case 'beetle4': B.beetleTurns=4; break;
           if(ENCH.has(ctx.card,'nimble')) _nb += 2;
           if(ENCH.has(ctx.card,'goopy')) _nb += (ENCH.st(ctx.card).goopyBlock||0);
           var _cdB=E.cardDef(ctx.card);
-          if(_cdB && _cdB.name==='防御' && B.buff.fasten) _nb += B.buff.fasten;
+          if(_cdB && isDefendCard(_cdB) && B.buff.fasten) _nb += B.buff.fasten;
         }
         I.gainBlock(_nb);
       } break;
@@ -10851,6 +11063,22 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'playRandAtkDisc': { var prad=ctx.card&&ctx.card.ups?(v+1):v; for(var prd=0;prd<prad;prd++){ var ppd=B.discard.filter(function(c){var d=E.cardDef(c);return d&&d.type==='atk';}); if(!ppd.length)break; var pdc=choice(ppd); var pdi=B.discard.indexOf(pdc); if(pdi>=0)B.discard.splice(pdi,1); playCard(pdc,{free:true}); } break; }
       case 'deckDmg': I.playerAttack(B.cardsPlayed||0,1,ctx); break;
       case 'randColorless': { var rcn=ctx.card&&ctx.card.ups?2:1; for(var rc=0;rc<rcn;rc++){ if(!D.cards.colorless||!D.cards.colorless.length)break; var rcc=E.makeCard('colorless',Math.floor(CMOD.rnd()*D.cards.colorless.length)); handPush(rcc); fireCreate(rcc); } break; }
+      case 'addZeroHand': {
+        var _zpool=[];
+        Object.keys(D.cards).forEach(function(ck){
+          (D.cards[ck]||[]).forEach(function(cd,ci){
+            if(cd && Number(cd.cost)===0 && !cd.curse && cd.type!=='curse' && !cd.token && (typeof cardAllowed!=='function'||cardAllowed(cd))) _zpool.push({char:ck,idx:ci});
+          });
+        });
+        for(var _zi=0;_zi<v && _zpool.length;_zi++){
+          var _zp=_zpool.splice(Math.floor(CMOD.rnd()*_zpool.length),1)[0];
+          var _zc=E.makeCard(_zp.char,_zp.idx);
+          if(!_zc) continue;
+          if(op.up && E.cardDef(_zc) && E.cardDef(_zc).maxUp>0) _zc.ups=1;
+          if(handPush(_zc)) fireCreate(_zc);
+        }
+        break;
+      }
       case 'mimicBlock': I.gainBlock(B.block); break;
       case 'NdrawBlock': B.next.block += B.block; B.next.blockSrc='延伸'; break;
       case 'rockGrow': { B.rockDmg=ctx.card&&ctx.card.ups?10:5; B.persist.push({when:'turn',ops:[{k:'rockHit'}]}); break; }
@@ -10890,9 +11118,9 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'purgeCurses': run().deck=run().deck.filter(function(c){return !c.curse;}); break;
       case 'lhpPct': I.loseHp(Math.max(1,Math.floor(run().maxHp*v/100)),'card'); break;
       case 'mhpPct': { var mp=Math.floor(run().maxHp*v/100); run().maxHp=Math.max(1,run().maxHp+mp); run().hp=Math.min(run().hp,run().maxHp); break; }
-      case 'upBasics': run().deck.forEach(function(c){var d=E.cardDef(c); if(d&&(d.name==='打击'||d.name==='防御')) c.ups=Math.max(c.ups,1);}); break;
+      case 'upBasics': run().deck.forEach(function(c){var d=E.cardDef(c); if(d&&(isStrikeCard(d)||isDefendCard(d))) c.ups=Math.max(c.ups,1);}); break;
       case 'transformN': E.openPicker({mode:'transform',n:v,title:'转化 '+v+' 张牌',after:function(){E._internals.advanceFloorDone();}}); break;
-      case 'removeStrikes': run().deck=run().deck.filter(function(c){var d=E.cardDef(c);return !(d&&d.name==='打击');}); break;
+      case 'removeStrikes': run().deck=run().deck.filter(function(c){var d=E.cardDef(c);return !(d&&isStrikeCard(d));}); break;
       case 'loseRandType': { var lt=run().deck.filter(function(c){var d=E.cardDef(c);return d&&d.type===op.v&&!d.curse;}); if(lt.length){ var lc=lt[Math.floor(CMOD.rnd()*lt.length)]; run().deck.splice(run().deck.indexOf(lc),1); } break; }
       case 'loseAllGold': run().gold=0; break;
       case 'loseRelic': { var lri=run().relics.findIndex(function(r){return r.name===op.v;}); if(lri>=0) run().relics.splice(lri,1); break; }
@@ -11107,17 +11335,17 @@ function canPlay(inst){
   var d=E.cardDef(inst);
   if(!d) return false;
   if(d.cost==='-'){
-    if(inst.aug && typeof CHIM!=='undefined' && CHIM.allowUnplayable(inst)){ /* 增幅允许打出 */ }
+    if(typeof CHIM!=='undefined' && CHIM.count(inst) && CHIM.allowUnplayable(inst)){ /* 增幅允许打出 */ }
     else if(d.curse && E.hasRelic('蓝蜡烛')) return true;
     else if(I.isStatus(d) && E.hasRelic('医药箱')) return true;
     else return false;
   }
-  var _augAllow = !!(inst.aug && typeof CHIM!=='undefined' && CHIM.allowUnplayable(inst));
+  var _augAllow = !!(typeof CHIM!=='undefined' && CHIM.count(inst) && CHIM.allowUnplayable(inst));
   if(!_augAllow){
     if(d.curse && d.name!=='执迷' && !E.hasRelic('蓝蜡烛')) return false;
     if(I.isStatus(d) && !E.hasRelic('医药箱')) return false;
   }
-  if(inst.aug && typeof CHIM!=='undefined' && CHIM.has(inst,'absolute') && B.augNonAbsPlayed) return false;
+  if(typeof CHIM!=='undefined' && CHIM.has(inst,'absolute') && B.augNonAbsPlayed) return false;
   if(d.name!=='执迷' && B.hand.some(function(c){ var cd=E.cardDef(c); return cd && cd.name==='执迷'; })) return false;
   if(B.encoreLock) return false;
   if(B.entangled && d.type==='atk') return false;
@@ -11178,8 +11406,8 @@ function playCard(inst, opts){
     if(ENCH.has(inst,'goopy')) _aes.goopyBlock = (_aes.goopyBlock||0)+1;
   }
   // ---- 奇美拉增幅·出牌时效果 ----
-  if(typeof CHIM!=='undefined' && !(inst.aug && CHIM.has(inst,'absolute'))) B.augNonAbsPlayed=true;
-  if(inst.aug && typeof CHIM!=='undefined') CHIM.onPlay(inst, B);
+  if(typeof CHIM!=='undefined' && !CHIM.has(inst,'absolute')) B.augNonAbsPlayed=true;
+  if(typeof CHIM!=='undefined' && CHIM.count(inst)) CHIM.onPlay(inst, B);
   B.cardsPlayed++; B.cardsPlayedThisTurn++;
   if(d.name==='异鸟扑击') run().birdPecks=(run().birdPecks||0)+1;
   if(E.hasRelic('不安油灯') && !B.lampUsed && cardAppliesDebuff(d)){
@@ -11269,7 +11497,7 @@ function playCard(inst, opts){
   if(B.dupNext){times+=1;B.dupNext=false;}
   if(B.echo>0 && !B.echoUsed){times+=1;B.echoUsed=true;}
   if(E.hasRelic('死灵之书') && d.type==='atk' && !B.necroDone && (cost>=2||cost==='X')){times+=1;B.necroDone=true;}
-  if(inst.aug && typeof CHIM!=='undefined') times += CHIM.extraTimes(inst);
+  if(typeof CHIM!=='undefined' && CHIM.count(inst)) times += CHIM.extraTimes(inst);
   if(B.dblAllTurn && d.type==='atk') times+=1;
   // 附魔·重放（华彩/涡旋）与「未掘宝石」等直接赋予的重放
   var _rps = ENCH.st(inst).replays||0;
@@ -11312,7 +11540,7 @@ function playCard(inst, opts){
   }
   else if(E.hasEx(inst)){ I.exhaustCard(inst); }
   else { B.discard.push(inst); }
-  if(inst.aug && typeof CHIM!=='undefined') CHIM.afterPlay(inst, B);
+  if(typeof CHIM!=='undefined' && CHIM.count(inst)) CHIM.afterPlay(inst, B);
   // 口哨箭：结算后返回手牌
   if(inst.whistle){ var whi=B.discard.indexOf(inst); if(whi>=0){ B.discard.splice(whi,1); handPush(inst); } inst.whistle=false; }
   if(B.feral && d.type==='atk' && cost===0 && !B.feralDone){ B.feralDone=true; var _fi=B.discard.indexOf(inst); if(_fi>=0){B.discard.splice(_fi,1);handPush(inst);} }
@@ -11479,7 +11707,7 @@ function describe(inst){
   if(d.dynCost==='evis') s+='本回合每丢弃1张牌，费用-1。';
   if(d.dynCost==='blood') s+='本场每失去1次生命，费用-1。';
   if(d.dynCost==='sands') s+='每当此牌被保留时，其在本场战斗中的耗能减少 1。';
-  if(inst.aug && typeof CHIM!=='undefined') s=CHIM.text(inst,s,false);
+  if(typeof CHIM!=='undefined' && CHIM.count(inst)) s=CHIM.text(inst,s,false);
   return s;
 }
 function describeOp(o){
@@ -11929,7 +12157,7 @@ function targetDamageParts(inst,e){
     switch(op.k){
       case 'a': {
         var h=(parseInt(hits,10)||1);
-        if(d.name.indexOf('打击')>=0 && B.strikeReplay) h*=1+B.strikeReplay;
+        if(isStrikeCard(d) && B.strikeReplay) h*=1+B.strikeReplay;
         if(E.hasRelic('拇指夹') && h>1) h+=1;
         add(Number(v)+modDmg,h,{});
         break;
@@ -11941,7 +12169,7 @@ function targetDamageParts(inst,e){
       case 'bodySlam': add(B.block||0,1,{}); break;
       case 'heavy': add(14,1,{extraStr:(Number(v)||1)-1,crossfire:false}); break;
       case 'perfStrike': {
-        var strikes=(E.run&&E.run.deck?E.run.deck:[]).filter(function(c){var cd=E.cardDef(c);return cd&&cd.name.indexOf('打击')>=0;}).length;
+        var strikes=(E.run&&E.run.deck?E.run.deck:[]).filter(function(c){var cd=E.cardDef(c);return cd&&isStrikeCard(cd);}).length;
         add(6+Number(v)*strikes,1,{});
         break;
       }
@@ -12348,13 +12576,16 @@ function enemyIntent(e){
 /* ---------- 顶栏 ---------- */
 var _relicFlash={};
 function paintRelicFlash(name, restart){
-  var strip=$('topbar').querySelector('.relic-strip'); if(!strip) return;
-  Array.prototype.forEach.call(strip.children, function(el){
-    if(el.getAttribute('data-relic')!==name) return;
-    if(restart){ el.classList.remove('fx-relic'); void el.offsetWidth; }
-    else if(el.classList.contains('fx-relic')) return;
-    el.classList.add('fx-relic');
-    setTimeout(function(){ el.classList.remove('fx-relic'); },650);
+  var strips=[$('topbar').querySelector('.relic-strip'), document.querySelector('.map-hud-relics')];
+  strips.forEach(function(strip){
+    if(!strip) return;
+    Array.prototype.forEach.call(strip.children, function(el){
+      if(el.getAttribute('data-relic')!==name) return;
+      if(restart){ el.classList.remove('fx-relic'); void el.offsetWidth; }
+      else if(el.classList.contains('fx-relic')) return;
+      el.classList.add('fx-relic');
+      setTimeout(function(){ el.classList.remove('fx-relic'); },650);
+    });
   });
 }
 function flashRelic(name){
@@ -12415,6 +12646,7 @@ function renderTop(){
   var tb=$('topbar');
   if(!E.run || E.S==='title' || codexOpen){ tb.style.display='none'; tb.innerHTML=''; tb.style.zIndex=''; tb.style.pointerEvents=''; try{ document.documentElement.style.setProperty('--tb-h','0px'); }catch(e){} return; }
   tb.style.display='flex';
+  tb.classList.toggle('on-map', E.S==='map');
   // 有弹窗遮罩时把顶栏抬到遮罩之上，保证牌组/菜单等入口始终可点
   var overlayState=(E.S==='event'||E.S==='eventresult'||E.S==='chest'||E.S==='reward'||E.S==='neow'||E.S==='ancient'||!!E.picker||statsOpen||loOpen||mapModalOpen);
   tb.style.zIndex=overlayState?'90':'';
@@ -12700,9 +12932,15 @@ function mapBodyHtml(interactive,wrapId){
     }
   }
   var floorStat=snake?((r.snakeIdx||0)+' / '+chain.length):(r.floor+' / '+rows.length);
-  return '<div class="battle" style="flex:1"><div class="act-bg a'+r.act+'">'+actArt(r.act)+'</div><div class="map-hud"><div><div class="act-label">第 '+r.act+' 幕 / 4</div><div class="act-name">'+ACT_NAMES[r.act-1]+'</div></div>'+
+  var mapRelics='';
+  if(interactive && r.relics && r.relics.length){
+    mapRelics='<div class="map-hud-relics">'+r.relics.map(function(rl,i){
+      return '<div class="mini-icon" data-act="relic" data-i="'+i+'" data-relic="'+esc(rl.name)+'" data-tip="'+esc(rl.name)+'|'+esc((rl.desc||'')+relicCounterTip(rl))+'">'+itemIcon(rl.name,'rel',22)+relicCounterBadge(rl)+'</div>';
+    }).join('')+'</div>';
+  }
+  return '<div class="battle" style="flex:1"><div class="act-bg a'+r.act+'">'+actArt(r.act)+'</div><div class="map-hud">'+mapRelics+'<div class="map-hud-top"><div><div class="act-label">第 '+r.act+' 幕 / 4</div><div class="act-name">'+ACT_NAMES[r.act-1]+'</div></div>'+
     (mpObs?'<div style="text-align:center;font-size:11px;color:#e6c96a;line-height:1.7">你已阵亡 · 正在观战<br>'+mpRouteTip+'</div>':'')+
-    '<div style="text-align:right;font-size:11px;color:#8b969f;line-height:1.7">击杀 '+r.stats.kills+' · 卡牌 '+r.deck.length+' 张<br>第 '+floorStat+' 楼</div></div>'+
+    '<div style="text-align:right;font-size:11px;color:#8b969f;line-height:1.7">击杀 '+r.stats.kills+' · 卡牌 '+r.deck.length+' 张<br>第 '+floorStat+' 楼</div></div></div>'+
     '<div class="map-wrap" id="'+(wrapId||'mapwrap')+'"><div class="map-inner" style="height:'+H+'px"><svg class="map-svg" viewBox="0 0 1000 '+H+'" preserveAspectRatio="none">'+lines+'</svg>'+nodesHtml+'</div></div></div>';
 }
 function mapScreen(){
@@ -13403,10 +13641,10 @@ function battleScreen(){
   if(mpDead){
     endBtn='<button class="btn primary turn-btn" disabled>观战中</button>';
   } else if(mpT){
-    endBtn='<button class="btn primary turn-btn'+(mpT.ended?' waiting':'')+'" data-act="endturn" '+((mpT.ended||!b.playerTurn)?'disabled':'')+'>'+
+    endBtn='<button class="btn primary turn-btn'+(mpT.ended?' waiting':'')+'" data-act="endturn" '+((mpT.ended||!b.playerTurn||b.over)?'disabled':'')+'>'+
       (mpT.ended?('等待队友 '+mpT.done+'/'+mpT.total):'结束回合')+'</button>';
   } else {
-    endBtn='<button class="btn primary turn-btn" data-act="endturn" '+(b.playerTurn?'':'disabled')+'>结束回合<span class="key-hint"> (E)</span></button>';
+    endBtn='<button class="btn primary turn-btn" data-act="endturn" '+((b.playerTurn&&!b.over)?'':'disabled')+'>结束回合<span class="key-hint"> (E)</span></button>';
   }
   var relicBar='<div class="bt-relicbar"><div class="bt-relics">'+
     (E.run.relics.length?E.run.relics.map(function(rl,i){ return '<button class="bt-relic" data-act="relic" data-i="'+i+'" data-relic="'+esc(rl.name)+'" data-tip="'+esc(rl.name)+'|'+esc((rl.desc||'')+relicCounterTip(rl))+'">'+itemIcon(rl.name,'rel',18)+relicCounterBadge(rl)+'</button>'; }).join(''):'<span class="bt-relic-empty">本局暂无遗物</span>')+
@@ -13619,9 +13857,11 @@ function openCardDetailFromOverlay(inst){
 function potionMenu(i){ var p=E.run.potions[i]; if(!p) return;
   if(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.combat){ toast('阵亡后正在观战，无法使用药水。'); return; }
   var inReward=(E.S==='reward');
+  var inCombat=!!(E.S==='combat' && E.b && !E.b.over);
   modalBackHtml=(inReward && $('overlay').style.display==='block')?$('overlay').innerHTML:null;
-  var buttons=inReward?'<p style="color:#8b969f;font-size:11px;text-align:center;margin-top:10px">战斗结算中，仅查看药水。</p>':'<div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button class="btn primary" data-act="potion-use" data-i="'+i+'">使用</button><button class="btn" data-act="potion-discard" data-i="'+i+'">丢弃</button></div>';
-  modal('<div style="text-align:center">'+itemIcon(p.name,'pot',56)+'</div><h2>'+esc(p.name)+'</h2><p style="color:#8b969f;font-size:12px;text-align:center">'+esc(p.desc||'')+'</p>'+buttons); }
+  var note=inCombat?'':'<p style="color:#8b969f;font-size:11px;text-align:center">战斗外使用：仅恢复生命/生命上限类效果生效。</p>';
+  var buttons='<div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button class="btn primary" data-act="potion-use" data-i="'+i+'">使用</button><button class="btn" data-act="potion-discard" data-i="'+i+'">丢弃</button></div>';
+  modal('<div style="text-align:center">'+itemIcon(p.name,'pot',56)+'</div><h2>'+esc(p.name)+'</h2><p style="color:#8b969f;font-size:12px;text-align:center">'+esc(p.desc||'')+'</p>'+note+buttons); }
 /* 大锅：从全部药水中挑选，满栏时必须先丢弃，不覆盖现有药水 */
 var cauldronState=null, cauldronActive=false;
 function cauldronPotionHTML(p,i){
@@ -13943,17 +14183,25 @@ function rewardPending(rw){
 }
 
 /* ---------- 商店 ---------- */
+function shopCardPriceHTML(c){
+  var now=E.shopPrice(c.price);
+  if(c.sale && c.basePrice){
+    return '<div class="price"><s style="opacity:.45">'+E.shopPrice(c.basePrice)+'</s> '+now+' 金 <span style="color:#e0c07a">2折</span></div>';
+  }
+  return '<div class="price">'+now+' 金</div>';
+}
 function shopScreen(){
   var s=E.shop; if(!s){ mapScreen(); return; }
   var oldWrap=$('screen').firstElementChild;
   var oldScroll=(oldWrap&&oldWrap.classList.contains('shop-scroll'))?oldWrap.scrollTop:0;
-  var cards=s.cards.map(function(c,i){ return '<div style="position:relative">'+cardHTML(c,{reward:true,i:i,info:true})+'<div class="price">'+E.shopPrice(c.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-card" data-i="'+i+'" '+(E.run.gold<E.shopPrice(c.price)?'disabled':'')+'>购买</button></div>'; }).join('');
+  var bogoPct=Math.round((E.shopBogoChance||0)*100);
+  var cards=s.cards.map(function(c,i){ return '<div style="position:relative">'+cardHTML(c,{reward:true,i:i,info:true})+shopCardPriceHTML(c)+'<button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-card" data-i="'+i+'" '+(E.run.gold<E.shopPrice(c.price)?'disabled':'')+'>购买（'+bogoPct+'% 买一赠一）</button></div>'; }).join('');
   var relics=s.relics.map(function(r,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(r.name,'rel',40)+'</div><b>'+esc(r.name)+'</b><br><span>'+esc(r.desc)+'</span><div class="price">'+E.shopPrice(r.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-relic" data-i="'+i+'" '+(E.run.gold<E.shopPrice(r.price)?'disabled':'')+'>购买</button></div>'; }).join('');
   var potions=s.potions.map(function(p,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b><br><span>'+esc(p.desc)+'</span><div class="price">'+E.shopPrice(p.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-potion" data-i="'+i+'" '+(E.run.gold<E.shopPrice(p.price)?'disabled':'')+'>购买</button></div>'; }).join('');
   var rmPrice=E.cardRemovalPrice();
   $('screen').innerHTML='<div class="shop-screen shop-scroll" style="flex:1;overflow:auto;padding:26px 0"><div style="max-width:1240px;margin:0 auto;padding:0 34px"><h2 style="font-size:22px">塔中的商人</h2>'+
     '<p style="font-size:12px;color:#8b969f">你的金币：<b style="color:#e0c07a">'+E.run.gold+'</b></p>'+
-    '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:18px">卡牌</h3><div class="shop-grid">'+cards+'</div>'+
+    '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:18px">卡牌 <span style="font-size:10px;letter-spacing:0;color:#e0c07a">概率买一赠一（'+bogoPct+'%） · 部分卡牌 2 折</span></h3><div class="shop-grid">'+cards+'</div>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:22px">遗物</h3><div class="shop-grid">'+relics+'</div>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:22px">药水</h3><div class="shop-grid">'+potions+'</div>'+
     '<div style="display:flex;gap:10px;align-items:center;margin-top:22px"><button class="btn" data-act="shop-remove" '+(s.removeUsed||E.run.gold<rmPrice?'disabled':'')+'>'+(s.removeUsed?'已移除':'移除一张牌（'+rmPrice+' 金）')+'</button>'+
@@ -14221,6 +14469,7 @@ function opText(o){
     gainColorless:function(){ return cnt('获得无色牌'); },
     gainPower:function(){ return '获得一张能力牌'; },
     gainZero:function(){ return '获得一张 0 费牌'; },
+    addZeroHand:function(){ return '将 '+(nv||1)+' 张随机'+(o.up?'升级过的':'')+'0 费牌加入手牌'; },
     add:function(){ return cnt('加入'+(sv||'牌')); },
     addD:function(){ return cnt('加入晕眩'); },
     addDis:function(){ return cnt('加入弃牌'); },
@@ -15788,6 +16037,10 @@ deckFxStyle.textContent=`
 #deckfx .dfx-cardwrap .card{width:150px;height:206px;cursor:default;transform:none!important;box-shadow:0 14px 34px rgba(0,0,0,.62),inset 0 0 0 1px rgba(255,255,255,.04);border-color:color-mix(in srgb,var(--c) 48%,#3b464f)}
 #deckfx .dfx-cardwrap .card:hover{transform:none!important;box-shadow:0 14px 34px rgba(0,0,0,.62),inset 0 0 0 1px rgba(255,255,255,.04)}
 #deckfx .dfx-cardwrap.t-remove .card{filter:saturate(.42) brightness(.7);opacity:.8}
+#deckfx .dfx-scale.dfx-remove-scale{animation:dfxRemove .7s .12s cubic-bezier(.4,0,.2,1) both}
+@keyframes dfxRemove{0%{opacity:1;transform:translate(0,0) rotate(0) scale(1);filter:none}
+  32%{opacity:1;transform:translateY(-7px) rotate(-1.5deg) scale(1.025);filter:grayscale(.2)}
+  100%{opacity:0;transform:translateY(28px) rotate(5deg) scale(.82);filter:grayscale(1) brightness(.5)}}
 #deckfx .dfx-badge{display:flex;align-items:center;gap:5px;max-width:150px;padding:3px 8px 2px;border:1px solid color-mix(in srgb,var(--c) 42%,transparent);border-radius:999px;background:rgba(9,12,14,.9);color:#e8e1d2;font-size:9.5px;line-height:1.25;letter-spacing:.03em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;box-shadow:0 4px 12px rgba(0,0,0,.35)}
 #deckfx .dfx-badge .dfx-ic{color:var(--c);font:700 12px/1 var(--font-t);text-shadow:0 0 8px color-mix(in srgb,var(--c) 45%,transparent)}
 #deckfx .dfx-badge b{color:var(--c);font-weight:700;margin-left:1px}
@@ -15800,7 +16053,7 @@ deckFxStyle.textContent=`
 @keyframes dfxBar{0%{transform:scaleX(0);opacity:.2}100%{transform:scaleX(1);opacity:1}}
 @media (max-width:760px){#deckfx .dfx-panel{padding:13px 14px 12px;border-radius:10px;min-width:min(430px,94vw);max-width:min(720px,94vw)}#deckfx .dfx-title{font-size:16px}#deckfx .dfx-cards{gap:8px;min-height:196px}#deckfx .dfx-cardwrap .card{width:140px;height:196px}#deckfx .dfx-badge{max-width:140px;font-size:9px;padding:2px 6px 2px}}
 @media (max-width:520px){#deckfx .dfx-cards{gap:6px;min-height:182px}#deckfx .dfx-cardwrap .card{width:130px;height:182px;padding:7px}#deckfx .dfx-cardwrap .card .cname{font-size:10px;min-height:26px}#deckfx .dfx-cardwrap .card .ctype{font-size:7.5px;padding:1px 0}#deckfx .dfx-cardwrap .card .ctext{font-size:9px;line-height:1.45;margin-top:4px}#deckfx .dfx-cardwrap .card .cost{width:23px;height:23px;font-size:11.5px}#deckfx .dfx-badge{max-width:130px;font-size:8.5px;padding:2px 5px 1px}#deckfx .dfx-badge .dfx-ic{font-size:10px}}
-@media (prefers-reduced-motion:reduce){#deckfx .dfx-panel,#deckfx .dfx-cardwrap,#deckfx .dfx-bar i{animation-duration:.01s!important;animation-delay:0s!important}}
+@media (prefers-reduced-motion:reduce){#deckfx .dfx-panel,#deckfx .dfx-cardwrap,#deckfx .dfx-scale.dfx-remove-scale,#deckfx .dfx-bar i{animation-duration:.01s!important;animation-delay:0s!important}}
 `;
 document.head.appendChild(deckFxStyle);
 
@@ -15856,7 +16109,7 @@ function deckAnimFx(src,changes,opts){
     if(!inst) return '';
     var html=(U.cardHTML?U.cardHTML(inst,{reward:true}):'');
     if(!html) return '';
-    return '<div class="dfx-scale" style="zoom:'+_scale.toFixed(3)+'">'+
+    return '<div class="dfx-scale'+(c.t==='remove'?' dfx-remove-scale':'')+'" style="zoom:'+_scale.toFixed(3)+'">'+
       '<div class="dfx-cardwrap t-'+(c.t||'modify')+'" style="animation-delay:'+(idx*65)+'ms">'+
       badge(c)+'<div class="dfx-cardface">'+html+'</div></div></div>';
   }
@@ -15905,6 +16158,7 @@ function floatText(text,cls,x,y){
   (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },1200); })(d);
 }
 function banner(text){
+  if(window.SPIRE_ENGINE && SPIRE_ENGINE.b && SPIRE_ENGINE.b.over) return;
   // 连续回合（敌人回合 → 下一玩家回合）只保留最新一条，避免文字叠在一起
   if(layer) layer.querySelectorAll('.fx-banner').forEach(function(n){ if(n.parentNode) n.parentNode.removeChild(n); });
   var d=document.createElement('div'); d.className='fx-banner';
@@ -15941,26 +16195,115 @@ function flyCard(info,tx,ty){
   layer.appendChild(d);
   (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },700); })(d);
 }
-function deathBurst(pos){
+function lungeAt(el,target,opts){
+  if(!el||!target) return;
+  var self=centerOf(el); if(!self) return;
+  var dx=(target.x||0)-self.x, dy=(target.y||0)-self.y;
+  var len=Math.sqrt(dx*dx+dy*dy)||1;
+  var amt=(opts&&opts.distance)||20;
+  el.style.setProperty('--lx',(dx/len*amt).toFixed(1)+'px');
+  el.style.setProperty('--ly',(dy/len*amt*.36).toFixed(1)+'px');
+  addCls(el,'fx-lunge',500);
+}
+var _lastPlayerLunge=0;
+function playerLunge(from,target){
+  if(!from||!target) return;
+  var now=Date.now();
+  if(now-_lastPlayerLunge<140) return;
+  _lastPlayerLunge=now;
+  lungeGhost(from,target,'rgba(240,207,122,.6)');
+}
+function lungeGhost(from,to,color){
+  if(!from||!to||!from.html) return;
+  var w=Math.max(36,from.w||70), h=Math.max(36,from.h||70);
+  var d=document.createElement('div'); d.className='fx-attacker';
+  d.style.left=(from.x-w/2)+'px'; d.style.top=(from.y-h/2)+'px';
+  d.style.width=w+'px'; d.style.height=h+'px';
+  if(color) d.style.setProperty('--gc',color);
+  var dx=(to.x||0)-from.x, dy=(to.y||0)-from.y;
+  var len=Math.sqrt(dx*dx+dy*dy)||1;
+  var amt=Math.min(64,Math.max(22,len*.22));
+  d.style.setProperty('--lx',(dx/len*amt).toFixed(1)+'px');
+  d.style.setProperty('--ly',(dy/len*amt*.36).toFixed(1)+'px');
+  d.innerHTML=from.html;
+  layer.appendChild(d);
+  (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },560); })(d);
+}
+var _slashSeen={};
+function slashFx(from,to,color,opts){
+  if(!from||!to) return;
+  opts=opts||{};
+  var key=Math.round(from.x)+','+Math.round(from.y)+'->'+Math.round(to.x)+','+Math.round(to.y)+','+(color||'');
+  var now=Date.now();
+  if(_slashSeen[key]&&now-_slashSeen[key]<120) return;
+  _slashSeen[key]=now;
+  var dx=to.x-from.x, dy=to.y-from.y;
+  var len=Math.max(56,Math.sqrt(dx*dx+dy*dy));
+  var ang=Math.atan2(dy,dx)*180/Math.PI;
+  var d=document.createElement('div'); d.className='fx-slash';
+  d.style.left=(from.x+dx*.3)+'px'; d.style.top=(from.y+dy*.3)+'px';
+  d.style.width=(len*.66)+'px';
+  d.style.transform='rotate('+ang.toFixed(2)+'deg)';
+  if(color) d.style.color=color;
+  d.innerHTML='<i></i>';
+  layer.appendChild(d);
+  (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },520); })(d);
+  var ring=document.createElement('div'); ring.className='fx-impact';
+  ring.style.left=to.x+'px'; ring.style.top=to.y+'px';
+  if(color) ring.style.color=color;
+  layer.appendChild(ring);
+  (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },470); })(ring);
+  sparks(to.x,to.y,color||'#e8c96a',opts.sparks||3);
+}
+function deathBurst(pos, opts){
   if(!pos) return;
+  opts=opts||{};
   var d=document.createElement('div'); d.className='fx-death';
   d.style.left=pos.x+'px'; d.style.top=pos.y+'px';
   d.style.width=Math.max(70,pos.w)+'px'; d.style.height=Math.max(70,pos.h)+'px';
+  var fig=document.createElement('div'); fig.className='fx-death-fig';
+  if(opts.html){ fig.innerHTML=opts.html; }
+  d.appendChild(fig);
+  var ring=document.createElement('div'); ring.className='fx-death-ring'; d.appendChild(ring);
+  if(opts.name){
+    var nm=document.createElement('div'); nm.className='fx-death-name';
+    nm.textContent=opts.name; d.appendChild(nm);
+  }
+  for(var i=0;i<9;i++){
+    var sh=document.createElement('div'); sh.className='fx-death-shard';
+    var ang=Math.PI*2*i/9+Math.random()*.45, dist=32+Math.random()*64;
+    sh.style.setProperty('--dx',(Math.cos(ang)*dist).toFixed(1)+'px');
+    sh.style.setProperty('--dy',(Math.sin(ang)*dist-10).toFixed(1)+'px');
+    sh.style.setProperty('--rot',(Math.random()*360-180).toFixed(0)+'deg');
+    d.appendChild(sh);
+  }
   layer.appendChild(d);
-  (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },800); })(d);
-  sparks(pos.x,pos.y,'#c9a227',10);
+  (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },980); })(d);
+  sparks(pos.x,pos.y,'#c9a227',12);
 }
 
 function snap(){
   var b=E.b, r=E.run, enemies={}, erects={}, handRects={};
   var alive=[];
+  function _willAttack(e){
+    try{
+      var mv=(e.nextMove!=null)?e.def.moves[e.nextMove]:(e.sleepLeft>0?e.def.moves[Math.min(e.moveIdx,e.def.moves.length-1)]:e.def.moves[e.moveIdx%e.def.moves.length]);
+      return !!(mv&&mv.effects&&mv.effects.some(function(o){return ['a','ap','aD','aGrow','aTime','divider','nom','boom','sting'].indexOf(o.k)>=0;}));
+    }catch(err){ return false; }
+  }
   if(b&&b.enemies) b.enemies.forEach(function(e){
-    enemies[e.uid]={hp:e.hp,block:e.block};
+    enemies[e.uid]={hp:e.hp,block:e.block,revive:e.reviveIn||0,atkIntent:_willAttack(e)};
     if(e.hp>0&&!e.escaped) alive.push(e);
   });
   qa('.enemy[data-uid]').forEach(function(el){
-    var c=centerOf(el.querySelector('.portrait')||el);
-    if(c) erects[el.getAttribute('data-uid')]=c;
+    var portrait=el.querySelector('.portrait')||el;
+    var c=centerOf(portrait);
+    if(c){
+      c.html=portrait.innerHTML;
+      var nm=el.querySelector('.ename');
+      c.name=nm?String(nm.textContent||'').trim():'';
+      erects[el.getAttribute('data-uid')]=c;
+    }
   });
   if(b&&b.hand) qa('#hand .card[data-idx]').forEach(function(el){
     var card=b.hand[+el.getAttribute('data-idx')];
@@ -15971,13 +16314,17 @@ function snap(){
   });
   var firstAlive=null;
   for(var i=0;i<alive.length;i++){ if(erects[alive[i].uid]){ firstAlive=erects[alive[i].uid]; break; } }
+  var playerPos=centerOf(q('.player-portrait'));
+  if(playerPos){ var pel=q('.player-portrait'); playerPos.html=pel?pel.innerHTML:''; }
   return {
     S:E.S, hp:r?r.hp:null, gold:r?r.gold:null,
     relics:r?r.relics.length:0, potions:r?r.potions.length:0,
     turn:b?b.turn:null, playerTurn:b?b.playerTurn:null, energy:b?b.energy:null, block:b?b.block:0,
+    over:b?!!b.over:false,
+    played:b?b.cardsPlayedThisTurn:0,
     hand:b&&b.hand?b.hand.map(function(c){return c.uid;}):[],
     handRects:handRects, enemies:enemies, erects:erects, firstAlive:firstAlive,
-    playerRect:centerOf(q('.player-portrait')), pileRect:centerOf(q('.pile.ae .pv')),
+    playerRect:playerPos, pileRect:centerOf(q('.pile.ae .pv')),
     logLen:E.log?E.log.length:0
   };
 }
@@ -15987,6 +16334,16 @@ function react(a,z){
   if(screenChanged){
     var sc=q('#screen');
     if(sc) addCls(sc,'fx-screen-in',520);
+    // 战斗在击杀瞬间直接切到奖励/胜利画面时，补播一次死亡残影
+    if(a.S==='combat'&&(z.S==='reward'||z.S==='victory')){
+      Object.keys(a.enemies).forEach(function(uid){
+        var before=a.enemies[uid], after=z.enemies[uid], pos=a.erects[uid];
+        if(before&&before.hp>0&&(!after||after.hp<=0)&&!(after&&after.revive>0)&&!deadSeen[uid]){
+          deadSeen[uid]=true;
+          deathBurst(pos,{html:pos?pos.html:'',name:pos?pos.name:''});
+        }
+      });
+    }
     if(z.S==='title'){
       var btns=qa('#screen .btn');
       btns.forEach(function(el,i){ el.style.animationDelay=Math.min(i*60,480)+'ms'; });
@@ -16002,6 +16359,9 @@ function react(a,z){
     }
   }
 
+  // 胜利已定：清掉回合横幅，让阵亡残影成为画面唯一焦点
+  if(z.over) qa('.fx-banner').forEach(function(n){ if(n.parentNode) n.parentNode.removeChild(n); });
+
   if(z.S==='combat'&&a.S==='combat'){
     // 新抽到的牌：依次发牌
     z.hand.forEach(function(uid,i){
@@ -16011,33 +16371,47 @@ function react(a,z){
     Object.keys(z.enemies).forEach(function(uid){
       if(!a.enemies[uid]) addCls(q('.enemy[data-uid="'+uid+'"]'),'fx-enemy-in',680);
     });
-    // 打出的牌：飞向目标 / 弃牌堆
+    var pr=z.playerRect||a.playerRect;
+    var playerLunged=false;
+    // 打出的牌：飞向目标 / 弃牌堆；攻击牌让玩家先做出前冲动作
     a.hand.forEach(function(uid){
       if(z.hand.indexOf(uid)>=0) return;
       var info=a.handRects[uid]; if(!info) return;
       var dest=(info.type==='atk'&&a.firstAlive)?a.firstAlive:(a.pileRect||{x:window.innerWidth-44,y:window.innerHeight-56});
       flyCard(info,dest.x,dest.y);
+      if(info.type==='atk'&&a.playerTurn===true&&a.turn===z.turn&&z.played>a.played&&a.firstAlive&&!playerLunged){
+        playerLunged=true;
+        playerLunge(a.playerRect,a.firstAlive);
+      }
     });
     // 敌人受击与死亡
     Object.keys(a.enemies).forEach(function(uid){
       var before=a.enemies[uid], after=z.enemies[uid], pos=a.erects[uid];
-      if(after&&after.hp<before.hp){
-        var dmg=before.hp-after.hp;
-        addCls(q('.enemy[data-uid="'+uid+'"] .portrait'),'fx-hit',460);
-        floatText('-'+dmg,'dmg'+(dmg>=25?' big':''),pos?pos.x:null,pos?pos.y:null);
-        if(dmg>=18&&pos) sparks(pos.x,pos.y,'#e8a58c',6);
+      if(after&&after.hp>0&&deadSeen[uid]) deadSeen[uid]=false;
+      var hpDrop=after?Math.max(0,before.hp-after.hp):0;
+      var blockDrop=after?Math.max(0,(before.block||0)-(after.block||0)):0;
+      if(hpDrop>0||blockDrop>0){
+        if(hpDrop>0){
+          addCls(q('.enemy[data-uid="'+uid+'"] .portrait'),'fx-hit',460);
+          floatText('-'+hpDrop,'dmg'+(hpDrop>=25?' big':''),pos?pos.x:null,pos?pos.y:null);
+          if(hpDrop>=18&&pos) sparks(pos.x,pos.y,'#e8a58c',6);
+        }
+        if(a.playerTurn===true&&a.turn===z.turn&&pr&&pos){
+          if(!playerLunged){ playerLunge(a.playerRect,pos); playerLunged=true; }
+          slashFx(pr,pos,'#f0cf7a',{sparks:hpDrop>=18?4:2});
+        }
       }
-      if((!after||after.hp<=0)&&before.hp>0&&!deadSeen[uid]){
+      if((!after||after.hp<=0)&&before.hp>0&&!deadSeen[uid]&&!(after&&after.revive>0)){
         deadSeen[uid]=true;
-        deathBurst(pos);
+        deathBurst(pos,{html:pos?pos.html:'',name:pos?pos.name:''});
       }
     });
     // 玩家受伤 / 治疗
     if(z.hp!=null&&a.hp!=null&&z.hp!==a.hp){
-      var diff=a.hp-z.hp, pr=z.playerRect||a.playerRect;
+      var diff=a.hp-z.hp;
       if(diff>0){
         floatText('-'+diff,'dmg'+(diff>=15?' big':''),pr?pr.x:null,pr?pr.y:null);
-        addCls(q('.player-portrait'),'fx-hurt',520);
+        setTimeout(function(){ addCls(q('.player-portrait'),'fx-hurt',520); },0);
         doFlash(diff>=15?'big':'');
       }else{
         floatText('+'+(-diff),'heal',pr?pr.x:null,pr?pr.y:null);
@@ -16045,9 +16419,24 @@ function react(a,z){
       }
       addCls(qa('.topbar .stat b')[0],'fx-pop',500);
     }
+    // 敌人回合的进攻：每个仍存活的敌人依次前冲并打出刀光（格挡抵消也播放）
+    var enemyPhase=(a.playerTurn===false||z.playerTurn===false||a.turn!==z.turn);
+    if(enemyPhase&&pr&&(z.hp<a.hp||z.block<a.block)){
+      var attackers=Object.keys(a.enemies).filter(function(uid){ var en=a.enemies[uid]; return en&&en.hp>0&&en.atkIntent; });
+      if(!attackers.length&&z.block<a.block) attackers=Object.keys(a.enemies).filter(function(uid){ var en=a.enemies[uid]; return en&&en.hp>0; });
+      attackers.forEach(function(uid,i){
+        var before=a.enemies[uid], from=a.erects[uid];
+        if(!before||before.hp<=0||!from) return;
+        setTimeout(function(){
+          if(from&&pr){
+            lungeGhost(from,pr,'rgba(224,138,122,.6)');
+            slashFx(from,pr,'#e08a7a',{sparks:2});
+          }
+        }, Math.min(i*85,260));
+      });
+    }
     if(z.block>a.block){
-      var pr2=z.playerRect||a.playerRect;
-      floatText('+'+(z.block-a.block)+' 格挡','block small',pr2?pr2.x:null,pr2?pr2.y:null);
+      floatText('+'+(z.block-a.block)+' 格挡','block small',pr?pr.x:null,pr?pr.y:null);
     }
     if(z.energy!==a.energy) addCls(q('.energy-orb'),'fx-energy',520);
     // 回合横幅：用上一次渲染时的相位，避免 endTurn 提前改写 playerTurn 导致漏判

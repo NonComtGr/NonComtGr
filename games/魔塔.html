@@ -3,6 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0d1220">
 <title>魔塔 · 无尽深渊</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.50.0/dist/tabler-icons.min.css">
 <style>
@@ -635,6 +636,551 @@ canvas{
   #sideTop{flex-direction:column}
   #sideTop > .panel{flex:0 0 auto;width:100%}
 }
+
+/* ==================================================================
+   ★ 2026 UI 重构：响应式栅格 / 自适应地图 / 移动端 HUD
+   ================================================================== */
+:root{
+  --ui-bg:#090d16;
+  --ui-panel:#1a2136;
+  --ui-panel-2:#202942;
+  --ui-line:#354264;
+  --ui-line-soft:#2a3350;
+  --ui-text:#e9edff;
+  --ui-muted:#8b96bd;
+  --ui-dim:#65709a;
+  --ui-green:#8affc0;
+  --ui-gold:#ffd75c;
+  --ui-red:#ff6b7e;
+  --ui-blue:#6cbcff;
+  --ui-radius:14px;
+}
+
+body{
+  min-height:100dvh;
+  padding:14px;
+  align-items:stretch;
+  background:
+    radial-gradient(1200px 620px at 50% -12%, #27304c 0%, rgba(39,48,76,0) 62%),
+    radial-gradient(900px 520px at 92% 112%, #18312f 0%, rgba(24,49,47,0) 60%),
+    #090d16;
+}
+body::before{
+  content:'';position:fixed;inset:0;pointer-events:none;z-index:0;
+  background-image:
+    linear-gradient(rgba(255,255,255,.016) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,.016) 1px, transparent 1px);
+  background-size:52px 52px;
+  -webkit-mask-image:radial-gradient(circle at 50% 28%, #000 0%, transparent 76%);
+  mask-image:radial-gradient(circle at 50% 28%, #000 0%, transparent 76%);
+}
+
+/* ---------- 主栅格 ---------- */
+#game{
+  position:relative;z-index:1;
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+  width:100%;
+  max-width:1720px;
+  margin:0 auto;
+  align-items:start;
+}
+#leftCol{
+  order:1;
+  display:flex;flex-direction:column;gap:10px;
+  width:100%;max-width:none;min-width:0;
+}
+#side{
+  order:2;
+  display:flex;flex-direction:column;gap:12px;
+  width:100%;max-width:none;min-width:0;
+}
+#sideTop{
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:12px;
+  align-items:start;
+}
+.panel{
+  background:linear-gradient(180deg, rgba(33,42,67,.96), rgba(25,32,52,.96));
+  border:1px solid var(--ui-line-soft);
+  border-radius:var(--ui-radius);
+  box-shadow:0 10px 30px rgba(0,0,0,.22), inset 0 1px 0 rgba(255,255,255,.03);
+}
+.panel h3{
+  font-size:12px;letter-spacing:2.4px;color:#8792ba;
+  display:flex;align-items:center;gap:7px;margin:0 0 10px;
+}
+.panel h3::before{
+  content:'';width:3px;height:13px;border-radius:2px;
+  background:linear-gradient(180deg,#8affc0,#4adf9a);
+  box-shadow:0 0 8px rgba(138,255,192,.45);
+}
+
+/* ---------- 地图工具条 ---------- */
+#mapBar{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  width:min(100%, calc(var(--map-px, 100%) + 2px));
+  margin:0 auto;
+  min-height:32px;padding:0 1px;
+}
+.mapbar-left{display:flex;align-items:center;gap:7px;min-width:0}
+.mapbar-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  height:27px;padding:0 10px;border-radius:9px;
+  background:rgba(28,36,58,.8);border:1px solid var(--ui-line-soft);
+  font-size:11.5px;color:var(--ui-muted);white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+.mapbar-chip.floor{
+  color:#c9d4f4;font-weight:600;
+  background:linear-gradient(180deg,#273252,#1d2540);
+  border-color:#3c4a70;
+}
+.mapbar-chip.floor b{color:var(--ui-green);font-weight:700}
+.mapbar-chip.size{color:#7783ad}
+.mapbar-right{display:flex;align-items:center;gap:4px}
+.zoom-btn{
+  height:27px;min-width:30px;padding:0 8px;border-radius:8px;
+  background:#222b45;border:1px solid var(--ui-line-soft);color:#cfd7f5;
+  font-size:15px;line-height:1;cursor:pointer;transition:.14s;
+}
+.zoom-btn:hover:not(:disabled){background:#314067;border-color:#5a6da5}
+.zoom-btn:active:not(:disabled){transform:translateY(1px)}
+.zoom-btn:disabled{opacity:.28;cursor:default}
+.zoom-btn.wide{font-size:11px;letter-spacing:.6px;min-width:48px;color:#9aa5cc}
+
+/* ---------- 移动端紧凑状态条 ---------- */
+#miniHud{
+  display:flex;flex-direction:column;gap:6px;
+  padding:8px 10px;
+  background:linear-gradient(180deg, rgba(34,43,69,.96), rgba(23,30,49,.96));
+  border:1px solid var(--ui-line-soft);
+  border-radius:12px;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.03);
+}
+.mh-row1{display:flex;align-items:center;gap:10px}
+.mh-hp{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.mh-hp-label{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:10.5px;color:#9aa5cc}
+.mh-hp-label b{font-size:12px;color:#ffa0ad;font-variant-numeric:tabular-nums;white-space:nowrap}
+.mh-track{height:7px;border-radius:99px;background:#101523;border:1px solid #2b3450;overflow:hidden}
+.mh-track i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ff4d6b,#ff9a6a);transition:width .22s ease}
+.mh-track i.low{background:linear-gradient(90deg,#ff2d48,#ff7a5c);animation:hpPulse 1.1s infinite}
+.mh-lv{
+  flex-shrink:0;font-size:10.5px;color:var(--ui-green);
+  background:rgba(138,255,192,.08);border:1px solid rgba(138,255,192,.24);
+  padding:3px 8px;border-radius:7px;white-space:nowrap;
+}
+.mh-row2{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+.mh-stat{
+  display:inline-flex;align-items:center;gap:4px;
+  padding:2px 7px;border-radius:7px;font-size:10px;color:#8b96bd;
+  background:#151c2e;border:1px solid #29324c;
+}
+.mh-stat b{font-size:11.5px;color:#e6ebff;font-variant-numeric:tabular-nums}
+.mh-stat.atk b{color:#ffb454}
+.mh-stat.def b{color:#6cbcff}
+.mh-stat.gold b{color:var(--ui-gold)}
+.mh-keys{display:inline-flex;gap:4px;margin-left:auto}
+.mk{display:inline-flex;align-items:center;gap:4px;padding:2px 6px;border-radius:7px;background:#151c2e;border:1px solid #29324c}
+.mk b{font-size:11.5px;color:#e6ebff;font-variant-numeric:tabular-nums}
+.mk.ky b{color:#e8c14a}
+.mk.kb b{color:#6cbcff}
+.mk.kr b{color:#ff5c6e}
+.kdot{
+  display:inline-block;width:8px;height:8px;border-radius:3px;flex-shrink:0;
+  background:#e8c14a;box-shadow:0 0 6px rgba(232,193,74,.45);
+}
+.kb .kdot{background:#5ba8ff;box-shadow:0 0 6px rgba(91,168,255,.45)}
+.kr .kdot{background:#ff5c6e;box-shadow:0 0 6px rgba(255,92,110,.45)}
+
+/* ---------- 自适应地图视口 ---------- */
+#mapStage{
+  order:3;
+  flex:0 0 auto;
+  display:flex;align-items:center;justify-content:center;
+  width:100%;
+  height:min(58dvh, 620px);
+  min-height:220px;
+}
+#mapScroll{
+  position:relative;
+  display:flex;
+  width:auto;height:auto;
+  max-width:100%;max-height:100%;
+  overflow:auto;
+  background:
+    radial-gradient(120% 90% at 50% 0%, rgba(58,72,110,.25), transparent 60%),
+    #0d1220;
+  border:1px solid #3a4668;
+  border-radius:16px;
+  box-shadow:0 22px 60px rgba(0,0,0,.55), inset 0 0 0 1px rgba(255,255,255,.025);
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#3c4a70 transparent;
+  touch-action:pan-x pan-y;
+}
+#mapScroll::-webkit-scrollbar{width:8px;height:8px}
+#mapScroll::-webkit-scrollbar-thumb{background:#3c4a70;border-radius:8px}
+#mapScroll::-webkit-scrollbar-thumb:hover{background:#4c5d8c}
+#mapScroll::-webkit-scrollbar-track{background:transparent}
+#mapScroll > canvas{
+  margin:auto;
+  flex:0 0 auto;
+  width:auto;height:auto;max-width:none;
+  border:0;border-radius:0;box-shadow:none;
+  background:#1b2135;
+  image-rendering:auto;
+}
+
+/* ---------- 状态面板 ---------- */
+#statusPanel{padding:13px 14px 12px;display:flex;flex-direction:column;gap:8px}
+.sp-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sp-head h3{margin:0}
+.floor-pill{
+  display:inline-flex;align-items:center;gap:5px;
+  padding:2px 9px;border-radius:99px;font-size:10.5px;color:#8b96bd;
+  background:#141b2c;border:1px solid #2b3553;white-space:nowrap;
+}
+.floor-pill b{font-size:11.5px;color:#cfe0ff;font-variant-numeric:tabular-nums}
+.vitals{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.vital{
+  min-width:0;padding:8px 10px;border-radius:10px;
+  background:#151c2e;border:1px solid #29324c;
+}
+.vital.hp{
+  grid-column:1/-1;
+  background:linear-gradient(160deg,#2b1e2c,#1b1a28 70%);
+  border-color:#4a2c3e;
+  box-shadow:inset 0 1px 0 rgba(255,150,170,.06);
+}
+.vital-top{display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:10.5px;color:#b9a0ac}
+.vital-top b{font-size:15px;line-height:1.2;color:#ff8f9f;font-variant-numeric:tabular-nums;white-space:nowrap}
+.hp-track{height:8px;margin-top:6px;border-radius:99px;background:#100d15;border:1px solid #3b2733;overflow:hidden}
+.hp-track i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ff4d6b,#ff9a6a);transition:width .25s ease}
+.hp-track i.low{background:linear-gradient(90deg,#ff2d48,#ff7a5c);animation:hpPulse 1.1s infinite}
+.vital-k{display:block;font-size:10.5px;color:#8b96bd;margin-bottom:2px}
+.vital.atk{background:linear-gradient(160deg,#2b2418,#1c1b27 75%);border-color:#4a3a22}
+.vital.atk b{color:#ffb454}
+.vital.def{background:linear-gradient(160deg,#172536,#1a1c2a 75%);border-color:#27405e}
+.vital.def b{color:#6cbcff}
+.vital.atk b,.vital.def b{display:block;font-size:19px;line-height:1.25;font-variant-numeric:tabular-nums}
+.vital b .eq-bonus{font-size:11px;color:#7fe3a0}
+
+.exp-row{padding:0}
+.exp-bar{height:21px;border-radius:8px;background:#101523;border-color:#2b3450}
+.exp-fill{background:linear-gradient(90deg,#37d98a,#63b8ff);box-shadow:0 0 12px rgba(61,220,132,.35)}
+.exp-label{font-size:10.5px;letter-spacing:.3px}
+
+.stat-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(82px,1fr));gap:5px}
+.chip{
+  display:flex;align-items:center;justify-content:space-between;gap:4px;
+  min-width:0;padding:5px 8px;border-radius:8px;
+  background:#151c2e;border:1px solid #29324c;
+  font-size:10px;color:#8b96bd;
+}
+.chip b{font-size:11.5px;color:#e6ebff;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip.time b{color:#c7cde8}
+.chip.dif b{color:#ff8fb0}
+.chip.gold b{color:var(--ui-gold)}
+.chip.ky b{color:#e8c14a}
+.chip.kb b{color:#6cbcff}
+.chip.kr b{color:#ff5c6e}
+.chip .kdot{width:7px;height:7px}
+
+.buff-head{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-top:1px;padding:5px 2px 0;
+  border-top:1px dashed #29324c;
+  font-size:10.5px;color:#8792ba;
+}
+.buff-head b{font-size:11.5px;color:#c6a0ff;font-variant-numeric:tabular-nums}
+#hudExtraStats{font-size:11px;border-color:#29324c}
+
+/* ---------- 工具面板 ---------- */
+#toolPanel{
+  padding:13px 14px 14px;
+  display:grid;grid-template-columns:1fr 1fr;gap:7px;align-content:start;
+}
+#toolPanel h3{grid-column:1/-1;margin:0 0 2px}
+#toolPanel .tool-btn{
+  grid-column:1/-1;width:100%;margin:0;padding:10px 11px;
+  font-size:13px;border-radius:9px;justify-content:flex-start;gap:8px;
+}
+#toolPanel #autoEquipBtn,
+#toolPanel #autoPickupBtn,
+#toolPanel #autoKillBtn,
+#toolPanel #aiToggleBtn{
+  grid-column:span 1;justify-content:center;
+  padding:8px 3px;font-size:11px;line-height:1.35;white-space:nowrap;
+}
+#toolPanel #autoKillBtn{grid-column:1/-1}
+#toolPanel .kill-slider-wrap{grid-column:1/-1;padding:2px 2px 0;margin:0}
+#toolPanel > div[style]{grid-column:1/-1;margin:0!important}
+#toolPanel > div:last-child{grid-column:1/-1;font-size:11px!important;line-height:1.65!important;color:#6c789f!important}
+#toolPanel .key-hint{margin-left:auto;font-size:10px;padding:1px 5px}
+#toolPanel #autoEquipBtn .key-hint{display:none}
+#toolPanel #autoPickupBtn .key-hint{display:none}
+
+/* ---------- 底部：方向键 + 装备 ---------- */
+#bottomRow{
+  order:4;
+  display:flex;flex-wrap:nowrap;gap:9px;align-items:stretch;justify-content:center;
+  width:min(100%, var(--map-px, 100%));
+  margin:0 auto;
+}
+#equipPanel{flex:0 1 46%;min-width:0;max-width:330px;padding:9px 11px}
+#equipPanel h3{margin:0 0 6px;font-size:11px;letter-spacing:1.6px}
+#equipPanel h3::before{height:11px}
+#equipPanel h3 span{font-size:9.5px!important}
+.equip-grid{grid-template-columns:repeat(3,1fr);gap:5px}
+.equip-slot{min-height:46px;border-radius:9px}
+.eq-emoji{font-size:clamp(18px,2vw,25px)}
+.eq-lv{min-width:15px;height:15px;line-height:13px;font-size:9px;top:2px;right:3px}
+.eq-slot-hint{font-size:8px;bottom:2px}
+.pad{flex:1 1 0;min-width:0}
+.pad-grid{--pb:clamp(42px, 6.4vw, 64px);gap:7px}
+.pad-grid button{font-size:clamp(18px,2.6vw,26px);border-radius:11px}
+
+/* ---------- 操作提示（可折叠） ---------- */
+.panel.tips{padding:0;overflow:hidden}
+.panel.tips summary{
+  list-style:none;cursor:pointer;padding:11px 14px;
+  font-size:11.5px;color:#8792ba;letter-spacing:1px;
+  display:flex;align-items:center;justify-content:space-between;
+}
+.panel.tips summary::-webkit-details-marker{display:none}
+.panel.tips summary::after{
+  content:'▾';color:#8f9ac0;transition:.2s;font-size:11px;
+  display:inline-flex;align-items:center;justify-content:center;
+  width:20px;height:20px;flex:none;border-radius:7px;
+  background:#222b45;border:1px solid #333e60;
+}
+.panel.tips summary:hover::after{color:#c9d6ff;border-color:#4a5883}
+.panel.tips[open] summary::after{transform:rotate(180deg)}
+.panel.tips .tips-body{
+  padding:0 14px 12px;font-size:11.5px;color:#737ea6;line-height:1.85;
+}
+
+/* ---------- 通用控件打磨 ---------- */
+button{font-family:inherit}
+button:focus-visible{outline:2px solid rgba(138,255,192,.65);outline-offset:2px}
+
+/* 主菜单 */
+.menu-box{
+  max-width:520px;
+  padding:clamp(22px,3.4vw,36px);
+  background:linear-gradient(180deg,#242d4b,#191f33);
+  border-color:#3b476b;
+}
+.menu-box h1{
+  font-size:clamp(27px,3vw,36px);
+  letter-spacing:clamp(5px,1vw,10px);
+  text-shadow:0 0 24px rgba(138,255,192,.18);
+}
+.menu-row label{width:128px}
+.menu-row input[type=range]{height:6px;border-radius:99px}
+.menu-tips{margin-top:16px;padding-top:10px;border-top:1px dashed #2e3752}
+.menu-tips summary{
+  list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:7px;
+  padding:3px 0;font-size:11.5px;color:#8792ba;letter-spacing:.6px;
+}
+.menu-tips summary:hover{color:#a9ffd0}
+.menu-tips summary::-webkit-details-marker{display:none}
+.menu-tips summary::after{content:'▾';font-size:13px;color:#8f9ac0;transition:.2s}
+.menu-tips[open] summary::after{transform:rotate(180deg)}
+.menu-tips .tips{
+  margin:10px 0 0;max-height:220px;overflow:auto;
+  padding-right:6px;font-size:11px;line-height:1.8;
+}
+.menu-tips .tips::-webkit-scrollbar{width:6px}
+.menu-tips .tips::-webkit-scrollbar-thumb{background:#3c4a70;border-radius:6px}
+
+/* 手机端菜单：滑块独占一行，标签与数值同行 */
+@media (max-width:520px){
+  .menu-row{flex-wrap:wrap;gap:6px 8px;align-items:center;margin-bottom:13px}
+  .menu-row label{width:auto;flex:1 1 auto;font-size:12px;color:#aab4d4}
+  .menu-row b{order:2;width:auto;margin:0;text-align:right;font-size:12px}
+  .menu-row input[type=range]{order:3;flex:0 0 100%;width:100%;margin:0}
+}
+
+.tool-btn{
+  background:linear-gradient(180deg,#2b3554,#222a45);
+  border:1px solid #3b476b;color:#dfe4ff;border-radius:9px;
+  transition:background .15s,border-color .15s,transform .12s,box-shadow .15s;
+}
+.tool-btn:hover:not(:disabled){
+  background:linear-gradient(180deg,#35426a,#2a3455);
+  border-color:#5c6fa8;
+  box-shadow:0 6px 16px rgba(0,0,0,.28);
+}
+.tool-btn:active:not(:disabled){transform:translateY(1px)}
+.modal-box{
+  background:linear-gradient(180deg,#222b47,#1a2136);
+  max-height:calc(100dvh - 32px);
+  border-color:#3a4668;
+}
+.modal-head{position:sticky;top:0;background:inherit;z-index:2;border-radius:14px 14px 0 0}
+.modal-body{padding-bottom:18px}
+
+/* ---------- 桌面双栏 ---------- */
+@media (min-width:1180px){
+  #game{
+    grid-template-columns:470px minmax(0,1fr);
+    grid-template-rows:calc(100dvh - 28px);
+    gap:16px;
+    align-items:stretch;
+  }
+  #side{
+    order:1;height:100%;max-height:100%;
+    overflow-y:auto;overflow-x:hidden;
+    padding-right:4px;
+    scrollbar-width:thin;scrollbar-color:#3c4a70 transparent;
+  }
+  #side::-webkit-scrollbar{width:8px}
+  #side::-webkit-scrollbar-thumb{background:#3c4a70;border-radius:8px}
+  #leftCol{order:2;height:100%;min-height:0}
+  #sideTop{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+  #miniHud{display:none}
+  #mapStage{flex:1 1 auto;height:auto;min-height:0}
+  #mapBar{min-height:30px}
+  #bottomRow{flex:0 0 auto}
+  #toolPanel #autoEquipBtn,
+  #toolPanel #autoPickupBtn,
+  #toolPanel #autoKillBtn,
+  #toolPanel #aiToggleBtn{font-size:10.5px}
+}
+@media (min-width:1600px){
+  #game{grid-template-columns:560px minmax(0,1fr);max-width:1860px;gap:18px}
+  #sideTop{gap:14px}
+  #statusPanel{padding:15px 16px 14px}
+  .vitals{gap:8px}
+}
+/* 超大屏：放宽栅格，避免 4K 下地图挤在中间 */
+@media (min-width:2000px){
+  #game{grid-template-columns:600px minmax(0,1fr);max-width:2240px;gap:20px}
+  #sideTop{gap:16px}
+}
+
+/* ---------- 平板 / 手机竖屏 ---------- */
+@media (max-width:1179px){
+  #game{max-width:820px}
+  #mapStage{height:min(56dvh, calc(100vw - 18px), 620px)}
+  #sideTop > .panel{width:100%}
+  .panel.tips{margin-top:0}
+}
+
+/* 10–12 英寸横屏：地图优先，侧栏收窄并可滚动 */
+@media (min-width:1000px) and (max-width:1179px) and (orientation:landscape){
+  #game{
+    grid-template-columns:minmax(0,1fr) 330px;
+    grid-template-rows:calc(100dvh - 28px);
+    gap:14px;max-width:none;align-items:stretch;
+  }
+  #leftCol{order:1;height:100%;min-height:0}
+  #side{order:2;height:100%;max-height:100%;overflow-y:auto;padding-right:4px}
+  #sideTop{grid-template-columns:minmax(0,1fr)}
+  #miniHud{display:none}
+  #mapStage{flex:1 1 auto;height:auto;min-height:0}
+}
+@media (max-width:560px){
+  body{padding:9px 9px 18px}
+  #game{gap:9px}
+  #mapBar{min-height:28px}
+  .mapbar-chip{height:25px;font-size:10.5px;padding:0 8px}
+  .zoom-btn{height:25px;min-width:28px}
+  #mapStage{height:min(54dvh, calc(100vw - 18px), 520px);min-height:180px}
+  #mapScroll{border-radius:13px}
+  #miniHud{padding:7px 9px;gap:5px}
+  .mh-row2{gap:4px}
+  .mh-keys{margin-left:auto}
+  #bottomRow{gap:7px}
+  #equipPanel{padding:8px 9px;border-radius:11px}
+  .equip-slot{min-height:42px}
+  .pad-grid{--pb:clamp(42px,12vw,55px);gap:5px}
+  .panel{padding:11px 12px}
+  #statusPanel{padding:11px 12px}
+  .modal-box{max-width:100%}
+  .modal{padding:10px}
+}
+@media (max-width:380px){
+  .mh-stat.gold{display:none}
+  #toolPanel{grid-template-columns:1fr 1fr}
+  #toolPanel #autoEquipBtn,
+  #toolPanel #autoPickupBtn,
+  #toolPanel #autoKillBtn,
+  #toolPanel #aiToggleBtn{font-size:10px}
+  #equipPanel h3{font-size:9px;letter-spacing:.3px;white-space:nowrap;overflow:hidden}
+  #equipPanel h3 span{display:none}
+}
+@media (max-width:300px){
+  .pad-grid{--pb:clamp(34px,12vw,44px);gap:4px}
+  #equipPanel{padding:6px}
+  .mh-keys{gap:3px}
+  .mk{padding:2px 5px}
+}
+
+/* ---------- 矮屏横屏：地图 / 方向键 / 侧栏三栏并排 ---------- */
+@media (max-height:560px) and (orientation:landscape) and (max-width:1179px){
+  body{padding:8px}
+  #game{
+    grid-template-columns:minmax(0,1fr) clamp(258px,34vw,300px);
+    grid-template-rows:calc(100dvh - 16px);
+    gap:10px;max-width:none;align-items:stretch;
+  }
+  #leftCol{
+    order:1;height:100%;min-height:0;
+    display:grid;
+    grid-template-columns:minmax(0,1fr) clamp(116px,14vw,136px);
+    grid-template-rows:auto minmax(0,1fr);
+    column-gap:8px;row-gap:6px;
+  }
+  #mapBar{grid-column:1/-1;grid-row:1;width:100%;max-width:none;min-height:26px}
+  #miniHud{
+    display:flex;position:absolute;top:0;right:0;z-index:6;
+    width:clamp(258px,34vw,300px);
+    padding:6px 8px;gap:4px;border-radius:11px;
+  }
+  #miniHud .mh-hp-label{font-size:9.5px}
+  #miniHud .mh-hp-label b{font-size:11px}
+  #miniHud .mh-row2{gap:4px}
+  #mapStage{grid-column:1;grid-row:2;height:auto;min-height:0;width:100%}
+  #bottomRow{grid-column:2;grid-row:2;flex-direction:column;width:100%;max-height:100%;gap:6px}
+  #equipPanel{flex:0 0 auto;width:100%;max-width:none;padding:6px}
+  #equipPanel h3{font-size:9px;letter-spacing:.4px;white-space:nowrap;overflow:hidden;margin:0 0 4px}
+  #equipPanel h3 span{display:none}
+  #equipGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+  .equip-slot{min-height:32px;border-radius:7px}
+  .eq-emoji{font-size:15px}
+  .eq-lv{display:none}
+  .pad{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+  .pad-grid{--pb:clamp(32px,8vh,44px);gap:4px}
+  .pad-grid button{font-size:17px;border-radius:9px}
+  #side{order:2;height:100%;max-height:100%;overflow-y:auto;padding-top:74px;padding-right:2px}
+  #sideTop{grid-template-columns:minmax(0,1fr);gap:8px}
+  #toolPanel{padding:9px;gap:5px}
+  #toolPanel .tool-btn{padding:7px 6px;font-size:11px}
+  #toolPanel #autoEquipBtn,
+  #toolPanel #autoPickupBtn,
+  #toolPanel #autoKillBtn,
+  #toolPanel #aiToggleBtn{font-size:9px;padding:6px 2px}
+  #statusPanel{padding:9px;gap:6px}
+  .panel.tips{display:none}
+}
+/* 小尺寸横屏：压缩顶部 HUD，避免换行与工具面板重叠 */
+@media (max-height:560px) and (max-width:760px) and (orientation:landscape){
+  #miniHud{padding:6px 8px;gap:3px}
+  .mh-stat{padding:2px 5px}
+  .mh-stat.gold{display:none}
+  .mh-keys{gap:3px}
+  .mk{padding:2px 5px}
+}
+
+@keyframes hpPulse{0%,100%{opacity:1}50%{opacity:.55}}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
+}
 </style>
 </head>
 <body>
@@ -682,17 +1228,20 @@ canvas{
 <button id="clearSaveBtn" class="guide-btn" style="margin-top:10px;font-size:13px;color:#ff9ad5;border-color:#5a2e44">🗑️ 删除存档</button>
 <button id="guideBtn" class="guide-btn">📖 游 戏 简 介</button>
 
-    <p class="tips">
-      1–200 层：每 10 层对应一个怪物编号区间（第 1–10 层使用编号 1–10 的怪物，依此类推）。<br>
-      100、300、500……层出现 BOSS 1；200、400、600……层出现 BOSS 2，守关地图为中央竖直通道。<br>
-      201 层起进入无尽模式，怪物编号区间循环使用；每 100 层所有怪物额外获得一种属性。<br>
-      每通过 200 层，怪物生命倍率 ×4000、攻防循环倍率 ×20；攻防在层内按每层 1% 复合成长，相邻怪物组最高攻防最多提升 30%。精英 / BOSS 不再额外乘攻防倍率；血瓶与攻防宝石数值 ×2。<br>
-      「怪物难度」直接放大怪物的生命、攻击、防御；「装备爆率」影响击杀掉落的概率。<br>
-      每层有 10% 概率出现「勇士增强」，可从 3 张中选 1 张永久强化勇者。<br>
-      每层有 12% 概率出现「怪物增强」，自动为本层怪物附加一种变异效果。<br>
-      击杀怪物获得经验与金币，升级提升基础属性；每层有 20% 概率出现商店。<br>
-      3 件相同的高阶装备可合成下一级：属性 ×3，并随机附赠一条增益。
-    </p>
+    <details class="menu-tips">
+      <summary>📜 玩 法 速 览</summary>
+      <p class="tips">
+        1–200 层：每 10 层对应一个怪物编号区间（第 1–10 层使用编号 1–10 的怪物，依此类推）。<br>
+        100、300、500……层出现 BOSS 1；200、400、600……层出现 BOSS 2，守关地图为中央竖直通道。<br>
+        201 层起进入无尽模式，怪物编号区间循环使用；每 100 层所有怪物额外获得一种属性。<br>
+        每通过 200 层，怪物生命倍率 ×4000、攻防循环倍率 ×20；攻防在层内按每层 1% 复合成长，相邻怪物组最高攻防最多提升 30%。精英 / BOSS 不再额外乘攻防倍率；血瓶与攻防宝石数值 ×2。<br>
+        「怪物难度」直接放大怪物的生命、攻击、防御；「装备爆率」影响击杀掉落的概率。<br>
+        每层有 10% 概率出现「勇士增强」，可从 3 张中选 1 张永久强化勇者。<br>
+        每层有 12% 概率出现「怪物增强」，自动为本层怪物附加一种变异效果。<br>
+        击杀怪物获得经验与金币，升级提升基础属性；每层有 20% 概率出现商店。<br>
+        3 件相同的高阶装备可合成下一级：属性 ×3，并随机附赠一条增益。
+      </p>
+    </details>
   </div>
 </div>
 
@@ -738,46 +1287,105 @@ canvas{
       </div>
 
       <!-- 状态栏在右 -->
-      <div class="panel">
-        <h3>状 态</h3>
-        <div class="stat fl"><span>层数</span><b id="hudFloor">1 / 200</b></div>
-        <div class="stat card"><span>✨ 勇士增强</span><b id="hudCards">0</b></div>
-        <div id="hudCardGrid" class="card-grid"></div>
-        <div class="stat mbuff"><span>🧬 怪物增强</span><b id="hudMonsterBuff">0</b></div>
-        <div id="hudMonsterBuffGrid" class="card-grid"></div>
-        <div class="stat time"><span>⏱️ 时间</span><b id="hudTime">00:00</b></div>
-        <div class="stat dif"><span>💀 怪物难度</span><b id="hudDiff">2.5×</b></div>
-        <div class="stat hp"><span>生命</span><b id="hudHp">3000 / 3000</b></div>
+      <div class="panel" id="statusPanel">
+        <div class="sp-head">
+          <h3>状 态</h3>
+          <span class="floor-pill">🏰 <b id="hudFloor">1 / 200</b></span>
+        </div>
+
+        <div class="vitals">
+          <div class="vital hp">
+            <div class="vital-top"><span>❤️ 生命</span><b id="hudHp">3000 / 3000</b></div>
+            <div class="hp-track"><i id="hudHpFill"></i></div>
+          </div>
+          <div class="vital atk">
+            <span class="vital-k">⚔️ 攻击</span>
+            <b id="hudAtk">20</b>
+          </div>
+          <div class="vital def">
+            <span class="vital-k">🛡️ 防御</span>
+            <b id="hudDef">20</b>
+          </div>
+        </div>
+
         <div class="exp-row">
           <div class="exp-bar">
             <div class="exp-fill" id="hudExpFill" style="width:0%"></div>
             <span class="exp-label" id="hudExpLabel">Lv.1　0 / 100</span>
           </div>
         </div>
-        <div class="stat atk"><span>攻击</span><b id="hudAtk">20</b></div>
-        <div class="stat def"><span>防御</span><b id="hudDef">20</b></div>
+
+        <div class="stat-chips">
+          <div class="chip time"><span>⏱️</span><b id="hudTime">00:00</b></div>
+          <div class="chip dif"><span>💀</span><b id="hudDiff">2.5×</b></div>
+          <div class="chip gold"><span>💰</span><b id="hudGold">0</b></div>
+          <div class="chip ky"><span class="kdot"></span><b id="hudYk">0</b></div>
+          <div class="chip kb"><span class="kdot"></span><b id="hudBk">0</b></div>
+          <div class="chip kr"><span class="kdot"></span><b id="hudRk">0</b></div>
+        </div>
+
+        <div class="buff-head"><span>✨ 勇士增强</span><b id="hudCards">0</b></div>
+        <div id="hudCardGrid" class="card-grid"></div>
+        <div class="buff-head"><span>🧬 怪物增强</span><b id="hudMonsterBuff">0</b></div>
+        <div id="hudMonsterBuffGrid" class="card-grid"></div>
         <div id="hudExtraStats"></div>
-        <div class="stat gold"><span>💰 金币</span><b id="hudGold">0</b></div>
-        <div class="stat ky"><span>🗝️ 黄钥匙</span><b id="hudYk">0</b></div>
-        <div class="stat kb"><span><i class="ti ti-key" style="color:#4d9aff"></i> 蓝钥匙</span><b id="hudBk">0</b></div>
-        <div class="stat kr"><span><i class="ti ti-key" style="color:#ff4d5e;-webkit-text-stroke:1.6px currentColor;paint-order:stroke fill"></i> 红钥匙</span><b id="hudRk">0</b></div>
       </div>
     </div>
 
-    <div class="panel tips">
-      ← ↑ → ↓ / WASD 移动<br>
-      撞怪战斗 · 踩物拾取 · 撞门开锁<br>
-      点击空地自动寻路 · 点击怪物直奔开战<br>
-      有钥匙时点击可达门 = 直接开门<br>
-      绿色箭头=上楼 · 蓝色箭头=下楼<br>
-      F=怪物手册 · G=楼层传送 · R=背包 · X=AI 助手<br>
-      拖动可交换 · 点击已装备卸下 · 点击空位打开背包
-    </div>
+    <details class="panel tips" id="tipsPanel">
+      <summary>❔ 操作提示</summary>
+      <div class="tips-body">
+        ← ↑ → ↓ / WASD 移动<br>
+        撞怪战斗 · 踩物拾取 · 撞门开锁<br>
+        点击空地自动寻路 · 点击怪物直奔开战<br>
+        有钥匙时点击可达门 = 直接开门<br>
+        绿色箭头=上楼 · 蓝色箭头=下楼<br>
+        F=怪物手册 · G=楼层传送 · R=背包 · X=AI 助手<br>
+        拖动可交换 · 点击已装备卸下 · 点击空位打开背包
+      </div>
+    </details>
   </div>
 
   <!-- 右侧：地图 + 方向键 / 装备栏 -->
   <div id="leftCol">
-    <canvas id="cv"></canvas>
+    <div id="mapBar">
+      <div class="mapbar-left">
+        <span class="mapbar-chip floor"><b id="mapFloorLabel">第 1 层</b></span>
+        <span class="mapbar-chip size" id="mapSizeLabel">13 × 13</span>
+      </div>
+      <div class="mapbar-right">
+        <button type="button" id="zoomOut" class="zoom-btn" title="缩小地图" aria-label="缩小地图">−</button>
+        <button type="button" id="zoomFit" class="zoom-btn wide" title="适应屏幕" aria-label="适应屏幕">适应</button>
+        <button type="button" id="zoomIn" class="zoom-btn" title="放大地图" aria-label="放大地图">＋</button>
+      </div>
+    </div>
+
+    <!-- 移动端紧凑状态条 -->
+    <div id="miniHud">
+      <div class="mh-row1">
+        <div class="mh-hp">
+          <div class="mh-hp-label"><span>❤️ 生命</span><b id="mHpText">3000 / 3000</b></div>
+          <div class="mh-track"><i id="mHpFill"></i></div>
+        </div>
+        <span class="mh-lv" id="mLevel">Lv.1</span>
+      </div>
+      <div class="mh-row2">
+        <span class="mh-stat atk"><i>⚔️</i><b id="mAtk">20</b></span>
+        <span class="mh-stat def"><i>🛡️</i><b id="mDef">20</b></span>
+        <span class="mh-stat gold"><i>💰</i><b id="mGold">0</b></span>
+        <span class="mh-keys">
+          <span class="mk ky"><i class="kdot"></i><b id="mYk">0</b></span>
+          <span class="mk kb"><i class="kdot"></i><b id="mBk">0</b></span>
+          <span class="mk kr"><i class="kdot"></i><b id="mRk">0</b></span>
+        </span>
+      </div>
+    </div>
+
+    <div id="mapStage">
+      <div id="mapScroll">
+        <canvas id="cv"></canvas>
+      </div>
+    </div>
 
     <div id="bottomRow">
       <!-- 方向键放在左边 -->
@@ -4137,14 +4745,209 @@ function calcFight(m){
 const cv  = document.getElementById('cv');
 const ctx = cv.getContext('2d');
 
-const DPR = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
+/* ------------------------------------------------------------------
+   ★ 自适应地图视口
+   1) 画布 CSS 尺寸 = 格子数 × 动态格子尺寸，永远按可用空间求解；
+   2) 位图尺寸再乘 devicePixelRatio，保证高分屏不糊；
+   3) 地图大于视口时（放大地图 / 超大迷宫），#mapScroll 负责滚动；
+   4) 窗口尺寸、横竖屏变化时自动重排并重绘。
+   ------------------------------------------------------------------ */
+const MAP_CELL_MIN = 12;                  // 最小格子（像素）
+const MAP_CELL_MAX = 120;                 // 最大格子（像素）
+const MAP_ZOOM_STEPS = [1, 1.2, 1.45, 1.75, 2.1];
+let mapZoomIdx = 0;
+let mapFitCell = 48;
+let mapLayoutRaf = 0;
+
+function mapDPR(){
+  return Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+}
+
+function mapAreaSize(){
+  const stage = document.getElementById('mapStage');
+  if (!stage) return { w: 640, h: 640 };
+
+  const cs = getComputedStyle(stage);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  let w = Math.floor(stage.clientWidth - padX);
+  let h = Math.floor(stage.clientHeight - padY);
+
+  // 布局尚未完成（例如刚开始加载）时的兜底
+  if (w < 80 || h < 80){
+    const vw = window.innerWidth;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const stacked = window.matchMedia('(max-width: 1179px)').matches;
+    w = stacked ? vw - 34 : vw - 540;
+    h = stacked ? Math.min(w, vh * 0.52) : vh - 250;
+  }
+  return { w: Math.max(120, w), h: Math.max(120, h) };
+}
+
+function ensureHeroVisible(){
+  const sc = document.getElementById('mapScroll');
+  if (!sc || !S || !S.hero) return;
+  if (cv.clientWidth <= sc.clientWidth && cv.clientHeight <= sc.clientHeight) return;
+
+  const cx = S.hero.x * CELL + CELL / 2;
+  const cy = S.hero.y * CELL + CELL / 2;
+  const padX = CELL * 1.2;
+  const padY = CELL * 1.2;
+
+  if (cx < sc.scrollLeft + padX || cx > sc.scrollLeft + sc.clientWidth - padX){
+    sc.scrollLeft = Math.max(0, Math.min(cv.clientWidth - sc.clientWidth, cx - sc.clientWidth / 2));
+  }
+  if (cy < sc.scrollTop + padY || cy > sc.scrollTop + sc.clientHeight - padY){
+    sc.scrollTop = Math.max(0, Math.min(cv.clientHeight - sc.clientHeight, cy - sc.clientHeight / 2));
+  }
+}
+
+function centerMapOnHero(){
+  const sc = document.getElementById('mapScroll');
+  if (!sc || !S || !S.hero) return;
+  const cx = S.hero.x * CELL + CELL / 2;
+  const cy = S.hero.y * CELL + CELL / 2;
+  sc.scrollLeft = Math.max(0, Math.min(cv.clientWidth - sc.clientWidth, cx - sc.clientWidth / 2));
+  sc.scrollTop  = Math.max(0, Math.min(cv.clientHeight - sc.clientHeight, cy - sc.clientHeight / 2));
+}
+
+function updateZoomUI(){
+  const fit = document.getElementById('zoomFit');
+  const out = document.getElementById('zoomOut');
+  const inn = document.getElementById('zoomIn');
+  const pct = Math.round((MAP_ZOOM_STEPS[mapZoomIdx] || 1) * 100);
+
+  if (fit){
+    fit.textContent = mapZoomIdx === 0 ? '适应' : pct + '%';
+    fit.title = mapZoomIdx === 0 ? '适应屏幕' : '当前缩放 ' + pct + '%，点击恢复适应';
+  }
+  if (out) out.disabled = mapZoomIdx <= 0;
+  if (inn) inn.disabled = mapZoomIdx >= MAP_ZOOM_STEPS.length - 1;
+}
 
 function resizeCanvas(){
-  cv.width  = GW * CELL * DPR;
-  cv.height = GH * CELL * DPR;
-  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const cssW = GW * CELL;
+  const cssH = GH * CELL;
+
+  // 位图分辨率：按 DPR 提升清晰度，同时限制单边像素，避免超大迷宫爆显存
+  const scale = Math.min(mapDPR(), 4096 / Math.max(cssW, cssH));
+  const bw = Math.max(1, Math.round(cssW * scale));
+  const bh = Math.max(1, Math.round(cssH * scale));
+
+  const oldW = cv.width, oldH = cv.height;
+  if (cv.width !== bw)   cv.width  = bw;
+  if (cv.height !== bh)  cv.height = bh;
+  ctx.setTransform(bw / cssW, 0, 0, bh / cssH, 0, 0);
+
+  cv.style.width  = cssW + 'px';
+  cv.style.height = cssH + 'px';
+
+  const col = document.getElementById('leftCol');
+  if (col) col.style.setProperty('--map-px', cssW + 'px');
+
+  const sizeLabel = document.getElementById('mapSizeLabel');
+  if (sizeLabel) sizeLabel.textContent = GW + ' × ' + GH;
+
+  const floorLabel = document.getElementById('mapFloorLabel');
+  if (floorLabel && S && S.floors && S.floors.length){
+    floorLabel.textContent = '第 ' + (S.floorIdx + 1) + ' 层' + (S.endless ? ' · 无尽' : '');
+  }
+  return oldW !== bw || oldH !== bh;
 }
-resizeCanvas();
+
+function layoutMap(opts){
+  opts = opts || {};
+  if (opts.resetZoom) mapZoomIdx = 0;
+
+  const area = mapAreaSize();
+  mapFitCell = Math.min((area.w - 4) / GW, (area.h - 4) / GH);
+
+  const zoom = MAP_ZOOM_STEPS[mapZoomIdx] || 1;
+  let cell = Math.floor(mapFitCell * zoom);
+  if (mapZoomIdx === 0) cell = Math.floor(mapFitCell);      // 适应模式绝不溢出
+
+  // 极矮屏幕（如 320×480）允许降到 10px，保证整张地图仍能完整显示
+  let minCell = MAP_CELL_MIN;
+  if (mapZoomIdx === 0 &&
+      (GW * minCell > area.w - 2 || GH * minCell > area.h - 2)){
+    minCell = Math.max(6, Math.floor(Math.min((area.w - 2) / GW, (area.h - 2) / GH)));
+  }
+  cell = Math.max(minCell, Math.min(MAP_CELL_MAX, cell));
+
+  const changed = cell !== CELL;
+  CELL = cell;
+
+  const bitmapChanged = resizeCanvas();
+  updateZoomUI();
+
+  if (opts.render !== false && (changed || bitmapChanged) && S && S.floors && S.floors[S.floorIdx]){
+    render();
+    requestAnimationFrame(ensureHeroVisible);
+  }
+}
+
+function scheduleMapLayout(){
+  if (mapLayoutRaf) return;
+  mapLayoutRaf = requestAnimationFrame(function(){
+    mapLayoutRaf = 0;
+    layoutMap({});
+  });
+}
+
+window.addEventListener('resize', scheduleMapLayout);
+window.addEventListener('orientationchange', function(){
+  setTimeout(scheduleMapLayout, 120);
+});
+if (window.visualViewport){
+  window.visualViewport.addEventListener('resize', scheduleMapLayout);
+}
+
+/* 跨屏拖动 / 浏览器缩放导致 DPR 变化时，也重算位图 */
+(function watchDPR(){
+  if (!window.matchMedia) return;
+  const mq = window.matchMedia('(resolution: ' + (window.devicePixelRatio || 1) + 'dppx)');
+  function onDPRChange(){
+    scheduleMapLayout();
+    watchDPR();
+  }
+  if (mq.addEventListener) mq.addEventListener('change', onDPRChange, {once:true});
+  else if (mq.addListener) mq.addListener(onDPRChange);
+})();
+
+/* 装备栏 / 状态面板内容变化后，重新分配地图可用高度 */
+if (window.ResizeObserver){
+  const ro = new ResizeObserver(function(){ scheduleMapLayout(); });
+  const bottom = document.getElementById('bottomRow');
+  const leftCol = document.getElementById('leftCol');
+  if (bottom) ro.observe(bottom);
+  if (leftCol) ro.observe(leftCol);
+}
+
+/* 地图缩放按钮 */
+(function bindMapZoom(){
+  const out = document.getElementById('zoomOut');
+  const fit = document.getElementById('zoomFit');
+  const inn = document.getElementById('zoomIn');
+
+  function apply(nextIdx, center){
+    nextIdx = Math.max(0, Math.min(MAP_ZOOM_STEPS.length - 1, nextIdx));
+    if (nextIdx === mapZoomIdx) return;
+    mapZoomIdx = nextIdx;
+    layoutMap({});
+    if (center) requestAnimationFrame(centerMapOnHero);
+  }
+
+  if (out) out.addEventListener('click', function(){ apply(mapZoomIdx - 1, true); });
+  if (inn) inn.addEventListener('click', function(){ apply(mapZoomIdx + 1, true); });
+  if (fit) fit.addEventListener('click', function(){
+    if (mapZoomIdx !== 0){ mapZoomIdx = 0; layoutMap({}); }
+    const sc = document.getElementById('mapScroll');
+    if (sc && cv.clientWidth <= sc.clientWidth) sc.scrollLeft = 0;
+    if (sc && cv.clientHeight <= sc.clientHeight) sc.scrollTop = 0;
+  });
+})();
+
+layoutMap({ resetZoom: true, render: false });
 
 function drawStair(x, y, up){
   const px = x * CELL, py = y * CELL, s = CELL;
@@ -4281,6 +5084,17 @@ function getMonster(idx, extraTraits, multiplier){
   };
 }
 
+function rrPath(x, y, w, h, r){
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 function render(){
   if (!S.floors || !S.floors[S.floorIdx]) return;
   const fl = S.floors[S.floorIdx];
@@ -4289,6 +5103,8 @@ function render(){
   const u = CELL / 48;
 
   ctx.clearRect(0, 0, GW * CELL, GH * CELL);
+  ctx.fillStyle = '#151b2b';
+  ctx.fillRect(0, 0, GW * CELL, GH * CELL);
 
   for (let y = 0; y < GH; y++){
     for (let x = 0; x < GW; x++){
@@ -4296,32 +5112,58 @@ function render(){
       const c = g[y][x];
 
       if (c === '#'){
-        ctx.fillStyle = '#4a5474';
+        const wallGrad = ctx.createLinearGradient(px, py, px, py + CELL);
+        wallGrad.addColorStop(0, '#4e597c');
+        wallGrad.addColorStop(1, '#3a4362');
+        ctx.fillStyle = wallGrad;
         ctx.fillRect(px, py, CELL, CELL);
-        ctx.fillStyle = '#5f6b8f';
-        ctx.fillRect(px, py, CELL, Math.max(2, 4 * u));
-        ctx.fillStyle = '#3b4460';
-        ctx.fillRect(px, py + CELL - Math.max(2, 4 * u), CELL, Math.max(2, 4 * u));
-        ctx.strokeStyle = '#333b55';
+        ctx.fillStyle = 'rgba(255,255,255,.10)';
+        ctx.fillRect(px, py, CELL, Math.max(1.5, 3 * u));
+        ctx.fillStyle = 'rgba(0,0,0,.18)';
+        ctx.fillRect(px, py + CELL - Math.max(1.5, 3 * u), CELL, Math.max(1.5, 3 * u));
+        ctx.strokeStyle = 'rgba(16,20,34,.55)';
+        ctx.lineWidth = 1;
         ctx.strokeRect(px + .5, py + .5, CELL - 1, CELL - 1);
       } else {
-        ctx.fillStyle = '#2a3149';
+        const alt = ((x + y) & 1) === 0;
+        ctx.fillStyle = alt ? '#252d47' : '#20273e';
         ctx.fillRect(px, py, CELL, CELL);
-        ctx.strokeStyle = '#343d5a';
+        ctx.strokeStyle = 'rgba(255,255,255,.032)';
+        ctx.lineWidth = 1;
         ctx.strokeRect(px + .5, py + .5, CELL - 1, CELL - 1);
 
         if (c === 'Y' || c === 'B' || c === 'R'){
           const d = ITEMS['door' + c];
-          ctx.fillStyle = d.color + '2e';
-          ctx.fillRect(px + 3 * u, py + 3 * u, CELL - 6 * u, CELL - 6 * u);
+          const inset = Math.max(2, 3 * u);
+          rrPath(px + inset, py + inset, CELL - inset * 2, CELL - inset * 2, Math.max(2, 5 * u));
+          ctx.fillStyle = d.color + '24';
+          ctx.fill();
           ctx.strokeStyle = d.color;
-          ctx.lineWidth = Math.max(1.5, 3 * u);
-          ctx.strokeRect(px + 5 * u, py + 5 * u, CELL - 10 * u, CELL - 10 * u);
+          ctx.lineWidth = Math.max(1.2, 2.4 * u);
+          ctx.stroke();
           ctx.lineWidth = 1;
-          drawItemGlyph(ctx, 'door' + c, px + CELL/2, py + CELL/2, 30 * u);
+          drawItemGlyph(ctx, 'door' + c, px + CELL/2, py + CELL/2, CELL * 0.58);
         }
       }
     }
+  }
+
+  // 大地图每 5 格一条浅分隔线，缓解密集地图的“花屏感”
+  if (GW >= 18 || GH >= 18){
+    ctx.save();
+    ctx.strokeStyle = 'rgba(132,164,236,.16)';
+    ctx.lineWidth = Math.max(1, u);
+    ctx.beginPath();
+    for (let x = 5; x < GW; x += 5){
+      ctx.moveTo(x * CELL + .5, 0);
+      ctx.lineTo(x * CELL + .5, GH * CELL);
+    }
+    for (let y = 5; y < GH; y += 5){
+      ctx.moveTo(0, y * CELL + .5);
+      ctx.lineTo(GW * CELL, y * CELL + .5);
+    }
+    ctx.stroke();
+    ctx.restore();
   }
 
   if (S.floorIdx > 0) drawStair(fl.entry.x, fl.entry.y, false);
@@ -4336,17 +5178,22 @@ function render(){
     if (!it) continue;
     const cx = x * CELL + CELL/2, cy = y * CELL + CELL/2;
     ctx.beginPath();
-    ctx.arc(cx, cy, CELL * 0.38, 0, Math.PI * 2);
-    ctx.fillStyle = it.color + '33';
+    ctx.arc(cx, cy, CELL * 0.37, 0, Math.PI * 2);
+    ctx.fillStyle = it.color + '2e';
     ctx.fill();
+    ctx.strokeStyle = it.color + '55';
+    ctx.lineWidth = Math.max(0.8, 1.2 * u);
+    ctx.stroke();
     if (it.isEquip){
       ctx.strokeStyle = it.color;
       ctx.lineWidth = Math.max(1, 2 * u);
       ctx.stroke();
       ctx.lineWidth = 1;
     }
-    drawItemGlyph(ctx, fl.items[k], cx, cy, 30 * u);
+    drawItemGlyph(ctx, fl.items[k], cx, cy, CELL * 0.58);
   }
+
+  const emojiFont = '"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",serif';
 
   for (const k in fl.monsters){
     const [x, y] = k.split(',').map(Number);
@@ -4355,15 +5202,16 @@ function render(){
     const cx = x * CELL + CELL/2, cy = y * CELL + CELL/2;
 
     ctx.fillStyle = '#fff';
-    ctx.font = Math.max(16, 33 * u) + 'px serif';
+    ctx.font = Math.max(10, Math.round(CELL * 0.66)) + 'px ' + emojiFont;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(m.emoji, cx, cy + 1 * u);
 
     const tCount = Object.keys(m.traits).length;
     if (tCount > 0){
+      const dotR = Math.max(1.6, CELL * 0.07);
       ctx.beginPath();
-      ctx.arc(x * CELL + 8 * u, y * CELL + 8 * u, 3.5 * u, 0, Math.PI * 2);
+      ctx.arc(x * CELL + Math.max(4, CELL * 0.16), y * CELL + Math.max(4, CELL * 0.16), dotR, 0, Math.PI * 2);
       ctx.fillStyle = tCount >= 3 ? '#ff5c5c' : '#ffd75c';
       ctx.fill();
     }
@@ -4376,30 +5224,55 @@ function render(){
       txt = fmtNum(f.back);
       col = f.back >= S.player.hp ? '#ff5c5c' : '#8fe8a0';
     }
-    ctx.font = 'bold ' + Math.max(9, 13 * u) + 'px ui-monospace,Menlo,monospace';
-    const tw = ctx.measureText(txt).width;
-    ctx.fillStyle = 'rgba(0,0,0,.72)';
-    ctx.fillRect(x * CELL + CELL - tw - 7 * u,
-                 y * CELL + CELL - 18 * u,
-                 tw + 7 * u,
-                 18 * u);
-    ctx.textAlign = 'right';
-    ctx.textBaseline = 'bottom';
-    ctx.fillStyle = col;
-    ctx.fillText(txt, x * CELL + CELL - 3.5 * u,
-                      y * CELL + CELL - 2.5 * u);
+
+    if (CELL >= 18){
+      const fs = Math.max(6, Math.min(12, Math.round(CELL * 0.27)));
+      ctx.font = 'bold ' + fs + 'px ui-monospace,Menlo,monospace';
+      const tw = ctx.measureText(txt).width;
+      const pillH = Math.max(8, Math.min(16, Math.round(CELL * 0.34)));
+      const pillW = Math.min(CELL - 2, Math.max(10, tw + Math.max(4, CELL * 0.12)));
+      const pillX = x * CELL + CELL - pillW - Math.max(1, CELL * 0.04);
+      const pillY = y * CELL + CELL - pillH - Math.max(1, CELL * 0.04);
+
+      rrPath(pillX, pillY, pillW, pillH, pillH * 0.36);
+      ctx.fillStyle = 'rgba(7,10,18,.80)';
+      ctx.fill();
+      ctx.strokeStyle = col + '44';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = col;
+      ctx.fillText(txt, pillX + pillW / 2, pillY + pillH / 2 + 0.5, pillW - 2);
+    } else {
+      // 格子过小时数字不可读：用一条危险度色带代替，放大后再显示具体数值
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.9;
+      ctx.fillRect(x * CELL + 2, y * CELL + CELL - 3, CELL - 4, 2);
+      ctx.globalAlpha = 1;
+    }
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
   }
 
   if (performance.now() < heroHighlightEnd) drawHeroHighlight();
 
+  const hx = S.hero.x * CELL + CELL/2;
+  const hy = S.hero.y * CELL + CELL/2;
+  const halo = ctx.createRadialGradient(hx, hy, CELL * 0.08, hx, hy, CELL * 0.56);
+  halo.addColorStop(0, 'rgba(138,255,192,.22)');
+  halo.addColorStop(1, 'rgba(138,255,192,0)');
+  ctx.fillStyle = halo;
+  ctx.beginPath();
+  ctx.arc(hx, hy, CELL * 0.56, 0, Math.PI * 2);
+  ctx.fill();
+
   ctx.fillStyle = '#fff';
-  ctx.font = Math.max(16, 33 * u) + 'px serif';
+  ctx.font = Math.max(10, Math.round(CELL * 0.68)) + 'px ' + emojiFont;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('🧙', S.hero.x * CELL + CELL/2,
-                     S.hero.y * CELL + CELL/2 + 1 * u);
+  ctx.fillText('🧙', hx, hy + 1 * u);
 }
 
 /* ======================= HUD ======================= */
@@ -4548,6 +5421,23 @@ function updateHUD(){
   const elHp = document.getElementById('hudHp');
   if (elHp) elHp.textContent = fmtNum(S.player.hp) + ' / ' + fmtNum(S.player.maxHp);
 
+  // 生命条 / 移动端紧凑 HUD
+  const hpPct = Math.max(0, Math.min(100, S.player.maxHp > 0 ? S.player.hp / S.player.maxHp * 100 : 0));
+  const hpFill = document.getElementById('hudHpFill');
+  if (hpFill){
+    hpFill.style.width = hpPct.toFixed(1) + '%';
+    hpFill.classList.toggle('low', hpPct <= 30);
+  }
+  const mHpFill = document.getElementById('mHpFill');
+  if (mHpFill){
+    mHpFill.style.width = hpPct.toFixed(1) + '%';
+    mHpFill.classList.toggle('low', hpPct <= 30);
+  }
+  const mHpText = document.getElementById('mHpText');
+  if (mHpText) mHpText.textContent = fmtNum(S.player.hp) + ' / ' + fmtNum(S.player.maxHp);
+  const mLevel = document.getElementById('mLevel');
+  if (mLevel) mLevel.textContent = 'Lv.' + S.level;
+
   const elAtk = document.getElementById('hudAtk');
   if (elAtk) elAtk.innerHTML =
     fmtNum(S.player.atk) + (E.atk ? '<span class="eq-bonus">+' + fmtNum(E.atk) + '</span>' : '');
@@ -4567,6 +5457,24 @@ function updateHUD(){
   if (elBk) elBk.textContent = S.keys.bkey;
   const elRk = document.getElementById('hudRk');
   if (elRk) elRk.textContent = S.keys.rkey;
+
+  // 移动端紧凑 HUD（与状态面板共用同一份数据）
+  const mini = {
+    mAtk: fmtNum(S.player.atk),
+    mDef: fmtNum(S.player.def),
+    mGold: fmtNum(S.gold),
+    mYk: S.keys.ykey,
+    mBk: S.keys.bkey,
+    mRk: S.keys.rkey
+  };
+  for (const id in mini){
+    const el = document.getElementById(id);
+    if (el) el.textContent = mini[id];
+  }
+  const mapFloorLabel = document.getElementById('mapFloorLabel');
+  if (mapFloorLabel){
+    mapFloorLabel.textContent = '第 ' + (S.floorIdx + 1) + ' 层' + (S.endless ? ' · 无尽' : '');
+  }
 
   const need = expNeededForLevel(S.level);
   const pct  = Math.max(0, Math.min(100, S.exp / need * 100));
@@ -5219,6 +6127,7 @@ function goUp(){
   S.hero.y = nf.entry.y;
   render();
   updateHUD();
+  requestAnimationFrame(ensureHeroVisible);
 
   // ★ 上楼后如果必须开门才能进一步行动，自动开门
   const opened = autoOpenDoorIfStuck();
@@ -5250,6 +6159,7 @@ function goDown(){
   S.hero.y = pf.exit.y;
   render();
   updateHUD();
+  requestAnimationFrame(ensureHeroVisible);
 
   // ★ 下楼后如果被门困住，同样自动开门
   const opened = autoOpenDoorIfStuck();
@@ -5377,9 +6287,8 @@ function tryMove(dx, dy, opts){
 
   render();
   updateHUD();
+  requestAnimationFrame(ensureHeroVisible);
 }
-
-/* ======================= 点击寻路 ======================= */
 /* ======================= 点击寻路 ======================= */
 /* ★ canWalkOnly 增加 allowDoor：有对应钥匙时，门也算可通行 */
 function canWalkOnly(x, y, allowDoor){
@@ -5849,8 +6758,7 @@ function startGame(settings){
   if (size % 2 === 0) size = Math.min(25, size + 1);
   GW = size;
   GH = size;
-  CELL = Math.max(22, Math.min(100, Math.floor(700 / size)));
-  resizeCanvas();
+  layoutMap({ resetZoom: true, render: false });
 
   S.floors = [];
   S.floorIdx = 0;
@@ -5900,7 +6808,7 @@ function startGame(settings){
   capturingAction = null;
 
   document.getElementById('menu').classList.remove('show');
-  document.getElementById('game').style.display = 'flex';
+  document.getElementById('game').style.display = 'grid';
 
   S.floors[0] = generateFloor(0);
   S.hero = {x: S.floors[0].entry.x, y: S.floors[0].entry.y};
@@ -6242,8 +7150,7 @@ function restore(data){
   /* 1. 地图尺寸 */
   GW   = data.GW || 13;
   GH   = data.GH || 13;
-  CELL = Math.max(22, Math.min(100, Math.floor(700 / GW)));
-  resizeCanvas();
+  layoutMap({ resetZoom: true, render: false });
 
   /* 2. settings（必须有完整默认值） */
   S.settings = Object.assign({
@@ -6353,7 +7260,7 @@ function restore(data){
 
   /* 8. UI 同步 */
   document.getElementById('menu').classList.remove('show');
-  document.getElementById('game').style.display = 'flex';
+  document.getElementById('game').style.display = 'grid';
   document.getElementById('overlay').classList.remove('show');
   document.getElementById('endlessBtn').style.display = 'none';
   ['monsterBook','teleportModal','keybindModal','equipModal',
@@ -7422,3 +8329,4 @@ tryMove = function(dx, dy, opts){
 </script>
 </body>
 </html>
+
