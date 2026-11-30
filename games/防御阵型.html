@@ -4692,6 +4692,7 @@ function makeSeededRng(seed) {
 
         // ---------- 游戏状态 ----------
         let screen = 'menu';
+        let hoveredChapter = -1;
         let hoveredLevel = -1, pendingLevel = -1, pendingReverse = false, pendingRogue = false, pendingChaos = false;
         let hoveredMode = -1, hoveredReverse = false, hoveredRogue = false, hoveredChaos = false;
         let hoveredMainBtn = -1, hoveredBackBtn = false, hoveredRandomBtn = false;
@@ -10275,28 +10276,183 @@ const cardW = VW - 48, cardH = 380 + (maxFeatLines - 1) * 18, gapY = 20;
             drawScrollbar(top, viewH);
         }
 
-        function getLevelCardRect(i, scroll) {
+        // ============================================================
+        // 选关页：章节分组
+        // 章节表按「关卡下标区间」划分，标题可自由改写；新增关卡后只要保证区间覆盖首尾即可，
+        // 没被任何章节覆盖到的关卡会自动归到最后一个章节后面（见 buildLevelChapters）。
+        // ============================================================
+        const LEVEL_CHAPTERS = [
+            { title: '第一章 · 觉醒',     from: 0,  to: 11 },
+            { title: '第二章 · 星界边缘', from: 12, to: 23 },
+            { title: '第三章 · 要塞深处', from: 24, to: 35 },
+            { title: '第四章 · 虚空回廊', from: 36, to: 47 },
+            { title: '第五章 · 深渊之底', from: 48, to: 59 },
+            { title: '第六章 · 终局',     from: 60, to: 71 }
+        ];
+        const LV_CH_HDR_H = 46;        // 章节标题栏高度
+        const LV_CH_PAD_TOP = 10;      // 标题栏上方留白
+        const LV_CH_PAD_BOT = 14;      // 章节之间留白
+
+        // 展开 / 收起状态（下标 = 章节序号），持久化到 localStorage
+        const collapsedChapters = new Set();
+        try {
+            const raw = localStorage.getItem('df_collapsedChapters');
+            if (raw) { const arr = JSON.parse(raw); if (Array.isArray(arr)) arr.forEach(v => collapsedChapters.add(v | 0)); }
+        } catch (e) {}
+        function saveCollapsedChapters() {
+            try { localStorage.setItem('df_collapsedChapters', JSON.stringify(Array.from(collapsedChapters))); } catch (e) {}
+        }
+
+        // 把关卡按章节表切好（自动补上没被覆盖的尾巴关卡）
+        function buildLevelChapters() {
+            const out = [];
+            let cursor = 0;
+            const push = (title, a, b) => {
+                a = Math.max(0, a); b = Math.min(LEVELS.length - 1, b);
+                if (b < a) return;
+                out.push({ title, from: a, to: b });
+            };
+            for (const c of LEVEL_CHAPTERS) {
+                if (c.from > cursor) push('其他关卡', cursor, c.from - 1);
+                push(c.title, Math.max(cursor, c.from), c.to);
+                cursor = Math.max(cursor, c.to + 1);
+            }
+            if (cursor < LEVELS.length) push('其他关卡', cursor, LEVELS.length - 1);
+            if (out.length === 0) push('全部关卡', 0, LEVELS.length - 1);
+            return out;
+        }
+
+        let _lvLayoutCache = null;
+        function invalidateLevelLayout() { _lvLayoutCache = null; }
+        // 布局结果：章节标题栏 + 每张关卡卡片的位置（内容坐标，不含滚动）
+        function getLevelSelectLayout() {
+            const sig = VW + '|' + LEVELS.length + '|' + Array.from(collapsedChapters).sort((a, b) => a - b).join(',');
+            if (_lvLayoutCache && _lvLayoutCache.sig === sig) return _lvLayoutCache;
             const totalW = LV_COLS * LV_CARD_W + (LV_COLS - 1) * LV_GAP_X;
             const startX = Math.max(340, (VW - totalW) / 2 + 60);
-            const c = i % LV_COLS, r = Math.floor(i / LV_COLS);
-            return { x: startX + c * (LV_CARD_W + LV_GAP_X), y: LEVELS_TOP + r * (LV_CARD_H + LV_GAP_Y) - scroll, w: LV_CARD_W, h: LV_CARD_H };
+            const chapters = [];
+            const cards = new Array(LEVELS.length).fill(null);
+            let y = LV_CH_PAD_TOP;
+            const defs = buildLevelChapters();
+            for (let ci = 0; ci < defs.length; ci++) {
+                const def = defs[ci];
+                const hdr = { x: startX, y, w: totalW, h: LV_CH_HDR_H, from: def.from, to: def.to, title: def.title, index: ci };
+                chapters.push(hdr);
+                y += LV_CH_HDR_H + 10;
+                const collapsed = collapsedChapters.has(ci);
+                hdr.collapsed = collapsed;
+                if (!collapsed) {
+                    const n = def.to - def.from + 1;
+                    const rows = Math.ceil(n / LV_COLS);
+                    for (let k = 0; k < n; k++) {
+                        const i = def.from + k;
+                        const c = k % LV_COLS, r = Math.floor(k / LV_COLS);
+                        cards[i] = { x: startX + c * (LV_CARD_W + LV_GAP_X), y: y + r * (LV_CARD_H + LV_GAP_Y), w: LV_CARD_W, h: LV_CARD_H };
+                    }
+                    y += rows * (LV_CARD_H + LV_GAP_Y) - LV_GAP_Y;
+                }
+                y += LV_CH_PAD_BOT;
+            }
+            _lvLayoutCache = { sig, startX, totalW, chapters, cards, contentH: y };
+            return _lvLayoutCache;
+        }
+
+        function recalcLevelsMaxScroll() {
+            const viewH = VH - LEVELS_TOP - 14;
+            const A = getLevelSelectLayout();
+            maxScroll = Math.max(0, A.contentH - viewH + 16);
+            scrollY = Math.max(0, Math.min(maxScroll, scrollY));
+            return viewH;
+        }
+
+        function getLevelCardRect(i, scroll) {
+            const A = getLevelSelectLayout();
+            const c = A.cards[i];
+            if (!c) return null;
+            return { x: c.x, y: LEVELS_TOP + c.y - scroll, w: c.w, h: c.h };
+        }
+        function getChapterHeaderRect(ci, scroll) {
+            const A = getLevelSelectLayout();
+            const h = A.chapters[ci];
+            if (!h) return null;
+            return { x: h.x, y: LEVELS_TOP + h.y - scroll, w: h.w, h: h.h, collapsed: h.collapsed };
+        }
+        // 命中的章节标题栏（-1 表示没命中）
+        function chapterHeaderAt(mx, my) {
+            if (my < LEVELS_TOP || my > VH) return -1;
+            const A = getLevelSelectLayout();
+            const cy = my - LEVELS_TOP + scrollY;
+            for (let i = 0; i < A.chapters.length; i++) {
+                const h = A.chapters[i];
+                if (mx >= h.x && mx <= h.x + h.w && cy >= h.y && cy <= h.y + h.h) return i;
+            }
+            return -1;
         }
         function levelCardAt(mx, my) {
             if (my < LEVELS_TOP || my > VH) return -1;
-            const totalW = LV_COLS * LV_CARD_W + (LV_COLS - 1) * LV_GAP_X;
-            const startX = Math.max(340, (VW - totalW) / 2 + 60);
-            const lx = mx - startX;
-            if (lx < 0) return -1;
-            const c = Math.floor(lx / (LV_CARD_W + LV_GAP_X));
-            if (c < 0 || c >= LV_COLS) return -1;
-            if (lx - c * (LV_CARD_W + LV_GAP_X) > LV_CARD_W) return -1;
+            const A = getLevelSelectLayout();
             const cy = my - LEVELS_TOP + scrollY;
-            if (cy < 0) return -1;
-            const r = Math.floor(cy / (LV_CARD_H + LV_GAP_Y));
-            if (cy - r * (LV_CARD_H + LV_GAP_Y) > LV_CARD_H) return -1;
-            const idx = r * LV_COLS + c;
-            if (idx < 0 || idx >= LEVELS.length) return -1;
-            return idx;
+            const lx = mx - A.startX;
+            if (lx < 0 || lx > A.totalW) return -1;
+            for (let i = 0; i < A.cards.length; i++) {
+                const c = A.cards[i];
+                if (!c) continue;
+                if (lx >= c.x - A.startX && lx <= c.x - A.startX + c.w && cy >= c.y && cy <= c.y + c.h) return i;
+            }
+            return -1;
+        }
+
+        function toggleChapter(ci) {
+            const A0 = getLevelSelectLayout();
+            const before = A0.chapters[ci];
+            if (!before) return;
+            const wasCollapsed = collapsedChapters.has(ci);
+            if (wasCollapsed) collapsedChapters.delete(ci); else collapsedChapters.add(ci);
+            saveCollapsedChapters();
+            invalidateLevelLayout();
+            const A = getLevelSelectLayout();
+            const hdr = A.chapters[ci];
+            // 列表顶部按「被点的标题栏」对齐，避免收起后视线跳走
+            if (hdr) {
+                const viewH = VH - LEVELS_TOP - 14;
+                maxScroll = Math.max(0, A.contentH - viewH + 16);
+                if (hdr.y < scrollY || hdr.y > scrollY + viewH - hdr.h) scrollY = hdr.y - 4;
+                scrollY = Math.max(0, Math.min(maxScroll, scrollY));
+            }
+        }
+
+        function drawChapterHeader(h, ci) {
+            const hov = hoveredChapter === ci;
+            ctx.save();
+            const on = !h.collapsed;
+            ctx.fillStyle = hov ? '#1d2f47' : '#101a28';
+            ctx.strokeStyle = hov ? '#4aa3e0' : '#2b4160';
+            ctx.lineWidth = hov ? 1.8 : 1.2;
+            roundRect(ctx, h.x, h.y, h.w, h.h, 10); ctx.fill(); ctx.stroke();
+            // 左侧色条
+            ctx.fillStyle = on ? 'rgba(126, 200, 255, 0.75)' : 'rgba(110, 140, 175, 0.5)';
+            roundRect(ctx, h.x + 10, h.y + 12, 4, h.h - 24, 2); ctx.fill();
+            // 折叠三角
+            ctx.save();
+            ctx.translate(h.x + 30, h.y + h.h / 2);
+            if (on) ctx.rotate(Math.PI / 2);
+            ctx.beginPath();
+            ctx.moveTo(-5, -6); ctx.lineTo(5, 0); ctx.lineTo(-5, 6); ctx.closePath();
+            ctx.fillStyle = hov ? '#cfe8ff' : '#7aa6cc';
+            ctx.fill();
+            ctx.restore();
+            // 标题
+            ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+            ctx.font = 'bold 17px "Microsoft YaHei"';
+            ctx.fillStyle = hov ? '#ffffff' : '#a9ceef';
+            ctx.fillText(h.title, h.x + 48, h.y + h.h / 2 + 1);
+            // 右侧：关卡区间 + 数量（收起时提示已收起）
+            ctx.textAlign = 'right';
+            ctx.font = '12px "Microsoft YaHei"';
+            ctx.fillStyle = on ? '#6f91b3' : '#5d7794';
+            const range = '#' + (h.from + 1) + '–#' + (h.to + 1) + ' · ' + (h.to - h.from + 1) + ' 关';
+            ctx.fillText(on ? range : range + ' · 已收起', h.x + h.w - 14, h.y + h.h / 2 + 1);
+            ctx.restore();
         }
 
         function drawLevelCard(r, i) {
@@ -10558,17 +10714,23 @@ const cardW = VW - 48, cardH = 380 + (maxFeatLines - 1) * 18, gapY = 20;
             ctx.shadowBlur = 0;
             drawBackBtn();
             drawRandomBtn();
-            const viewH = VH - LEVELS_TOP - 14;
-            const rows = Math.ceil(LEVELS.length / LV_COLS);
-            const contentH = rows * (LV_CARD_H + LV_GAP_Y) - LV_GAP_Y;
-            maxScroll = Math.max(0, contentH - viewH + 16);
-            scrollY = Math.max(0, Math.min(maxScroll, scrollY));
+            const viewH = recalcLevelsMaxScroll();
+            const A = getLevelSelectLayout();
             ctx.save();
             ctx.beginPath(); ctx.rect(0, LEVELS_TOP, VW, viewH); ctx.clip();
-            for (let i = 0; i < LEVELS.length; i++) {
-                const r = getLevelCardRect(i, scrollY);
-                if (r.y + r.h < LEVELS_TOP - 40 || r.y > VH + 40) continue;
-                drawLevelCard(r, i);
+            // 章节标题栏 + 该章节内的关卡卡片（收起的章节只画标题栏）
+            for (let ci = 0; ci < A.chapters.length; ci++) {
+                const hr = getChapterHeaderRect(ci, scrollY);
+                if (hr && hr.y + hr.h >= LEVELS_TOP - 40 && hr.y <= VH + 40) {
+                    drawChapterHeader(Object.assign({}, A.chapters[ci], hr), ci);
+                }
+                if (A.chapters[ci].collapsed) continue;
+                for (let i = A.chapters[ci].from; i <= A.chapters[ci].to; i++) {
+                    const r = getLevelCardRect(i, scrollY);
+                    if (!r) continue;
+                    if (r.y + r.h < LEVELS_TOP - 40 || r.y > VH + 40) continue;
+                    drawLevelCard(r, i);
+                }
             }
             ctx.restore();
             drawScrollbar(LEVELS_TOP, viewH);
@@ -10658,10 +10820,13 @@ const cardW = VW - 48, cardH = 380 + (maxFeatLines - 1) * 18, gapY = 20;
         function pumpLevelThumbnails(budget) {
             if (levelThumbPending.size === 0) return;
             const viewTop = scrollY, viewBot = scrollY + (VH - LEVELS_TOP);
+            const A = getLevelSelectLayout();
             const near = [], far = [];
             for (const idx of levelThumbPending) {
-                const rowY = Math.floor(idx / LV_COLS) * (LV_CARD_H + LV_GAP_Y);
-                if (rowY >= viewTop - LV_CARD_H && rowY <= viewBot) near.push(idx); else far.push(idx);
+                const c = A.cards[idx];
+                // 收起的章节里看不到的卡片：留在队列里等展开后再生成
+                if (!c) continue;
+                if (c.y >= viewTop - LV_CARD_H && c.y <= viewBot) near.push(idx); else far.push(idx);
             }
             near.sort((a, b) => a - b);
             far.sort((a, b) => a - b);
@@ -17318,6 +17483,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 return;
             }
             if (screen === 'levels') {
+                hoveredChapter = -1;
                 if (pendingLevel >= 0) {
                     hoveredRandomBtn = false;
                     let nh = -1;
@@ -17354,6 +17520,12 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     return;
                 }
 
+                hoveredChapter = chapterHeaderAt(mx, my);
+                if (hoveredChapter >= 0) {
+                    hoveredLevel = -1;
+                    canvas.style.cursor = 'pointer';
+                    return;
+                }
                 hoveredLevel = levelCardAt(mx, my);
                 canvas.style.cursor = hoveredLevel >= 0 ? 'pointer' : 'default';
                 return;
@@ -17431,7 +17603,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
             resultBtnHover = false; endlessBtnHover = false;
             hoveredMainBtn = -1; hoveredBackBtn = false; hoveredStatsTab = -1;
             hoveredRandomBtn = false;
-            hoveredLevel = -1; hoveredMode = -1; hoveredReverse = false; hoveredRogue = false; hoveredChaos = false;
+            hoveredLevel = -1; hoveredChapter = -1; hoveredMode = -1; hoveredReverse = false; hoveredRogue = false; hoveredChaos = false;
             hoveredAscUp = false; hoveredAscDown = false;
             hoveredEnhTower = -1; hoveredEnhCard = -1;
             ascPanelHover = -1; gameAscHover = -1;
@@ -17448,10 +17620,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 const dy = e.deltaY * unit;
                 if (screen === 'levels') {
                     // 现算一次上限，避免刚切到选关页时 maxScroll 还是上个界面的 0，导致滚不动
-                    const viewH = VH - LEVELS_TOP - 14;
-                    const rows = Math.ceil(LEVELS.length / LV_COLS);
-                    const contentH = rows * (LV_CARD_H + LV_GAP_Y) - LV_GAP_Y;
-                    maxScroll = Math.max(0, contentH - viewH + 16);
+                    recalcLevelsMaxScroll();
                 }
                 scrollY = Math.max(0, Math.min(maxScroll, scrollY + dy));
                 return;
@@ -17610,6 +17779,15 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 }
                 if (hitRect(mx, my, RANDOM_BTN)) { SFX.click(); startRandomLevel(); return; }
                 if (hitRect(mx, my, BACK_BTN)) { SFX.click(); setScreen('menu'); return; }
+
+                // 章节标题栏：点击收起 / 展开
+                const ch = chapterHeaderAt(mx, my);
+                if (ch >= 0) {
+                    SFX.click();
+                    toggleChapter(ch);
+                    hoveredChapter = -1;
+                    return;
+                }
 
                 const idx = levelCardAt(mx, my);
                 if (idx >= 0) {

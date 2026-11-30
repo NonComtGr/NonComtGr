@@ -288,10 +288,13 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   box-shadow:0 2px 6px rgba(0,0,0,.75);letter-spacing:0}
 .card .cost.cheap{background:radial-gradient(circle at 35% 30%,#3f6a58,#15251f);border-color:#4f8a72;color:#c9f0dd}
 .card .cost.pricy{background:radial-gradient(circle at 35% 30%,#5a3340,#231318);border-color:#8b4a58}
-.card .cname{font-family:var(--font-t);font-size:12.5px;line-height:1.25;color:#efe2c2;text-align:center;margin:1px 0 4px;min-height:31px;display:flex;align-items:center;justify-content:center}
+.card .cname{font-family:var(--font-t);font-size:12.5px;line-height:1.25;color:#efe2c2;text-align:center;margin:1px 0 4px;min-height:31px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap}
 .card .ctype{font-size:9px;letter-spacing:.07em;line-height:1.45;color:#7f8a93;text-align:center;border-top:1px solid #2e3840;border-bottom:1px solid #2e3840;padding:2px 0;white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .card .ctype .ench-tag{cursor:help;color:#c8b98f;border-bottom:1px dotted #8d9aa4}
 .card .ctype .replay-tag{cursor:help;color:#9ad1ff;border-bottom:1px dotted #6f9bb8}
+.card .ctype .aug-tag{cursor:help;color:#d0a6e0;border-bottom:1px dotted #8b6f9a}
+.card .cname .aug-pfx{color:#d0a6e0;font-size:11px;letter-spacing:.02em}
+.card .cname .aug-pfx.multi{flex-basis:100%;font-size:9px;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:help}
 .card .ctext{font-size:11px;line-height:1.6;color:#c3ccd2;margin-top:6px;flex:1;overflow:hidden;display:flex;align-items:center;padding:2px 1px}
 .card .ctext .cbody{width:100%}
 .card .ctext .kw{color:#e6c96a}
@@ -1091,6 +1094,11 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   padding:9px 34px;border-top:1px solid rgba(201,162,39,.45);border-bottom:1px solid rgba(201,162,39,.45);
   animation:fxBanner 1.35s cubic-bezier(.2,.8,.2,1) forwards}
 .fx-banner em{font-style:normal;color:var(--brass);font-size:.52em;vertical-align:middle;margin:0 20px}
+@media (max-width:760px){
+  /* 手机竖屏：回合横幅上移并收窄，避免压住角色名和血条 */
+  .fx-banner{top:22%;font-size:clamp(18px,5.2vw,27px);letter-spacing:.16em;padding:6px 14px;max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis}
+  .fx-banner em{margin:0 8px}
+}
 @keyframes fxBanner{0%{opacity:0;transform:translate(-50%,-28%) scale(.62);letter-spacing:.65em}
   16%{opacity:1;transform:translate(-50%,-50%) scale(1);letter-spacing:.28em}
   70%{opacity:1;transform:translate(-50%,-50%) scale(1)}
@@ -1181,6 +1189,12 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .lo-it-d.three{-webkit-line-clamp:3}
 .lo-it-act{flex:none;display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;align-items:center;max-width:190px}
 .lo-it.compact{padding:7px 9px;gap:8px}
+.lo-auto{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:11px;color:#aebbc7}
+.lo-auto label{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
+.lo-auto input[type=checkbox]{accent-color:#c9a227;width:13px;height:13px}
+.lo-auto select,.lo-auto input[type=number]{background:#0d1216;border:1px solid #2a3844;color:#dfe6ea;border-radius:2px;padding:2px 4px;font-size:11px}
+.lo-auto select{width:48px}
+.lo-auto input[type=number]{width:58px;text-align:center}
 .lo-it.compact .lo-it-ic{width:34px;height:34px}
 .lo-it.compact .lo-it-ic.glyph{font-size:12px}
 .lo-it.compact .lo-it-n{font-size:12.5px}
@@ -3625,6 +3639,7 @@ var MODS = [
   /* === 地图与事件 === */
   {id:'flight',       n:'飞行',       en:'Flight',            gen:12, cat:'map',    desc:'选择下一房间时可以无视地图路径，前往任意楼层。', mutex:''},
   {id:'certainfuture',n:'前路已定',   en:'Certain Future',    gen:1,  cat:'map',    desc:'地图每层只有一条路径。', mutex:'future'},
+  {id:'eventchain',   n:'事件长廊',   en:'Event Gallery',    gen:12, cat:'map',    desc:'第 1～3 幕按正常模式生成约 35 个房间，再按蛇形顺序串成一条左右交错的单线上升路线；与「前路已定」互斥。', mutex:'future'},
   {id:'deadlyevents', n:'致命事件',   en:'Deadly Events',     gen:12, cat:'map',    desc:'未知房间可能出现精英，但也更可能出现宝箱。', mutex:''},
   {id:'biggamehunter',n:'大猎手',     en:'Big Game Hunter',   gen:12, cat:'map',    desc:'精英大量出现，且必定掉落稀有卡牌。', mutex:''},
   {id:'vintage',      n:'复古',       en:'Vintage',           gen:12, cat:'map',    desc:'普通敌人掉落遗物而非卡牌（精英与首领仍掉卡牌）。', mutex:''},
@@ -3818,9 +3833,850 @@ function resetCombat(inst){
   s.plays = 0;
   // 黏糊的永久格挡跨战斗保留，其余每战重置
 }
+/* 卡面显示用：把附魔的数值修正也画进牌面，不改变实际结算路径。 */
+function _dmgText(s, fn){
+  return String(s==null?'':s).replace(/造成\s*(\d+)\s*点伤害/g, function(_,n){ return '造成'+fn(Number(n))+'点伤害'; });
+}
+function _blkText(s, fn){
+  return String(s==null?'':s).replace(/获得\s*(\d+)\s*点格挡/g, function(_,n){ return '获得'+fn(Number(n))+'点格挡'; });
+}
+function display(inst, arr){
+  var ids=idsOf(inst); if(!ids.length) return arr;
+  var out=[];
+  (arr||[]).forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; out.push(q); });
+  var s=st(inst);
+  function addOps(kinds, n){
+    if(!n) return;
+    out.forEach(function(q){ if(q && typeof q.v==='number' && kinds.indexOf(q.k)>=0) q.v+=n; });
+  }
+  function scaleOps(kinds, fn){
+    out.forEach(function(q){ if(q && typeof q.v==='number' && kinds.indexOf(q.k)>=0) q.v=fn(q.v); });
+  }
+  ids.forEach(function(id){
+    if(id==='sharp'||id==='ember') addOps(['a','ap','m','ra'],3);
+    if(id==='momentum') addOps(['a','ap','m','ra'],5*(s.plays||0));
+    if(id==='corrupted') scaleOps(['a','ap','m','ra'],function(v){ return Math.floor(v*1.5); });
+    if(id==='instinct') scaleOps(['a','ap','m','ra'],function(v){ return v*2; });
+    if(id==='vigorous' && !s.firstDone) addOps(['a','ap','m','ra'],8);
+    if(id==='nimble') addOps(['b','bx','Nb'],2);
+    if(id==='goopy') addOps(['b','bx','Nb'],s.goopyBlock||0);
+  });
+  return out;
+}
+function text(inst, s){
+  var ids=idsOf(inst); if(!ids.length) return s;
+  var out=String(s==null?'':s), s0=st(inst);
+  ids.forEach(function(id){
+    if(id==='sharp'||id==='ember') out=_dmgText(out,function(v){ return v+3; });
+    if(id==='momentum') out=_dmgText(out,function(v){ return v+5*(s0.plays||0); });
+    if(id==='corrupted') out=_dmgText(out,function(v){ return Math.floor(v*1.5); });
+    if(id==='instinct') out=_dmgText(out,function(v){ return v*2; });
+    if(id==='vigorous' && !s0.firstDone) out=_dmgText(out,function(v){ return v+8; });
+    if(id==='nimble') out=_blkText(out,function(v){ return v+2; });
+    if(id==='goopy') out=_blkText(out,function(v){ return v+(s0.goopyBlock||0); });
+  });
+  return out;
+}
 function allIds(){ return Object.keys(BY_ID); }
 return {BY_ID:BY_ID, byName:byName, info:info, label:label, labelFor:labelFor, descOf:descOf,
-        any:any, has:has, idOf:idOf, idsOf:idsOf, st:st, apply:apply, resetCombat:resetCombat, allIds:allIds};
+        any:any, has:has, idOf:idOf, idsOf:idsOf, st:st, apply:apply, resetCombat:resetCombat,
+        display:display, text:text, allIds:allIds};
+})();
+</script>
+<script id="s-chimera">/* ================= 尖塔双代 · 奇美拉卡牌（1 代 Chimera Cards mod 移植） =================
+   每张牌最多可带 3 个「增幅」，以中文前缀显示在卡名前；增幅会改写卡面数值与结算。
+   数据结构：inst.augs = 增幅 id 数组（按附加顺序）；inst.augStates[id] = 本场战斗临时状态。
+   inst.aug 保留为第一个增幅的兼容字段。 */
+var CHIM = (function(){
+'use strict';
+function o(k,v){ var x={k:k}; if(v!=null) x.v=v; return x; }
+/* r: C 普通 / U 罕见 / R 稀有；k: any / atk / skl
+   aM/bM 数值倍率，aF/bF 数值增减，cost 费用修正，costSet 固定费用
+   ops 追加效果，sp 特殊机制 */
+var A = [
+  /* ---- 普通 ---- */
+  {id:'quick',    n:'迅捷',   en:"Quick",         r:'C', k:'atk', d:'伤害 -20%；打出时抽 1 张牌。', aM:0.8, ops:[o('draw',1)]},
+  {id:'follow',   n:'追随',   en:"Following",     r:'C', k:'atk', d:'伤害 -20%；若上一张打出的是攻击牌，获得 1 点能量。', aM:0.8, sp:'lastAtkEnergy'},
+  {id:'dagger',   n:'暗刃',   en:"and Dagger",    r:'C', k:'any', d:'格挡 -20%；打出时将 1 张「小刀」加入手牌。', bM:0.8, ops:[o('shiv',1)]},
+  {id:'holy',     n:'神圣',   en:"Holy",          r:'C', k:'any', d:'费用 +1；打出时将 1 张「奇迹」加入手牌。', cost:1, ops:[o('miracle',1)]},
+  {id:'doubt',    n:'疑虑',   en:"Doubtful",      r:'C', k:'any', d:'费用 -1；打出时获得 2 层虚弱。', cost:-1, sp:'selfWeak'},
+  {id:'boot',     n:'靴履',   en:"Boot",          r:'C', k:'any', d:'固有。', innate:true, d2:'战斗开始时必定在起始手牌。'},
+  {id:'bowl',     n:'保龄',   en:"Bowling",       r:'C', k:'atk', d:'伤害 -33%；改为对所有敌人各命中 1 次。', aM:0.67, sp:'bowl'},
+  {id:'wave',     n:'浪涌',   en:"Wave",          r:'C', k:'atk', d:'伤害 -50%；获得等同于损失伤害的格挡。', aM:0.5, sp:'wave'},
+  {id:'tiny',     n:'微缩',   en:"Tiny",          r:'C', k:'any', d:'费用 -1；格挡与伤害 -33%。', cost:-1, aM:0.67, bM:0.67},
+  {id:'allout',   n:'全力',   en:"All-Out",       r:'C', k:'atk', d:'伤害 +33%；随机弃 1 张牌。', aM:1.33, ops:[o('disc',1)]},
+  {id:'shame',    n:'羞愧',   en:"Shameful",      r:'C', k:'any', d:'费用 -1；打出时获得 2 层破甲。', cost:-1, sp:'selfFrail'},
+  {id:'shield',   n:'盾护',   en:"Shielded",      r:'C', k:'any', d:'费用 +1；打出时获得 7 点格挡。', cost:1, ops:[o('b',7)]},
+  {id:'slayer',   n:'屠戮',   en:"Slayer's",      r:'C', k:'atk', d:'伤害 -25%；对生命最低的敌人造成双倍伤害。', aM:0.75, sp:'lowest'},
+  {id:'brutal',   n:'残酷',   en:"Brutal",        r:'C', k:'atk', d:'伤害 +33%；虚无。', aM:1.33, ethereal:true},
+  {id:'sticky',   n:'黏着',   en:"Sticky",        r:'C', k:'any', d:'保留。', retain:true},
+  {id:'electro',  n:'电光',   en:"Electro",       r:'C', k:'atk', d:'伤害 -25%；生成 1 个闪电充能球。', aM:0.75, ops:[o('orbL',1)]},
+  {id:'ghost',    n:'幽灵',   en:"Ghostly",       r:'C', k:'skl', d:'格挡 +33%；虚无。', bM:1.33, ethereal:true},
+  {id:'gritty',   n:'砺石',   en:"Gritty",        r:'C', k:'any', d:'打出时随机消耗手牌中的 1 张牌。', ops:[o('exhRand',1)]},
+  {id:'bash',     n:'猛击',   en:"Bashing",       r:'C', k:'atk', d:'伤害 -25%；施加 1 层易伤。', aM:0.75, ops:[o('vul',1)]},
+  {id:'sucker',   n:'吮吸',   en:"Sucker",        r:'C', k:'atk', d:'伤害 -20%；施加 1 层虚弱。', aM:0.8, ops:[o('weak',1)]},
+  {id:'flying',   n:'飞驰',   en:"Flying",        r:'C', k:'atk', d:'伤害 -20%；下回合获得 1 点能量。', aM:0.8, ops:[o('Nen',1)]},
+  {id:'charged',  n:'充能',   en:"Charged",       r:'C', k:'skl', d:'格挡 -20%；下回合获得 1 点能量。', bM:0.8, ops:[o('Nen',1)]},
+  {id:'frosty',   n:'霜华',   en:"Frosty",        r:'C', k:'skl', d:'格挡 -25%；生成 1 个冰霜充能球。', bM:0.75, ops:[o('orbF',1)]},
+  {id:'poisoned', n:'毒化',   en:"Poisoned",      r:'C', k:'atk', d:'伤害 -2；施加 2 层中毒。', aF:-2, ops:[o('poi',2)]},
+  {id:'prepared', n:'预备',   en:"Prepared",      r:'C', k:'any', d:'打出时抽 1 张牌，然后随机弃 1 张牌。', ops:[o('draw',1),o('disc',1)]},
+  {id:'armed',    n:'武装',   en:"Armed",         r:'C', k:'skl', d:'格挡 -20%；升级手牌中 1 张随机牌。', bM:0.8, ops:[o('upHand',1)]},
+  {id:'dramatic', n:'戏剧',   en:"Dramatic",      r:'C', k:'any', d:'格挡与伤害 +33%；固有，消耗。', aM:1.33, bM:1.33, innate:true, exhaust:true},
+  {id:'erang',    n:'回旋',   en:"erang",         r:'C', k:'atk', d:'伤害 -50%；改为随机命中 3 次。', aM:0.5, sp:'erang'},
+  {id:'supplier', n:'供应',   en:"Supplier",      r:'C', k:'any', d:'费用 +1；下回合获得 2 点能量。', cost:1, ops:[o('Nen',2)]},
+  {id:'survivor', n:'幸存',   en:"Survivor's",    r:'C', k:'any', d:'格挡 +33%；随机弃 1 张牌。', bM:1.33, ops:[o('disc',1)]},
+  /* ---- 罕见 ---- */
+  {id:'stream',   n:'流线',   en:"Streamlined",   r:'U', k:'any', d:'费用 +1；格挡与伤害 +33%；每打出一次，本场费用 -1。', cost:1, aM:1.33, bM:1.33, sp:'costDecay'},
+  {id:'back',     n:'回归',   en:"Returning",     r:'U', k:'any', d:'费用变为 0；打出后洗回抽牌堆。', costSet:0, sp:'reshuffle'},
+  {id:'voidt',    n:'虚空',   en:"Void",          r:'U', k:'any', d:'费用 -2；将 1 张「虚空」洗入抽牌堆。', cost:-2, ops:[o('addD','虚空')]},
+  {id:'fear',     n:'恐惧',   en:"Fearful",       r:'U', k:'any', d:'费用 -2；打出时获得 1 层易伤。', cost:-2, sp:'selfVul'},
+  {id:'tear',     n:'撕裂',   en:"and Tear",      r:'U', k:'atk', d:'伤害 -33%；额外随机命中 1 次。', aM:0.67, sp:'tear'},
+  {id:'braced',   n:'支撑',   en:"Braced",        r:'U', k:'skl', d:'格挡 -33%；每打出一次，本场格挡 +2。', bM:0.67, sp:'blockGrow'},
+  {id:'sadistic', n:'施虐',   en:"Sadistic",      r:'U', k:'atk', d:'敌人每有 1 种减益，伤害 +3。', sp:'perDebuff'},
+  {id:'doomed',   n:'注定',   en:"Doomed",        r:'U', k:'atk', d:'牌组中每有 1 张诅咒，伤害 +3。', sp:'perCurse'},
+  {id:'heavy',    n:'沉重',   en:"Heavy",         r:'U', k:'atk', d:'力量对这张牌生效 3 次。', sp:'strTriple'},
+  {id:'pierce',   n:'穿刺',   en:"Piercing",      r:'U', k:'atk', d:'无视格挡。', sp:'pierce'},
+  {id:'ramped',   n:'蓄势',   en:"Ramped",        r:'U', k:'atk', d:'伤害 -33%；每打出一次，本场伤害 +2。', aM:0.67, sp:'ramp'},
+  {id:'swivel',   n:'旋腕',   en:"Swivelled",     r:'U', k:'any', d:'费用 +1；下一张打出的攻击牌费用变为 0。', cost:1, ops:[o('swivel',1)]},
+  {id:'wallop',   n:'猛撞',   en:"Walloping",     r:'U', k:'any', d:'费用 +1；获得等同于本次未格挡伤害的格挡。', cost:1, sp:'wallop'},
+  {id:'angry',    n:'愤怒',   en:"Angry",         r:'U', k:'any', d:'打出时将 1 张复制加入弃牌堆。', sp:'copyDiscard'},
+  {id:'clawful',  n:'爪袭',   en:"Clawful",       r:'U', k:'atk', d:'伤害 -2；每打出一次，本场所有同名牌伤害 +2。', aF:-2, sp:'claw'},
+  {id:'predator', n:'掠食',   en:"Predatory",     r:'U', k:'atk', d:'费用 +1；伤害 +33%；下回合抽 2 张牌。', cost:1, aM:1.33, ops:[o('Ndraw',2)]},
+  {id:'blurry',   n:'模糊',   en:"Blurry",        r:'U', k:'skl', d:'格挡 -25%；格挡保留到下回合。', bM:0.75, sp:'blockCarry'},
+  /* ---- 稀有 ---- */
+  {id:'glass',    n:'玻璃',   en:"Glass",         r:'R', k:'atk', d:'伤害 +50%；本场每打出一次，此后伤害 -2。', aM:1.5, sp:'glass'},
+  {id:'echo',     n:'回声',   en:"Echoing",       r:'R', k:'any', d:'重放 1 次；消耗。', exhaust:true, sp:'replay'},
+  {id:'hemo',     n:'血魔',   en:"Hemo",          r:'R', k:'any', d:'格挡与伤害 +50%；打出时失去 2 点生命。', aM:1.5, bM:1.5, sp:'loseHp'},
+  {id:'bundled',  n:'捆束',   en:"Bundled",       r:'R', k:'any', d:'费用变为 0；打出时将 2 张复制加入手牌；消耗。', costSet:0, exhaust:true, sp:'copyHand'},
+  {id:'signature',n:'标志',   en:"Signature",     r:'R', k:'atk', d:'伤害 +75%；仅当手中只有这 1 张攻击牌时可打出。', aM:1.75, sp:'sigReq'},
+  {id:'demurred', n:'谦卑',   en:"Demurred",      r:'R', k:'skl', d:'格挡 +100%；仅当手中所有牌都是技能牌时可打出。', bM:2, sp:'skillReq'},
+  {id:'divergent',n:'分裂',   en:"Divergent",     r:'R', k:'any', d:'格挡与伤害 -50%；重放 1 次。', aM:0.5, bM:0.5, sp:'replay'}
+];
+/* ---- 第二批：补齐 mod 其余增幅（部分需要新机制） ---- */
+var A2 = [
+  {id:'memento',  n:'遗物',   en:"'s Memento",    r:'U', k:'any', d:'虚无；被消耗时抽 2 张牌。', ethereal:true, onExhaust:'draw2'},
+  {id:'crypt',    n:'墓穴',   en:'Crypt',         r:'R', k:'any', d:'打出后从本场战斗中移除。', sp:'grave'},
+  {id:'blasphemy',n:'亵渎',   en:'Blasphemous',   r:'R', k:'any', d:'格挡与伤害 +400%；下回合开始时死亡。', aM:5, bM:5, sp:'doom'},
+  {id:'absolute', n:'绝对',   en:'Absolute',      r:'U', k:'any', d:'格挡与伤害 +33%；必须在本回合其他牌之前打出。', aM:1.33, bM:1.33, sp:'absolute'},
+  {id:'ritual',   n:'仪式',   en:'Ritual',        r:'R', k:'any', d:'消耗；若击杀敌人，此牌永久 +2 伤害。', exhaust:true, sp:'ritual'},
+  {id:'amplified',n:'增幅',   en:'Amplified',     r:'U', k:'any', d:'费用 +1；非伤害/格挡的数值效果 +25%。', cost:1, eMul:1.25, sp:'amplified'},
+  {id:'disposable',n:'一次性',en:'Disposable',    r:'U', k:'any', d:'费用变为 1；可以打出原本不能打出的牌。', costSet:1, sp:'allow'},
+  {id:'meteoric', n:'陨石',   en:'Meteoric',      r:'R', k:'any', d:'费用变为 5；每比原费用高 1，伤害 +25% 并生成 1 个等离子球。', costSet:5, sp:'meteoric'},
+  {id:'autoc',    n:'自动',   en:'Auto-',         r:'R', k:'any', d:'抽到时自动打出，并抽 1 张牌。', onDraw:'auto'},
+  {id:'fanatic',  n:'狂信',   en:'Fanatic',       r:'R', k:'any', d:'伤害 +50%；消耗。', aM:1.5, exhaust:true},
+  {id:'erupting', n:'爆发',   en:'Erupting',      r:'U', k:'any', d:'打出时进入愤怒姿态。', ops:[o('wrath',1)]},
+  {id:'clashy',   n:'冲突',   en:'Clashy',        r:'R', k:'atk', d:'伤害 +100%；仅当手中全是攻击牌时可打出。', aM:2, sp:'clashReq'},
+  {id:'sanctified',n:'圣化',  en:'Sanctified',    r:'R', k:'any', d:'若上一张打出的是技能牌，抽 2 张牌。', sp:'sanctified'},
+  {id:'slugger',  n:'重击',   en:'Slugger',       r:'R', k:'any', d:'额外对所有敌人造成 6 点伤害；消耗。', ops:[o('m',6)], exhaust:true},
+  {id:'surge',    n:'涌动',   en:'Surge',         r:'R', k:'any', d:'获得 1 层神器；消耗。', ops:[o('art',1)], exhaust:true},
+  {id:'shining',  n:'闪耀',   en:'Shining',       r:'R', k:'any', d:'抽到时获得 1 点能量；虚无。', onDraw:'energy1'},
+  {id:'explosive',n:'爆炸',   en:'Explosive',     r:'R', k:'any', d:'费用 +1；2 回合后自动打出 5 张复制。', cost:1, sp:'explosive'},
+  {id:'aberrant', n:'异常',   en:'Aberrant',      r:'R', k:'any', d:'获得 1 层无实体；消耗。', ops:[o('intang',1)], exhaust:true},
+  {id:'greed',    n:'贪婪',   en:'of Greed',      r:'R', k:'any', d:'若击杀敌人，获得 15 金币；消耗。', exhaust:true, sp:'greed'},
+  {id:'forone',   n:'零费',   en:'for One',       r:'R', k:'any', d:'将弃牌堆中 1 张随机 0 费牌加入手牌。', sp:'forone'},
+  {id:'berserk',  n:'狂怒',   en:'Berserk',       r:'R', k:'atk', d:'生命低于一半时，伤害 +50%。', sp:'berserk'},
+  {id:'nuclear',  n:'核能',   en:'Nuclear',       r:'R', k:'any', d:'费用 +1；生成 1 个等离子球。', cost:1, ops:[o('orbP',1)]},
+  {id:'searing',  n:'灼热',   en:'Searing',       r:'R', k:'any', d:'可以无限次升级。', sp:'searing'},
+  {id:'fused',    n:'融合',   en:'Fused',         r:'R', k:'any', d:'格挡与伤害 +33%；无法升级。', aM:1.33, bM:1.33, sp:'fused'},
+  {id:'gloom',    n:'幽暗',   en:'and Gloom',     r:'U', k:'any', d:'格挡与伤害 -25%；生成 1 个黑暗球。', aM:0.75, bM:0.75, ops:[o('orbD',1)]},
+  {id:'mk2',      n:'MK2',    en:'MK2',           r:'R', k:'any', d:'卡牌效果 +20%。', eMul:1.2, sp:'mk2'},
+  {id:'form',     n:'形态',   en:'Form',          r:'R', k:'any', d:'费用变为 3；卡牌效果 +50%。', costSet:3, eMul:1.5, sp:'form'},
+  {id:'cultist',  n:'邪教徒', en:"Cultist's",     r:'R', k:'any', d:'伤害 -20%；获得 1 点力量。', aM:0.8, ops:[o('str',1)]},
+  {id:'locking',  n:'锁定',   en:'Locking',       r:'U', k:'any', d:'伤害 -20%；施加 2 层锁定（受到攻击伤害 +25%/层）。', aM:0.8, ops:[o('lock',2)]},
+  {id:'bludgeon', n:'重锤',   en:'Bludgeoning',   r:'R', k:'atk', d:'费用变为 3；伤害 +250%~400%（原费用越低加成越高）。', costSet:3, sp:'bludgeon'},
+  {id:'pure',     n:'纯净',   en:'Pure',          r:'U', k:'any', d:'消耗手牌中所有状态牌与诅咒。', sp:'pure'},
+  {id:'slaver',   n:'奴隶主', en:"Slaver's",      r:'R', k:'any', d:'在精英与首领战中费用 -1。', sp:'slaver'},
+  {id:'janky',    n:'拼凑',   en:'Janky',         r:'R', k:'any', d:'交换卡面上的伤害与格挡数值。', sp:'janky'},
+  {id:'fragile',  n:'脆弱',   en:'Fragile',       r:'R', k:'any', d:'费用 -1；消耗。', cost:-1, exhaust:true},
+  {id:'devoted',  n:'虔诚',   en:'Devoted',       r:'C', k:'any', d:'格挡与伤害 -25%；获得等同于费用的真言。', aM:0.75, bM:0.75, sp:'devoted'},
+  {id:'omega',    n:'终焉',   en:'Omega',         r:'R', k:'any', d:'格挡与伤害 +200%。', aM:3, bM:3},
+  {id:'roll',     n:'翻滚',   en:'and Roll',      r:'C', k:'skl', d:'格挡 -33%；下回合额外获得 5 点格挡。', bM:0.67, ops:[o('Nb',5)]},
+  {id:'lucky',    n:'幸运',   en:'Lucky',         r:'C', k:'any', d:'打出前预知 1 张牌。', pre:[o('scry',1)]},
+  {id:'runic',    n:'符文',   en:'Runic',         r:'R', k:'any', d:'费用 -1；敌人意图被遮蔽 2 回合。', cost:-1, sp:'runic'},
+  {id:'vanishing',n:'消逝',   en:'Vanishing',     r:'U', k:'any', d:'卡牌效果 +33%；每次失去生命时消耗。', eMul:1.33, sp:'vanish'},
+  {id:'snecko',   n:'蛇眼',   en:'Snecko',        r:'U', k:'any', d:'抽到时费用随机。', onDraw:'snecko'},
+  {id:'inverted', n:'反转',   en:'Inverted',      r:'R', k:'any', d:'「获得格挡」与「造成伤害」互换。', sp:'inverted'},
+  {id:'xcost',    n:'X',      en:'X',             r:'R', k:'any', d:'费用变为 X。', costSet:'X', sp:'allow'},
+  {id:'endless',  n:'无尽',   en:'Endless',       r:'U', k:'any', d:'格挡与伤害 -20%；抽到时复制 1 张；消耗。', aM:0.8, bM:0.8, exhaust:true, onDraw:'endless'},
+  {id:'philo',    n:'哲人',   en:"Philosopher's", r:'R', k:'any', d:'费用 -1；所有敌人获得 1 点力量。', cost:-1, sp:'philo'},
+  {id:'voiding',  n:'虚空化', en:'Voiding',       r:'R', k:'any', d:'抽到时失去 1 点能量；虚无。', onDraw:'drain'},
+  {id:'forblood', n:'嗜血',   en:'for Blood',     r:'U', k:'any', d:'费用 +1；本场每失去一次生命，费用 -1。', cost:1, sp:'bloodcost'},
+  {id:'gofor',    n:'进击',   en:'Go for the',    r:'U', k:'atk', d:'伤害 -20%；费用 -1；若目标意图攻击，先造成 3 点伤害。', aM:0.8, cost:-1, sp:'gofor'},
+  {id:'pernicious',n:'恶性',  en:'Pernicious',    r:'R', k:'atk', d:'伤害 -50%；施加等同于未格挡伤害的中毒。', aM:0.5, sp:'pernicious'},
+  {id:'massive',  n:'巨量',   en:'Massive',       r:'C', k:'any', d:'费用 +1；格挡与伤害 +50%。', cost:1, aM:1.5, bM:1.5},
+  {id:'slippery', n:'滑溜',   en:'Slippery',      r:'U', k:'any', d:'卡牌效果 +50%；首次抽到时弃置。', eMul:1.5, sp:'slippery', onDraw:'slippery'},
+  {id:'masochistic',n:'受虐', en:'Masochistic',   r:'U', k:'any', d:'自身每有 1 种减益，格挡 +3。', sp:'masochistic'},
+  {id:'masterful',n:'大师',   en:'Masterful',     r:'U', k:'any', d:'费用 -2；本场每失去一次生命，费用 +1。', cost:-2, sp:'mastercost'},
+  {id:'infinite', n:'无限',   en:'Infinite',      r:'R', k:'any', d:'回合开始时，将 1 张复制加入手牌。', turn:'infinite'},
+  {id:'flexed',   n:'灵活',   en:'Flexed',        r:'R', k:'any', d:'本回合获得 3 点力量。', ops:[o('strT',3)]},
+  {id:'noxious',  n:'剧毒',   en:'Noxious',       r:'U', k:'any', d:'对所有敌人施加 2 层中毒。', ops:[o('poia',2)]},
+  {id:'alpha',    n:'阿尔法', en:'Alpha',         r:'R', k:'any', d:'费用 -2；将一张「贝塔」洗入抽牌堆；消耗。', cost:-2, exhaust:true, sp:'alpha'},
+  {id:'beta',     n:'贝塔',   en:'Beta',          r:'R', k:'any', d:'费用 -1；将一张「欧米茄」洗入抽牌堆；消耗。', cost:-1, exhaust:true, sp:'beta'}
+];
+A=A.concat(A2);
+var BY={}, BYN={};
+A.forEach(function(x){ BY[x.id]=x; BYN[x.n]=x.id; });
+/* 中文增幅名按拼音排序：优先 pinyin collation，失败时退回 zh-Hans-CN */
+var _PYC=null;
+try{ _PYC=new Intl.Collator('zh-Hans-CN-u-co-pinyin',{usage:'sort'}); }
+catch(e){ try{ _PYC=new Intl.Collator('zh-Hans-CN',{usage:'sort'}); }catch(e2){ _PYC=null; } }
+function pycmp(a,b){
+  a=String(a); b=String(b);
+  return _PYC ? _PYC.compare(a,b) : a.localeCompare(b,'zh-Hans-CN');
+}
+function list(){ return A.slice().sort(function(x,y){ return pycmp(x.n,y.n); }); }
+function info(id){ return BY[id]||null; }
+function idsOf(inst){
+  if(!inst) return [];
+  var raw=Array.isArray(inst.augs)?inst.augs.slice():(inst.aug?[inst.aug]:[]);
+  var out=[], seen={};
+  raw.forEach(function(id){ if(BY[id]&&!seen[id]&&out.length<3){ seen[id]=1; out.push(id); } });
+  return out;
+}
+function count(inst){ return idsOf(inst).length; }
+function full(inst){ return count(inst)>=3; }
+function idOf(inst){ return idsOf(inst)[0]||null; }
+function has(inst,id){ return idsOf(inst).indexOf(id)>=0; }
+function labelFor(inst){
+  return idsOf(inst).map(function(id){ return BY[id].n; }).sort(pycmp).join('·');
+}
+function _namedIds(inst){
+  return idsOf(inst).slice().sort(function(a,b){ return pycmp(BY[a].n,BY[b].n); });
+}
+function sortedIds(inst){ return _namedIds(inst); }
+function _augLine(id){
+  return BY[id].n+'：'+String(BY[id].d||'').replace(/。$/,'');
+}
+function descOf(inst){
+  return _namedIds(inst).map(_augLine).join('；');
+}
+function descLines(inst){
+  return _namedIds(inst).map(_augLine).join('§');
+}
+function noteOf(inst){
+  return _namedIds(inst).map(function(id){ return BY[id].d2||''; }).filter(Boolean).join('；');
+}
+function _sync(inst){
+  var ids=idsOf(inst);
+  if(ids.length){ inst.augs=ids; inst.aug=ids[0]; }
+  else { delete inst.augs; delete inst.aug; }
+}
+function st(inst,id){
+  if(!inst || id==null) return {};
+  if(!inst.augStates) inst.augStates={};
+  if(!inst.augStates[id]){
+    inst.augStates[id]=(inst.aug===id && inst.augState && typeof inst.augState==='object') ? inst.augState : {};
+  }
+  return inst.augStates[id];
+}
+function permVal(inst){
+  if(!inst) return 0;
+  var v=0;
+  if(inst.augPerms){
+    Object.keys(inst.augPerms).forEach(function(k){ if(BY[k]) v += Number(inst.augPerms[k])||0; });
+  }
+  if(typeof inst.augPerm==='number') v += inst.augPerm;
+  return v;
+}
+function _snapshotFlags(inst){
+  if(!inst.augBase){
+    var legacy=inst.augSet||[];
+    inst.augBase={
+      innate: legacy.indexOf('innate')>=0 ? false : !!inst.innate,
+      retain: legacy.indexOf('retain')>=0 ? false : !!inst.retain,
+      ethereal: legacy.indexOf('ethereal')>=0 ? false : !!inst.ethereal
+    };
+  }
+}
+function _refreshFlags(inst){
+  var ids=idsOf(inst);
+  if(!ids.length) return;
+  _snapshotFlags(inst);
+  var f={};
+  ids.forEach(function(id){
+    var a=BY[id];
+    if(a.innate) f.innate=1;
+    if(a.retain) f.retain=1;
+    if(a.ethereal) f.ethereal=1;
+  });
+  inst.innate=!!inst.augBase.innate||!!f.innate;
+  inst.retain=!!inst.augBase.retain||!!f.retain;
+  inst.ethereal=!!inst.augBase.ethereal||!!f.ethereal;
+}
+function _restoreFlags(inst){
+  if(inst.augBase){
+    inst.innate=!!inst.augBase.innate;
+    inst.retain=!!inst.augBase.retain;
+    inst.ethereal=!!inst.augBase.ethereal;
+    delete inst.augBase;
+  } else if(inst.augSet && inst.augSet.length){
+    inst.augSet.forEach(function(f){
+      if(f==='innate'||f==='retain'||f==='ethereal') inst[f]=false;
+    });
+  }
+}
+function _strip(inst){
+  _restoreFlags(inst);
+  delete inst.aug; delete inst.augs; delete inst.augStates; delete inst.augState;
+  delete inst.augOrigCost; delete inst.augPerms; delete inst.augPerm; delete inst.augSet;
+}
+function canApply(inst,id,def){
+  var a=info(id);
+  if(!inst||!a) return false;
+  if(a.k!=='any' && def && def.type!==a.k) return false;
+  if(has(inst,id)) return true;
+  return count(inst)<3;
+}
+function apply(inst,id,def){
+  var a=info(id);
+  if(!inst||!a) return false;
+  if(a.k!=='any' && def && def.type!==a.k) return false;
+  if(has(inst,id)) return true;
+  if(full(inst)) return false;
+  _snapshotFlags(inst);
+  if(inst.augOrigCost==null){
+    var _cd=def||(window.SPIRE_ENGINE&&window.SPIRE_ENGINE.cardDef?window.SPIRE_ENGINE.cardDef(inst):null);
+    inst.augOrigCost=(_cd&&typeof _cd.cost==='number')?_cd.cost:1;
+  }
+  var ids=idsOf(inst);
+  ids.push(id);
+  inst.augs=ids;
+  _sync(inst);
+  st(inst,id);
+  _refreshFlags(inst);
+  return true;
+}
+var AUTO_DEFAULT={
+  shop:   {on:true, n:1, p:100},
+  instant:{on:true, n:1, p:100},
+  combat: {on:true, n:1, p:100}
+};
+function _autoRnd(){
+  var C=window.CMOD;
+  return (C&&C.rnd)?C.rnd():Math.random();
+}
+function autoCfg(cat){
+  var E=window.SPIRE_ENGINE, d=AUTO_DEFAULT[cat]||AUTO_DEFAULT.instant;
+  if(!E||!E.run) return {on:d.on,n:d.n,p:d.p};
+  if(!E.run.chimAuto || typeof E.run.chimAuto!=='object') E.run.chimAuto={};
+  var c=E.run.chimAuto[cat];
+  if(!c || typeof c!=='object') c=E.run.chimAuto[cat]={};
+  if(c.on==null) c.on=d.on;
+  var n=Number(c.n); if(!isFinite(n)) n=d.n; c.n=Math.max(1,Math.min(3,Math.round(n)));
+  var p=Number(c.p); if(!isFinite(p)) p=d.p; c.p=Math.max(0,Math.min(100,Math.round(p)));
+  return c;
+}
+function setAuto(cat,field,val){
+  var E=window.SPIRE_ENGINE;
+  if(!E||!E.run) return false;
+  var c=autoCfg(cat);
+  if(field==='on') c.on=!!val;
+  else if(field==='n') c.n=Math.max(1,Math.min(3,Math.round(Number(val)||1)));
+  else if(field==='p') c.p=Math.max(0,Math.min(100,Math.round(Number(val)||0)));
+  else return false;
+  if(E.save) E.save();
+  return true;
+}
+/* 新获得的牌按类别自动附加增幅：每张牌只判定一次，未命中也不会在其他入口重复判定。 */
+function autoApply(inst, cat){
+  if(!inst) return 0;
+  var E=window.SPIRE_ENGINE;
+  if(!E||!E.run) return 0;
+  if(inst.chimAutoRolled) return 0;
+  var cfg=autoCfg(cat);
+  inst.chimAutoRolled=cat;
+  if(!cfg || !cfg.on || cfg.p<=0) return 0;
+  if(_autoRnd()*100 > cfg.p) return 0;
+  var def=E.cardDef?E.cardDef(inst):null;
+  if(!def) return 0;
+  var slots=3-count(inst);
+  if(slots<=0) return 0;
+  var want=Math.min(cfg.n, slots);
+  var pool=list().filter(function(a){
+    return (a.k==='any' || a.k===def.type) && !has(inst,a.id);
+  });
+  var got=0;
+  for(var i=0;i<want && pool.length;i++){
+    var k=Math.floor(_autoRnd()*pool.length);
+    var a=pool.splice(k,1)[0];
+    if(apply(inst,a.id,def)) got++;
+  }
+  return got;
+}
+function autoDeck(inst){ return autoApply(inst, (window.SPIRE_ENGINE&&window.SPIRE_ENGINE.S==='combat')?'combat':'instant'); }
+/* 直接向 run.deck 推送的旧代码也走自动增幅；装载/换牌组后需重装。 */
+function installDeckHook(){
+  var E=window.SPIRE_ENGINE, arr=E&&E.run&&E.run.deck;
+  if(!arr || !Array.isArray(arr) || arr.__chimHook) return false;
+  var orig=arr.push;
+  try{ Object.defineProperty(arr,'__chimHook',{value:true,enumerable:false}); }catch(e){ arr.__chimHook=true; }
+  arr.push=function(){
+    for(var i=0;i<arguments.length;i++){
+      try{ autoDeck(arguments[i]); }catch(e){}
+    }
+    return orig.apply(this,arguments);
+  };
+  return true;
+}
+function clear(inst,id){
+  if(!inst) return;
+  var ids=idsOf(inst);
+  if(!ids.length) return;
+  if(id==null){ _strip(inst); return; }
+  if(ids.indexOf(id)<0) return;
+  ids=ids.filter(function(x){ return x!==id; });
+  if(inst.augStates) delete inst.augStates[id];
+  if(inst.augPerms) delete inst.augPerms[id];
+  if(!ids.length){ _strip(inst); return; }
+  inst.augs=ids;
+  _sync(inst);
+  _refreshFlags(inst);
+}
+function resetCombat(inst){
+  if(!inst || !idsOf(inst).length) return;
+  inst.augStates={};
+  inst.augState={};
+  delete inst.augExploded;
+}
+function cost(inst, base){
+  var ids=idsOf(inst); if(!ids.length) return base;
+  var E=window.SPIRE_ENGINE, B=E&&E.b, out=base;
+  ids.forEach(function(id){
+    var a=BY[id], s=st(inst,id);
+    if(a.costSet!=null){ out=a.costSet; return; }
+    if(typeof out==='number'){
+      out += (a.cost||0) - (s.costCut||0);
+      if(a.sp==='slaver' && B && (B.tier==='elite'||B.tier==='boss')) out-=1;
+      if(a.sp==='bloodcost') out -= (B&&B.hpLossEvents)||0;
+      if(a.sp==='mastercost') out += (B&&B.hpLossEvents)||0;
+    }
+  });
+  if(typeof out==='number' && out<0) out=0;
+  return out;
+}
+function aMulOf(inst,id){
+  var a=info(id||idOf(inst)); if(!a) return 1;
+  var oc=(inst&&inst.augOrigCost!=null?Number(inst.augOrigCost):1);
+  if(a.sp==='meteoric') return 1+0.25*Math.max(0,5-oc);
+  if(a.sp==='bludgeon') return Math.max(1, 4-0.5*oc);
+  return a.aM!=null?a.aM:1;
+}
+function bMulOf(inst,id){
+  var a=info(id||idOf(inst)); if(!a) return 1;
+  return a.bM!=null?a.bM:1;
+}
+/* “卡牌效果”类增幅（Form/MK2/Vanishing/Slippery）按比例放大全部数值 */
+function eMulOf(inst,id){
+  var a=info(id||idOf(inst)); if(!a) return 1;
+  if(a.sp==='form'||a.sp==='mk2'||a.sp==='vanishing'||a.sp==='vanish'||a.sp==='slippery') return a.eMul||1;
+  return 1;
+}
+function eff(inst, arr){
+  var ids=idsOf(inst);
+  var out=[];
+  (arr||[]).forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; out.push(q); });
+  if(!ids.length) return out;
+  var baseA=0;
+  out.forEach(function(q){ if(typeof q.v==='number' && (q.k==='a'||q.k==='ap'||q.k==='m'||q.k==='ra')) baseA=Math.max(baseA,q.v); });
+  /* 第一遍：先合并所有增幅追加/前置的效果和衍生数值，再做结构与倍率，
+     避免“先加增幅”与“后加增幅”导致追加效果是否被放大不一致。 */
+  ids.forEach(function(id){
+    var a=BY[id];
+    var am=aMulOf(inst,id);
+    if(a.sp==='wave') out.push({k:'b', v:Math.max(1, Math.round(baseA*(1-am)))});
+    if(a.sp==='tear') out.push({k:'ra', v:Math.max(1, Math.round(baseA*0.35/Math.max(0.01,am))), hits:1});
+    if(a.sp==='sigReq') out.push({k:'sigReq'});
+    if(a.sp==='skillReq') out.push({k:'clashReq'});
+    if(a.sp==='clashReq') out.push({k:'clashReq'});
+    if(a.sp==='meteoric'){
+      var _oc=Number(inst.augOrigCost!=null?inst.augOrigCost:1);
+      var _d=Math.max(0,5-_oc);
+      if(_d>0) out.push({k:'orbP', v:_d});
+    }
+    if(a.sp==='devoted'){
+      var E0=window.SPIRE_ENGINE; var _mc=E0?E0.cardCost(inst):1;
+      if(typeof _mc==='number') out.push({k:'mantra', v:_mc});
+    }
+    (a.ops||[]).forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; out.push(q); });
+    if(a.pre && a.pre.length){
+      var pre=[];
+      a.pre.forEach(function(op){ var q={}; for(var k in op) q[k]=op[k]; pre.push(q); });
+      out=pre.concat(out);
+    }
+  });
+  /* 第二遍：结构改写（顺序按附加顺序，反转/拼凑会作用于前面所有已合并效果） */
+  ids.forEach(function(id){
+    var a=BY[id];
+    if(a.sp==='bowl'){
+      out.forEach(function(q){ if(q.k==='a') q.k='m'; });
+    } else if(a.sp==='erang'){
+      out.forEach(function(q){ if(q.k==='a'){ q.k='ra'; q.hits=3; } });
+    } else if(a.sp==='pierce'){
+      out.forEach(function(q){ if(q.k==='a') q.k='ap'; });
+    } else if(a.sp==='inverted'){
+      out.forEach(function(q){ if(q.k==='a'||q.k==='m'||q.k==='ra'||q.k==='ap'){ q.k='b'; delete q.hits; } else if(q.k==='b'){ q.k='a'; } });
+    } else if(a.sp==='janky'){
+      var ai=-1, bi=-1;
+      out.forEach(function(q,i){ if(ai<0&&q.k==='a') ai=i; if(bi<0&&q.k==='b') bi=i; });
+      if(ai>=0&&bi>=0){ var tv=out[ai].v; out[ai].v=out[bi].v; out[bi].v=tv; }
+    }
+  });
+  /* 第三遍：数值倍率/增减，作用到所有已合并的数值项 */
+  ids.forEach(function(id){
+    var a=BY[id], s=st(inst,id);
+    var am=aMulOf(inst,id), bm=bMulOf(inst,id), em=eMulOf(inst,id);
+    var scA=(am!==1||a.aF)?_hasOp(inst,_AOPS):false;
+    var scB=(bm!==1||a.bF)?_hasOp(inst,_BOPS):false;
+    out.forEach(function(q){
+      if(typeof q.v!=='number' || q.k==='hits') return;
+      if((q.k==='a'||q.k==='ap'||q.k==='m'||q.k==='ra') && scA){
+        q.v=Math.max(0, Math.round(q.v*am) + (a.aF||0) + (s.dmgRamp||0));
+      }
+      if((q.k==='b'||q.k==='Nb'||q.k==='bx') && scB){
+        q.v=Math.max(0, Math.round(q.v*bm) + (a.bF||0) + (s.blkGrow||0));
+      }
+      if(em!==1 && ['bodySlam','perfStrike','spiritShield','heavy','glass','claw'].indexOf(q.k)<0){
+        q.v = q.v>=0 ? Math.max(1, Math.round(q.v*em)) : -Math.max(1, Math.round(Math.abs(q.v)*em));
+      }
+      if(a.sp==='amplified' && ['a','ap','m','ra','ax','mx','b','bx','Nb'].indexOf(q.k)<0){
+        q.v = q.v>=0 ? Math.max(1, Math.round(q.v*(a.eMul||1))) : -Math.max(1, Math.round(Math.abs(q.v)*(a.eMul||1)));
+      }
+    });
+  });
+  return out;
+}
+function dmg(v, inst, enemy){
+  var ids=idsOf(inst); if(!ids.length) return v;
+  var E=window.SPIRE_ENGINE, B=E&&E.b, run=E&&E.run;
+  var noA=!_hasOp(inst,_AOPS), mul=1, add=0;
+  ids.forEach(function(id){
+    var a=BY[id];
+    if(scaleA(inst)){ mul *= aMulOf(inst,id); add += (a.aF||0); }
+    if(noA) mul *= eMulOf(inst,id);
+  });
+  if(mul!==1 || add) v=Math.max(0, Math.round(v*mul)+add);
+  v += permVal(inst);
+  ids.forEach(function(id){
+    var a=BY[id], s=st(inst,id);
+    if(!a.sp) return;
+    if(a.sp==='lowest' && enemy && E){
+      var low=E._internals.lowestHpEnemy();
+      if(low && low.uid===enemy.uid) v*=2;
+    }
+    if(a.sp==='perDebuff' && enemy && enemy.buff){
+      var n=0; ['vul','weak','frail','poi','mark','doom','constrict','entangle'].forEach(function(k){ if(enemy.buff[k]>0||enemy[k]>0) n++; });
+      v += 3*n;
+    }
+    if(a.sp==='perCurse' && run){
+      var cn=0; (run.deck||[]).forEach(function(c){ var d=E.cardDef(c); if(d&&d.curse) cn++; });
+      v += 3*cn;
+    }
+    if(a.sp==='strTriple' && B) v += 2*(B.buff.str||0);
+    if(a.sp==='ramp') v += (s.dmgRamp||0);
+    if(a.sp==='claw' && B && B.augClaw){ var _dn=(E.cardDef(inst)||{}).name; v += (B.augClaw[_dn]||0); }
+    if(a.sp==='glass') v -= (s.glassWear||0);
+    if(a.sp==='berserk' && run && run.hp*2 <= run.maxHp) v=Math.floor(v*1.5);
+  });
+  return Math.max(0,v);
+}
+function extraTimes(inst){
+  var n=0;
+  idsOf(inst).forEach(function(id){ if(BY[id].sp==='replay') n+=1; });
+  return n;
+}
+/* 数值结算覆盖检测：卡牌本身含可缩放的伤害/格挡基础项时在 eff 里改，否则在伤害/格挡计算时补上 */
+var _AOPS={a:1,aLow:1,m:1,ra:1,ap:1,ax:1,mx:1,bowl:1,bane:1,mp:1,kinglyPunch:1,finale:1,pactsEnd:1};
+var _BOPS={b:1,bx:1};
+function _baseOps(inst){ var E=window.SPIRE_ENGINE; var d=(E&&E.cardDef)?E.cardDef(inst):null; return (d&&d.effects)||[]; }
+function _hasOp(inst,set){ var ops=_baseOps(inst); for(var i=0;i<ops.length;i++){ if(set[ops[i].k]) return true; } return false; }
+function scaleA(inst){
+  var ids=idsOf(inst), any=false;
+  ids.forEach(function(id){ if(aMulOf(inst,id)!==1||BY[id].aF) any=true; });
+  if(!any) return false;
+  return !_hasOp(inst,_AOPS);
+}
+function scaleB(inst){
+  var ids=idsOf(inst), any=false;
+  ids.forEach(function(id){ if(bMulOf(inst,id)!==1||BY[id].bF) any=true; });
+  if(!any) return false;
+  return !_hasOp(inst,_BOPS);
+}
+function blockVal(n, inst){
+  var ids=idsOf(inst); if(!ids.length) return n;
+  var v=n;
+  if(!_hasOp(inst,_BOPS)){
+    var mul=1, add=0;
+    ids.forEach(function(id){
+      var a=BY[id];
+      mul *= bMulOf(inst,id)*eMulOf(inst,id);
+      add += (a.bF||0);
+    });
+    v=Math.max(0, Math.round(n*mul)+add);
+  }
+  ids.forEach(function(id){
+    if(BY[id].sp==='masochistic'){
+      var E=window.SPIRE_ENGINE, B=E&&E.b, cnt=0;
+      if(B&&B.buff){ ['vul','weak','frail','poi','mark','doom','entangle','constrict'].forEach(function(k){ if(B.buff[k]>0) cnt++; }); }
+      v += 3*cnt;
+    }
+  });
+  return v;
+}
+/* 配装里改增幅后，把当前战斗中的手牌/牌堆/弃牌/消耗堆同步一遍 */
+function syncBattle(){
+  var E=window.SPIRE_ENGINE; if(!E||!E.b||!E.run) return false;
+  var B=E.b, by={};
+  (E.run.deck||[]).forEach(function(c){ by[c.uid]=c; });
+  function same(a,b){
+    var x=idsOf(a), y=idsOf(b);
+    if(x.length!==y.length) return false;
+    for(var i=0;i<x.length;i++){ if(x[i]!==y[i]) return false; }
+    return true;
+  }
+  var ch=false;
+  ['hand','draw','discard','exhaust'].forEach(function(z){
+    (B[z]||[]).forEach(function(c){
+      var d=by[c.uid]; if(!d) return;
+      if(!same(c,d)){
+        var want=idsOf(d);
+        var perms=c.augPerms?JSON.parse(JSON.stringify(c.augPerms)):null;
+        clear(c);
+        want.forEach(function(id){ apply(c,id,E.cardDef(c)); });
+        if(perms){
+          c.augPerms={};
+          want.forEach(function(id){ if(perms[id]) c.augPerms[id]=perms[id]; });
+        }
+        ch=true;
+      }
+    });
+  });
+  return ch;
+}
+/* 卡面文字：raw=true 时改写官方描述里的伤害/格挡数字（官方描述不经过 eff 计算） */
+function text(inst, s, raw){
+  var ids=idsOf(inst); if(!ids.length) return s;
+  var out=String(s==null?'':s);
+  if(raw){
+    ids.forEach(function(id){
+      var a=BY[id], am=aMulOf(inst,id)*eMulOf(inst,id), bm=bMulOf(inst,id)*eMulOf(inst,id);
+      if(am!==1||a.aF) out=out.replace(/造成\s*(\d+)\s*点伤害/g, function(_,n){ return '造成'+Math.max(0,Math.round(Number(n)*am)+(a.aF||0))+'点伤害'; });
+      if(bm!==1||a.bF) out=out.replace(/获得\s*(\d+)\s*点格挡/g, function(_,n){ return '获得'+Math.max(0,Math.round(Number(n)*bm)+(a.bF||0))+'点格挡'; });
+      if(a.sp==='inverted'){
+        out=out.replace(/造成\s*(\d+)\s*点伤害/g,'@@A$1@@').replace(/获得\s*(\d+)\s*点格挡/g,'@@B$1@@');
+        out=out.replace(/@@A(\d+)@@/g,'获得$1点格挡').replace(/@@B(\d+)@@/g,'造成$1点伤害');
+      }
+      if(a.sp==='janky'){
+        var dm=out.match(/造成\s*(\d+)\s*点伤害/), bm2=out.match(/获得\s*(\d+)\s*点格挡/);
+        if(dm&&bm2){
+          out=out.replace(/造成\s*\d+\s*点伤害/,'造成@@J@@点伤害').replace(/获得\s*\d+\s*点格挡/,'获得'+dm[1]+'点格挡');
+          out=out.replace('@@J@@',bm2[1]);
+        }
+      }
+    });
+  }
+  return out;
+}
+function permText(inst,s){
+  var pv=permVal(inst); if(!pv) return s;
+  return String(s==null?'':s).replace(/造成\s*(\d+)\s*点伤害/g, function(_,n){ return '造成'+(Number(n)+pv)+'点伤害'; });
+}
+function onPlay(inst, B){
+  var ids=idsOf(inst); if(!ids.length) return;
+  var E=window.SPIRE_ENGINE, I=E._internals;
+  var needSnap=false;
+  ids.forEach(function(id){ var sp=BY[id].sp; if(sp==='ritual'||sp==='greed') needSnap=true; });
+  if(needSnap) B.augKillSnap=(B.enemies||[]).filter(function(e){return e.hp>0;}).map(function(e){return e.uid;});
+  ids.forEach(function(id){
+    var a=BY[id], s=st(inst,id);
+    if(a.sp==='lastAtkEnergy' && B.lastCardType==='atk'){
+      B.energy+=1; E.addLog('追随：上一张打出的是攻击牌，获得 1 点能量。');
+    }
+    if(a.sp==='selfWeak'){ I.addPlayerDebuff('weak',2); }
+    if(a.sp==='selfFrail'){ I.addPlayerDebuff('frail',2); }
+    if(a.sp==='selfVul'){ I.addPlayerDebuff('vul',1); }
+    if(a.sp==='wallop'){ B.augWallop=B.augWallop||0; }
+    if(a.sp==='sanctified' && B.lastCardType==='skl'){ I.drawCards(2); E.addLog('圣化：上一张是技能牌，抽 2 张。'); }
+    if(a.sp==='gofor'){
+      var t=E.targetEnemy({card:inst});
+      var mv=(t&&t.def&&t.nextMove!=null)?t.def.moves[t.nextMove]:null;
+      var atkIntent=mv&&mv.effects&&mv.effects.some(function(o){ return ['a','ap','aD','aGrow','aTime','divider','nom','boom','sting'].indexOf(o.k)>=0; });
+      if(atkIntent){ I.applyOps([{k:'a',v:3}],{card:inst,target:t}); E.addLog('进击：目标意图攻击，先造成 3 点伤害。'); }
+    }
+    if(a.sp==='pure'){
+      var _st=B.hand.slice();
+      _st.forEach(function(c){ var cd=E.cardDef(c)||{}; if(cd.curse||I.isStatus(cd)) I.exhaustCard(c); });
+      E.addLog('纯净：消耗手牌中所有状态与诅咒。');
+    }
+    if(a.sp==='forone'){
+      var cands=B.discard.filter(function(c){ var cd=E.cardDef(c)||{}; return cd.cost===0; });
+      if(cands.length){
+        var pick=cands[Math.floor(Math.random()*cands.length)];
+        B.discard.splice(B.discard.indexOf(pick),1); E.handPush(pick);
+        E.addLog('零费：将「'+(E.cardDef(pick)||{}).name+'」加入手牌。');
+      }
+    }
+    if(a.sp==='philo'){ B.enemies.forEach(function(e){ if(e.hp>0){ e.buff.str=(e.buff.str||0)+1; } }); E.addLog('哲人：所有敌人获得 1 点力量。'); }
+    if(a.sp==='runic'){ B.enemies.forEach(function(e){ if(e.hp>0) e.hideIntent=2; }); }
+    if(a.sp==='doom'){ B.augDoom=true; }
+    if(a.sp==='alpha'||a.sp==='beta'){
+      var _tn=(a.sp==='alpha'?'贝塔':'欧米茄');
+      var _tk=E.makeToken(_tn);
+      if(_tk){ var _ta=Math.floor(Math.random()*(B.draw.length+1)); B.draw.splice(_ta,0,_tk); E.addLog('奇美拉·'+a.n+'：将一张「'+_tn+'」洗入抽牌堆。'); }
+    }
+  });
+}
+function afterPlay(inst, B){
+  var ids=idsOf(inst); if(!ids.length) return;
+  var E=window.SPIRE_ENGINE, I=E._internals, d=E.cardDef(inst)||{};
+  var killed=(B.enemies||[]).some(function(e){ return e.hp<=0 && (!B.augKillSnap || B.augKillSnap.indexOf(e.uid)>=0); });
+  var hasWallop=false;
+  ids.forEach(function(id){
+    var a=BY[id], s=st(inst,id);
+    if(a.sp==='loseHp'){ I.loseHp(2,'card'); }
+    if(a.sp==='reshuffle'){
+      var i=B.discard.indexOf(inst);
+      if(i>=0){
+        B.discard.splice(i,1);
+        var at=Math.floor(Math.random()*(B.draw.length+1));
+        B.draw.splice(at,0,inst);
+      }
+    }
+    if(a.sp==='copyHand'){
+      for(var n=0;n<2;n++){
+        var cp=JSON.parse(JSON.stringify(inst));
+        cp.uid='aug'+Date.now()+Math.random().toString(36).slice(2,6);
+        E.handPush(cp);
+      }
+    }
+    if(a.sp==='copyDiscard'){
+      var cp2=JSON.parse(JSON.stringify(inst));
+      cp2.uid='aug'+Date.now()+Math.random().toString(36).slice(2,6);
+      B.discard.push(cp2);
+    }
+    if(a.sp==='ramp') s.dmgRamp=(s.dmgRamp||0)+2;
+    if(a.sp==='blockGrow') s.blkGrow=(s.blkGrow||0)+2;
+    if(a.sp==='glass') s.glassWear=(s.glassWear||0)+2;
+    if(a.sp==='costDecay') s.costCut=(s.costCut||0)+1;
+    if(a.sp==='claw'){
+      B.augClaw=B.augClaw||{};
+      B.augClaw[d.name]=(B.augClaw[d.name]||0)+2;
+    }
+    if(a.sp==='blockCarry'){ B.augBlockCarry=true; }
+    if(a.sp==='wallop'){ hasWallop=true; if((B.augWallop||0)>0) I.gainBlock(B.augWallop); }
+    if(a.sp==='ritual' && killed){
+      inst.augPerms=inst.augPerms||{};
+      inst.augPerms[id]=(inst.augPerms[id]||0)+2;
+      E.addLog('仪式：此牌永久 +2 伤害。');
+    }
+    if(a.sp==='greed' && killed){ I.gainGold(15); E.addLog('贪婪：获得 15 金币。'); }
+    if(a.sp==='grave'){
+      [B.discard,B.exhaust,B.draw,B.hand].forEach(function(pile){
+        var gi=pile.indexOf(inst); if(gi>=0) pile.splice(gi,1);
+      });
+      E.addLog('墓穴：「'+d.name+'」从本场战斗中移除。');
+    }
+    if(a.sp==='explosive' && !inst.augExploded){
+      inst.augExploded=true;
+      B.augDelay=B.augDelay||[];
+      var ecp=JSON.parse(JSON.stringify(inst)); ecp.uid='aug'+Date.now()+Math.random().toString(36).slice(2,6);
+      B.augDelay.push({card:ecp, t:2});
+    }
+    if(a.sp==='pernicious' && B.lastUnblocked>0){
+      var pt=E.targetEnemy({});
+      if(pt&&pt.hp>0){ I.addDebuff(pt,'poi',B.lastUnblocked); E.addLog('恶性：施加 '+B.lastUnblocked+' 层中毒。'); }
+    }
+  });
+  if(hasWallop) B.augWallop=0;
+  B.augKillSnap=null;
+}
+function allowUnplayable(inst){
+  var ids=idsOf(inst);
+  for(var i=0;i<ids.length;i++){ if(BY[ids[i]].sp==='allow') return true; }
+  return false;
+}
+function canUp(c, d){
+  if(!c) return false;
+  var ids=idsOf(c);
+  if(ids.indexOf('fused')>=0) return false;
+  if(ids.indexOf('searing')>=0) return true;
+  return (c.ups||0) < ((d&&d.maxUp!=null)?d.maxUp:1);
+}
+/* 抽牌时：返回 'discard' 表示该牌应被立即弃置 */
+function onDraw(inst, B){
+  var ids=idsOf(inst); if(!ids.length) return '';
+  var E=window.SPIRE_ENGINE, I=E._internals, disc=false;
+  ids.forEach(function(id){
+    var a=BY[id];
+    if(a.onDraw==='energy1'){ B.energy+=1; E.addLog('闪耀：抽到时获得 1 点能量。'); }
+    if(a.onDraw==='drain'){ B.energy=Math.max(0,B.energy-1); E.addLog('虚空化：抽到时失去 1 点能量。'); }
+    if(a.onDraw==='snecko'){ inst.randomCost=Math.floor(Math.random()*4); inst.randomCostSet=true; }
+    if(a.onDraw==='endless'){
+      var cp=JSON.parse(JSON.stringify(inst)); cp.uid='aug'+Date.now()+Math.random().toString(36).slice(2,6);
+      E.handPush(cp);
+      E.addLog('无尽：抽到时复制了 1 张。');
+    }
+    if(a.onDraw==='auto'){
+      I.drawCards(1);
+      setTimeout(function(){ try{ window.SPIRE_ENGINE_CARDS.playCard(inst,{free:true}); }catch(e){} }, 30);
+    }
+    if(a.onDraw==='slippery' && !inst.augSlipped){ inst.augSlipped=true; disc=true; }
+  });
+  return disc?'discard':'';
+}
+function onExhaust(c, B){
+  var ids=(c&&idsOf(c))||[]; if(!ids.length) return;
+  var E=window.SPIRE_ENGINE, I=E._internals;
+  ids.forEach(function(id){
+    if(BY[id].onExhaust==='draw2'){ I.drawCards(2); E.addLog('遗物：消耗时抽 2 张牌。'); }
+  });
+}
+function turnStart(B){
+  var E=window.SPIRE_ENGINE, I=E._internals;
+  (B.augDelay||[]).forEach(function(it){ it.t-=1; });
+  var ready=(B.augDelay||[]).filter(function(it){ return it.t<=0; });
+  if(ready.length){
+    B.augDelay=B.augDelay.filter(function(it){ return it.t>0; });
+    ready.forEach(function(it){
+      for(var i=0;i<5;i++){
+        var cp=JSON.parse(JSON.stringify(it.card)); cp.uid='aug'+Date.now()+Math.random().toString(36).slice(2,6);
+        cp.augExploded=true;
+        try{ window.SPIRE_ENGINE_CARDS.playCard(cp,{free:true}); }catch(e){}
+      }
+      E.addLog('爆炸：延迟的卡牌自动打出 5 次。');
+    });
+  }
+  if(B.augDoom){
+    B.augDoom=false;
+    E.addLog('亵渎：你死了。');
+    I.loseHp(9999,'blasphemy');
+    return;
+  }
+  for(var hi=0; hi<B.hand.length; hi++){
+    var c=B.hand[hi];
+    if(c && idsOf(c).indexOf('infinite')>=0){
+      var cp2=JSON.parse(JSON.stringify(c)); cp2.uid='aug'+Date.now()+Math.random().toString(36).slice(2,6);
+      delete cp2.aug; delete cp2.augs; delete cp2.augStates; delete cp2.augState; delete cp2.augBase;
+      delete cp2.augOrigCost; delete cp2.augPerms; delete cp2.augPerm; delete cp2.augSet;
+      if(B.hand.length<10) B.hand.splice(hi+1,0,cp2); else B.discard.push(cp2);
+    }
+  }
+  (B.enemies||[]).forEach(function(e){ if(e.hideIntent>0) e.hideIntent-=1; });
+}
+function onLoseHp(B){
+  if(!B) return;
+  var E=window.SPIRE_ENGINE, I=E._internals;
+  var vs=(B.hand||[]).filter(function(c){ return c&&idsOf(c).indexOf('vanishing')>=0; });
+  vs.forEach(function(c){ I.exhaustCard(c); });
+}
+return {list:list, info:info, idOf:idOf, idsOf:idsOf, sortedIds:sortedIds, count:count, full:full, has:has, canApply:canApply,
+        labelFor:labelFor, descOf:descOf, descLines:descLines, noteOf:noteOf,
+        st:st, permVal:permVal, apply:apply, clear:clear, resetCombat:resetCombat,
+        autoCfg:autoCfg, setAuto:setAuto, autoApply:autoApply, autoDeck:autoDeck, installDeckHook:installDeckHook,
+        cost:cost, aMulOf:aMulOf, bMulOf:bMulOf, eMulOf:eMulOf, eff:eff, dmg:dmg,
+        extraTimes:extraTimes, onPlay:onPlay, afterPlay:afterPlay, text:text, permText:permText,
+        scaleA:scaleA, scaleB:scaleB, blockVal:blockVal, syncBattle:syncBattle,
+        allowUnplayable:allowUnplayable, canUp:canUp, onDraw:onDraw, onExhaust:onExhaust,
+        turnStart:turnStart, onLoseHp:onLoseHp};
 })();
 </script>
 <script id="s-stats">/* ================= 尖塔双代 · 统计数据 ================= */
@@ -4330,6 +5186,7 @@ function continueRun(){
   if(S==='combat' && !b) S='map';
   if(S==='chest' && !run.chest) S='map';
   repairLoadedCardUids();
+  if(typeof CHIM!=='undefined' && CHIM.installDeckHook) CHIM.installDeckHook();
   save();
   render();
   if(run && run.cauldronPicks) setTimeout(function(){ if(window.SPIRE_UI&&SPIRE_UI.cauldronOpen) SPIRE_UI.cauldronOpen(); },0);
@@ -4458,6 +5315,7 @@ function ancientFor(inst){
     if(inst.enchLevel) nc.enchLevel=inst.enchLevel;
     if(Array.isArray(inst.enchants)) nc.enchants=inst.enchants.slice();
     if(inst.enchState) nc.enchState=JSON.parse(JSON.stringify(inst.enchState));
+    if(typeof CHIM!=='undefined' && CHIM.autoApply) CHIM.autoApply(nc,'instant');
   }
   return nc;
 }
@@ -4760,17 +5618,18 @@ function rollRelic(rarity){
   return r;
 }
 function upgradeRandomType(type, n){
-  var cands = run.deck.filter(function(c){ var d=D.cards[c.char]&&D.cards[c.char][c.idx]; return d && d.type===type && c.ups<(d.maxUp||1); });
+  var cands = run.deck.filter(function(c){ var d=D.cards[c.char]&&D.cards[c.char][c.idx]; return d && d.type===type && CHIM.canUp(c,d); });
   shuffle(cands);
   for(var i=0;i<Math.min(n,cands.length);i++) cands[i].ups++;
 }
-function upgradeRandomAny(n){ var cands=run.deck.filter(function(c){var d=cardDef(c);return d&&!d.curse&&!d.token&&c.ups<(d.maxUp||1);}); shuffle(cands); for(var i=0;i<Math.min(n,cands.length);i++) cands[i].ups++; }
+function upgradeRandomAny(n){ var cands=run.deck.filter(function(c){var d=cardDef(c);return d&&!d.curse&&!d.token&&CHIM.canUp(c,d);}); shuffle(cands); for(var i=0;i<Math.min(n,cands.length);i++) cands[i].ups++; }
 function transformStrikesDefends(){
   run.deck = run.deck.map(function(c){
     var d = cardDef(c);
-    if(d && (d.name==='打击'||d.name==='防御')){ return makeRewardCard(); }
+    if(d && (d.name==='打击'||d.name==='防御')){ var nc=makeRewardCard(); if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'instant'); return nc; }
     return c;
   });
+  if(typeof CHIM!=='undefined'&&CHIM.installDeckHook) CHIM.installDeckHook();
 }
 
 /* ---------- 牌组变动动画（遗物 / 药水 / 事件） ---------- */
@@ -4914,12 +5773,15 @@ function makeCard(char, idx){
   }
   var inst = {uid:uid(), char:char, idx:idx, ups:0};
   if(d.innate) inst.innate = true;
+  if(typeof CHIM!=='undefined' && CHIM.autoApply && S==='combat') CHIM.autoApply(inst,'combat');
   return inst;
 }
 function makeToken(name){
   var d = D.tokens[name];
   if(!d) return null;
-  return {uid:uid(), token:true, name:name, ups:0};
+  var inst={uid:uid(), token:true, name:name, ups:0};
+  if(typeof CHIM!=='undefined' && CHIM.autoApply) CHIM.autoApply(inst, S==='combat'?'combat':'instant');
+  return inst;
 }
 function makeCurse(cidx){
   if(run.omamori && run.omamori>0){ run.omamori--; addLog('御守抵消了一张诅咒。'); return null; }
@@ -4930,6 +5792,7 @@ function makeCurse(cidx){
   var c = {uid:uid(), curse:true, cidx:cidx, ups:0};
   var cd = D.curses[c.cidx];
   if(cd && cd.name==='愧疚') c.guilt=5;
+  if(typeof CHIM!=='undefined' && CHIM.autoApply) CHIM.autoApply(c, S==='combat'?'combat':'instant');
   if(hasRelic('黑石护符')){ run.maxHp+=6; run.hp+=6; }
   return c;
 }
@@ -5000,7 +5863,7 @@ function addDeckCardByName(name,n){
 }
 function upgradeStarterPair(){
   ['打击','防御'].forEach(function(nm){
-    var c=run.deck.filter(function(x){var d=cardDef(x);return d&&d.name===nm&&x.ups<(d.maxUp||1);})[0];
+    var c=run.deck.filter(function(x){var d=cardDef(x);return d&&d.name===nm&&CHIM.canUp(x,d);})[0];
     if(c) c.ups=(c.ups||0)+1;
   });
 }
@@ -5067,7 +5930,7 @@ function fillEmptyPotionSlots(){
   for(var _fesI=0;_fesI<_fesN;_fesI++) gainPotion(JSON.parse(JSON.stringify(choice(D.potions))));
 }
 function upgradeDrawRandom(n){
-  var pool=(b&&b.draw)?b.draw.filter(function(c){var d=cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}):[];
+  var pool=(b&&b.draw)?b.draw.filter(function(c){var d=cardDef(c);return d&&!d.curse&&CHIM.canUp(c,d);}):[];
   for(var i=0;i<n&&pool.length;i++){ var k=Math.floor(CMOD.rnd()*pool.length); var uc=pool.splice(k,1)[0]; uc.ups=(uc.ups||0)+1; }
 }
 function zeroCostToHand(n){
@@ -5141,9 +6004,10 @@ function makeRewardCards(n, seen){ return uniqueCards(n, makeRewardCard, seen); 
 function cardCost(inst){
   var d = cardDef(inst);
   if(!d) return 99;
-  if(d.cost==='-') return 99;
+  if(d.cost==='-') return (typeof CHIM!=='undefined' && inst.aug && CHIM.allowUnplayable(inst)) ? CHIM.cost(inst, 0) : 99;
   var base = (inst.ups>0 && d.upCost!=null) ? d.upCost : d.cost;
   if(inst.mod && inst.mod.cost!=null) base=inst.mod.cost;
+  if(typeof CHIM!=='undefined' && inst.aug) base=CHIM.cost(inst, base);
   if(base==='X') return 'X';
   if(ENCH.has(inst,'ember')) return 0;   // 附魔·特兹卡塔拉的余烬
   if(inst.free) return 0;
@@ -5237,7 +6101,7 @@ function needsAllyTarget(inst){
   if(!d || !d.mpOnly) return false;
   return /另一名|另一位|一位其他玩家|一名盟友|选择一名/.test(String(d.siteDesc||'')+' '+String(d.siteDescUp||''));
 }
-function cardEffects(inst){
+function _cardEffectsBase(inst){
   var d = cardDef(inst);
   if(!d) return [];
   if(d.mpOnly){ var mfx=mpCardEffects(inst,d); if(mfx) return mfx; }
@@ -5256,9 +6120,43 @@ function cardEffects(inst){
   }
   return D.cardEffectsAt(d, eu);
 }
+/* 奇美拉增幅：统一改写卡牌数值（描述与结算共用同一套结果）
+   forDisplay=true 时额外套用附魔的数值修正，只影响卡面显示，不改变实际结算。 */
+function cardEffects(inst, forDisplay){
+  var e=_cardEffectsBase(inst);
+  if(typeof CHIM!=='undefined' && inst) e=CHIM.eff(inst,e);
+  if(forDisplay && typeof ENCH!=='undefined' && inst && ENCH.display) e=ENCH.display(inst,e);
+  if(forDisplay && typeof CHIM!=='undefined' && inst && CHIM.blockVal){
+    e=e.map(function(op){
+      if(!op || typeof op.v!=='number') return op;
+      if(op.k==='spiritShield'){ var q={}; for(var k in op) q[k]=op[k]; q.v=CHIM.blockVal(op.v,inst); return q; }
+      if(op.k==='glass'||op.k==='claw'){ var q2={}; for(var k2 in op) q2[k2]=op[k2]; q2.v=CHIM.dmg(op.v,inst,null); return q2; }
+      return op;
+    });
+  }
+  if(forDisplay && typeof CHIM!=='undefined' && inst && CHIM.permVal){
+    var _pv=CHIM.permVal(inst);
+    if(_pv){
+      e=e.map(function(op){
+        if(op && typeof op.v==='number' && ['a','ap','m','ra'].indexOf(op.k)>=0){
+          var q={}; for(var k in op) q[k]=op[k]; q.v+=_pv; return q;
+        }
+        return op;
+      });
+    }
+  }
+  return e;
+}
 function hasEx(inst){
   var d = cardDef(inst);
   if(!d) return false;
+  if(typeof CHIM!=='undefined' && inst && CHIM.idsOf){
+    var _augs=CHIM.idsOf(inst);
+    for(var _ai=0;_ai<_augs.length;_ai++){
+      var _ad=CHIM.info(_augs[_ai]);
+      if(_ad && _ad.exhaust) return true;
+    }
+  }
   if(ENCH.has(inst,'soul')) return false;   // 附魔·灵魂之力
   if(d.name==='坟墓爆射' && inst.ups>0) return false;   // 升级后移除消耗
   if(ENCH.has(inst,'goopy')) return true;   // 附魔·黏糊
@@ -5393,7 +6291,7 @@ function dbgGiveCard(char,idx,ups,name){
   else { toast('获得卡牌：'+cardDef(c).name); }
 }
 function dbgRemoveCard(uidv){ var i=run.deck.findIndex(function(c){return String(c.uid)===String(uidv);}); if(i>=0){ toast('移除：'+cardDef(run.deck[i]).name); run.deck.splice(i,1); markDbg('移除卡牌'); } }
-function dbgUpgradeCard(uidv){ var c=run.deck.filter(function(x){return String(x.uid)===String(uidv);})[0]; if(c){ var d=cardDef(c); if(c.ups<(d.maxUp||1)) c.ups++; markDbg('升级卡牌'); toast('升级：'+d.name); } }
+function dbgUpgradeCard(uidv){ var c=run.deck.filter(function(x){return String(x.uid)===String(uidv);})[0]; if(c){ var d=cardDef(c); if(CHIM.canUp(c,d)) c.ups++; markDbg('升级卡牌'); toast('升级：'+d.name); } }
 function dbgModifyCard(uidv,fields){ var c=run.deck.filter(function(x){return String(x.uid)===String(uidv);})[0]; if(!c)return; c.mod=c.mod||{}; for(var k in fields) c.mod[k]=fields[k]; markDbg('修改卡牌数值'); toast('已修改卡牌数值'); }
 function dbgPower(target,k,v){ if(!b){ toast('需要先进入战斗'); return; } if(target==='player'){ b.buff[k]=(b.buff[k]||0)+v; } else { var e=aliveEnemies()[0]; if(e) e.buff[k]=(e.buff[k]||0)+v; } markDbg('施加能力'); toast('施加能力 '+k+' +'+v); }
 function dbgSpawn(id){ if(!b){ toast('需要先进入战斗'); return; } var def=defById(id); if(def){ var ne=makeEnemy(def); ne.slot=b.enemies.length; b.enemies.push(ne); commitMove(ne); markDbg('召唤怪物'); toast('召唤：'+def.name); } }
@@ -5472,7 +6370,7 @@ function dbgAllClassCards(){
 function dbgUpgradeAll(){
   if(!dbgNeedRun())return;
   var n=0;
-  run.deck.forEach(function(c){ var d=cardDef(c); if(d&&!d.curse&&!d.token&&c.ups<(d.maxUp||1)){ c.ups++; n++; } });
+  run.deck.forEach(function(c){ var d=cardDef(c); if(d&&!d.curse&&!d.token&&CHIM.canUp(c,d)){ c.ups++; n++; } });
   dbgDone('升级全部卡牌','升级 '+n+' 张卡牌');
 }
 function dbgRemoveCurses(){
@@ -5951,7 +6849,7 @@ var BLESSING = (function(){
           case 'b_wax': grantRelic('蜡制遗物 · 洞察', {static:['draw1']}, '每回合额外抽 1 张牌。', {wax:true}); grantRelic('蜡制遗物 · 力量', {start:['str1']}, '每场战斗开始时获得 1 点力量。', {wax:true}); grantRelic('蜡制遗物 · 生命', {static:['maxhp8']}, '获得时最大生命 +8。', {wax:true}); break;
           case 'b_candle': grantRelic('南瓜蜡烛', {turn:['en1']}, '每回合 +1 能量，5 场战斗后熄灭。', {candle:true}); run.candleLeft=5; break;
           case 'b_teeth': withPicker({mode:'remove',n:5,title:'祝福：尖牙 —— 移除 5 张牌',after:function(){ run.paelTeeth=5; }}); return;
-          case 'b_upBasic': run.deck.forEach(function(c){ var d=cardDef(c); if(d&&(d.name==='打击'||d.name==='防御')&&c.ups<(d.maxUp||1)) c.ups++; }); break;
+          case 'b_upBasic': run.deck.forEach(function(c){ var d=cardDef(c); if(d&&(d.name==='打击'||d.name==='防御')&&CHIM.canUp(c,d)) c.ups++; }); break;
           case 'b_bossSwap': bossSwap(); break;
           case 'b_curse': addCurse(); break;
         }
@@ -6002,6 +6900,7 @@ function newRun(charKey, ascOverride, cmConfig){
   };
   CMOD.bind(run);
   run._siteMigrated = true;   // 新开局的牌组索引就是当前卡表，不能再走旧版迁移
+  S = 'map';                  // 初始牌组生成期间禁止“战斗中新增牌”的自动增幅
   if(run.asc>=14){ var dec=(charKey==='iron'?5:4); run.maxHp-=dec; run.hp=run.maxHp; }
   if(run.asc>=6){ run.hp=Math.max(1, run.maxHp-Math.floor(run.maxHp*0.1)); }
   if(run.asc>=11){ run.potionSlots=2; }
@@ -6020,6 +6919,7 @@ function newRun(charKey, ascOverride, cmConfig){
   if(run.asc>=10){ var bi=D.curses.findIndex(function(x){return x.name==='进阶之灾';}); if(bi<0){ D.curses.push({name:'进阶之灾',desc:'不能打出。虚无。无法从牌组移除。',type:'curse',curse:true,effects:[],unplayable:true,ethereal:true,noRemove:true}); bi=D.curses.length-1; } run.deck.push({uid:uid(),curse:true,cidx:bi,ups:0}); }
   run.map = genAct(1);
   S = 'map';
+  if(typeof CHIM!=='undefined' && CHIM.installDeckHook) CHIM.installDeckHook();
   log = [];
   addLog('新的攀登开始了。'+ch.name+'，愿塔心指引你。');
   // 1 代捏奥的祝福：第 1 幕开局四选一（选牌 / 现开等特殊模式跳过，避免冲突）
@@ -6134,6 +7034,23 @@ function fixSameTypeAdjacency(rows){
     }
   }
 }
+function eventChainRows(rows){
+  // 保留正常模式的 16 层多节点布局；只把它们按蛇形顺序串成唯一路线
+  var chain=[];
+  (rows||[]).forEach(function(row,ri){
+    var seq=(row||[]).map(function(_,ci){ return ci; });
+    if(ri%2===1) seq.reverse();          // 奇数层反向，横向走完再向上折返
+    seq.forEach(function(ci){ chain.push([ri,ci]); });
+  });
+  // 正常地图的相邻限制：精英/商店不能紧挨着，蛇形链上直接改房间类型
+  for(var si=1;si<chain.length;si++){
+    var a=rows[chain[si-1][0]][chain[si-1][1]], b=rows[chain[si][0]][chain[si][1]];
+    if(a.type===b.type && (b.type==='elite'||b.type==='shop')){
+      b.type = b.type==='elite'?'combat':'event';
+    }
+  }
+  return {rows:rows, chain:chain};
+}
 function genAct(act){
   if(act===4){
     if(run){ run.bossId=choice(BOSSES[4]||BOSSES[1]); run.bossAct=4; }
@@ -6147,7 +7064,7 @@ function genAct(act){
     linkMapRows(rows4,0);
     return {act:4, linksVersion:1, rows:rows4};
   }
-  if(act===2 && hasRelic('黄金罗盘')){
+  if(act===2 && hasRelic('黄金罗盘') && !cmOn('eventchain')){
     // 黄金罗盘：第二幕强制生成一条单路径（宝箱与营火位置固定）
     var rows2=[];
     for(var rr=0;rr<16;rr++){
@@ -6164,7 +7081,7 @@ function genAct(act){
   }
   var ROWS = 16;
   var rows = [];
-  var _certain = cmOn('certainfuture');
+  var _certain = cmOn('certainfuture') && !cmOn('eventchain');
   for(var r=0;r<ROWS;r++){
     var row = [];
     // 分支收窄：普通楼层 2–3 个节点，不再出现 4 个节点同时开放
@@ -6194,6 +7111,11 @@ function genAct(act){
     }
     rows.push(row);
   }
+  if(act<=3 && cmOn('eventchain')){
+    var snake=eventChainRows(rows);
+    if(run){ run.snakeIdx=0; run.bossId=choice(BOSSES[act]||BOSSES[1]); run.bossAct=act; }
+    return {act:act,linksVersion:1,rows:snake.rows,snake:true,chain:snake.chain};
+  }
   linkMapRows(rows,0);
   fixSameTypeAdjacency(rows);
   if(run){ run.bossId=choice(BOSSES[act]||BOSSES[1]); run.bossAct=act; }
@@ -6213,6 +7135,10 @@ function ensureMapLinks(){
 }
 function nodeOptions(){
   if(!run.map) return [];
+  if(run.map.snake && run.map.chain){
+    var p=run.map.chain[run.snakeIdx||0];
+    return p&&run.map.rows[p[0]]?[run.map.rows[p[0]][p[1]]]:[];
+  }
   var nextRow = run.floor;
   if(nextRow>=run.map.rows.length) return [];
   return run.map.rows[nextRow];
@@ -6221,15 +7147,22 @@ function enterFloor(idx){
   var opts = nodeOptions();
   var node = opts[idx];
   if(!node) return;
+  var snake=!!(run.map&&run.map.snake&&run.map.chain);
   // 新地图只允许走当前节点连出去的分支；羽翼之靴可消耗次数无视路线
-  if(run.floor>0 && run.node && run.node.next && run.node.next.indexOf(idx)<0){
+  if(!snake && run.floor>0 && run.node && run.node.next && run.node.next.indexOf(idx)<0){
     if(!hasRelic('羽翼之靴') || !(run.wingBoots>0)) return;
     run.wingBoots--;
     addLog('羽翼之靴：无视路线（剩余 '+run.wingBoots+' 次）。');
   }
   run.node = node;
   node.done = true;
-  run.floor++;
+  if(snake){
+    var _sp=run.map.chain[run.snakeIdx||0];
+    run.snakeIdx=(run.snakeIdx||0)+1;
+    if(_sp) run.floor=_sp[0];
+  } else {
+    run.floor++;
+  }
   STATS.add('floors',1);
   if(node.type!=='combat'&&node.type!=='elite'&&node.type!=='boss') STATS.map('nodes',node.type,1);
   if(STATS.cur() && run.act>=1 && run.act<=4){
@@ -6604,7 +7537,7 @@ function startCombat(enemyDef, groupIds, groupDefs){
   // 牌堆
   ensureClawEnchant();
   b.draw = shuffle(run.deck.map(cloneCard));
-  b.draw.forEach(function(_ec){ ENCH.resetCombat(_ec); var _sd=cardDef(_ec); if(_sd && _sd.dynCost==='sands') _ec.sandsTurns=0; });   // 附魔每战状态重置；时之沙降费仅本场战斗
+  b.draw.forEach(function(_ec){ ENCH.resetCombat(_ec); if(_ec.aug && typeof CHIM!=='undefined') CHIM.resetCombat(_ec); var _sd=cardDef(_ec); if(_sd && _sd.dynCost==='sands') _ec.sandsTurns=0; });   // 附魔/增幅每战状态重置；时之沙降费仅本场战斗
   b.draw.forEach(function(_ec){ var _sd=cardDef(_ec); if(_sd && _sd.name==='蒸汽护壁') _ec.steam=steamBase(_ec); });   // 蒸汽护壁本场初始格挡
   // 固有牌置顶
   var _isInnate = function(c){ var d=cardDef(c); return (d&&d.innate)||c.innate||(d&&d.innateUp&&c.ups>0)||ENCH.has(c,'royal'); };
@@ -6758,6 +7691,7 @@ function startPlayerTurn(){
   STATS.add('turns',1); STATS.battleTurn();
   if(STATS.cur()){ STATS.setMax('maxDmgPerTurn',STATS.cur().damageByTurn||0); STATS.cur().damageByTurn=0; }
   b.cardsPlayedThisTurn=0; b.atkTurn=0; b.sklTurn=0; b.cardsDrawnTurn=0; b.oreCreatedTurn=false; b.lrhpTurn=0; b.rainbowAtk=false; b.rainbowSkl=false; b.rainbowPwr=false; b.musicBoxAtk=false;
+  if(typeof CHIM!=='undefined') CHIM.turnStart(b);
   b.oneCostTurn=0; b.shivFirst=false; b.feralDone=false; b.nostalgiaDone=false; b.crossfire=false;
   b.poisonOnHit=0; b.otherDmgDbl=null; b.nextDoubleUid=null; b.atkDoom=0; b.frostTeam=false; b.intercept=false; b.interceptTo=null;
   b.iterationDone=false;
@@ -6771,7 +7705,7 @@ function startPlayerTurn(){
   b.unmovBlockUsed=false;
   b.m3Done=false; b.makeItSoCount=0; b.hitsThisTurn=0; b.handCostUp=0; b.forceEnd=false; b.miniHeirSpent=false;
   b.endTurnDiscarded=null;
-  b.playedTypes={}; b.pelletsDone=false; b.lostHpThisTurn=false;
+  b.playedTypes={}; b.pelletsDone=false; b.lostHpThisTurn=false; b.augNonAbsPlayed=false;
   // 巨人头「迟缓」：每回合重新累计，清零后本回合第一张牌不享受加成
   b.enemies.forEach(function(e){ if(e.slow) e.slowStacks=0; var _ic=invincibleCap(e); if(_ic>0) e.invincibleLeft=_ic;
     if(e.phase3Due && e.hp>0){ e.phase3Due=false; e.buff.intang=(e.buff.intang||0)+1; addLog(e.name+' 获得 1 层「无实体」。'); }
@@ -6785,6 +7719,7 @@ function startPlayerTurn(){
   // 格挡重置（额外回合保留格挡）
   if(b.keepBlockThisTurn){ b.keepBlockThisTurn=false; }
   else if(b.keepBlock>0){ b.keepBlock--; }
+  else if(b.augBlockCarry){ b.augBlockCarry=false; }
   else if(hasRelic('坚固钳子')){ b.block=Math.min(10,b.block); }
   else if(hasRelic('外卡钳')){ b.block=Math.max(0,b.block-15); }
   else if(!b.buff.bar){ b.block=0; }
@@ -6830,7 +7765,7 @@ function startPlayerTurn(){
   addLog('能量 '+b.energy+'/'+b.maxEnergy+'，抽 '+drawN+' 张牌。');
   drawCards(drawN+DBG.drawBonus);
   if(b.upHandAllPending){
-    (b.hand||[]).forEach(function(c){ var d=cardDef(c); if(d && !d.curse && (c.ups||0)<(d.maxUp||1)) c.ups=(c.ups||0)+1; });
+    (b.hand||[]).forEach(function(c){ var d=cardDef(c); if(d && !d.curse && CHIM.canUp(c,d)) c.ups=(c.ups||0)+1; });
     b.upHandAllPending=false;
   }
   if(cmOn('chaos') && b.draw.length){
@@ -6894,6 +7829,10 @@ function drawCards(n){
     if(b.confused && c.randomCost==null){ c.randomCost=Math.floor(CMOD.rnd()*4); c.randomCostSet=true; }
      if(ENCH.has(c,'slither') && c.randomCost==null){ c.randomCost=Math.floor(CMOD.rnd()*4); c.randomCostSet=true; }  // 附魔·蛇行
     handPush(c);
+    if(c && c.aug && typeof CHIM!=='undefined'){
+      var _augD=CHIM.onDraw(c,b);
+      if(_augD==='discard'){ var _di=b.hand.indexOf(c); if(_di>=0) b.hand.splice(_di,1); b.discard.push(c); addLog('滑溜：抽到即弃置。'); }
+    }
     b.cardsDrawnTurn++;
     STATS.add('cardsDrawn',1);
     if(b.automation){ b.autoCount=(b.autoCount||0)+1; if(b.autoCount%10===0) b.energy+=1; }
@@ -6941,6 +7880,7 @@ function isStatus(d){ return d && (d.name==='灼伤'||d.name==='伤口'||d.name=
 
 function endTurn(){
   if(!b || b.over || !b.playerTurn) return;
+  var _mpHostSpectating = !!(window.SPIRE_MP && window.SPIRE_MP.spectating && window.SPIRE_MP.combat && window.SPIRE_MP.isHost);
   b.playerTurn=false;
   if(b.constricted>0){ loseHp(b.constricted,'constricted'); }
   b.entangled=0;
@@ -6961,7 +7901,7 @@ function endTurn(){
       damagePlayer(bo?bo.v:2,{source:'burn'});
     }
   });
-  if(!b || run.hp<=0) return;
+  if(!b || (run.hp<=0 && !_mpHostSpectating)) return;
   // 诅咒：懊悔 / 腐朽 / 疑虑 / 羞耻
   var curseHand = b.hand.slice();
   var regretCount = 0, curseDoubt = 0, curseShame = 0;
@@ -6975,7 +7915,7 @@ function endTurn(){
     else if(cd.name==='诅咒·羞耻') curseShame++;
   });
   if(regretCount>0) loseHp(b.hand.length*regretCount,'curse');
-  if(!b || run.hp<=0) return;
+  if(!b || (run.hp<=0 && !_mpHostSpectating)) return;
   // 佩尔之眼：本场第一次未出牌结束回合 -> 消耗整只手牌并直接进入额外回合
   if(hasRelic('佩尔之眼') && !b.pellEyeUsed && !b.vakuDone && b.cardsPlayedThisTurn===0){
     b.pellEyeUsed=true;
@@ -7335,6 +8275,7 @@ function finishEnemyTurn(){
   addLog('敌人回合结束。');
   try{ startPlayerTurn(); }
   catch(err){ b.playerTurn=true; render(); }
+  if(window.SPIRE_MP&&window.SPIRE_MP.isHost&&typeof window.SPIRE_MP.checkAllEnded==='function') setTimeout(window.SPIRE_MP.checkAllEnded,0);
 }
 
 /* ---------- 伤害管线 ---------- */
@@ -7362,6 +8303,7 @@ function playerDamageValue(base, ctx, enemy, isArrow){
         if(_en==='vigorous' && !_es.firstDone) v += 8;
       });
     }
+    if(ctx.card && ctx.card.aug && typeof CHIM!=='undefined') v=CHIM.dmg(v, ctx.card, enemy);
     if(ctx.card.ramp) v += ctx.card.ramp;
     if(ctx.card.kp) v += ctx.card.kp;
     if(ctx.card.glass!=null) v = ctx.card.glass;
@@ -7411,6 +8353,7 @@ function playerAttack(base, hits, ctx, opts){
       if(opts.random) e = choice(aliveEnemies())||e;
       var unblocked = damageEnemy(e, dmg, {attack:true, arrow:isArrow, ctx:ctx});
       totalUnblocked += unblocked;
+      if(ctx && ctx.card && typeof CHIM!=='undefined' && CHIM.has(ctx.card,'wallop')) b.augWallop=(b.augWallop||0)+unblocked;
       if(unblocked>0){
         if(hasRelic('强悍翅膀') && unblocked>=30 && b){ b.buff.str+=2; addLog('强悍翅膀：单次命中造成 '+unblocked+' 点伤害，获得 2 点力量。'); }
         if(b.atkDoom && ctx && ctx.card && cardDef(ctx.card) && cardDef(ctx.card).type==='atk'){ e.doom=(e.doom||0)+unblocked; }
@@ -7441,6 +8384,7 @@ function invincibleCap(e){
 function damageEnemy(e, dmg, opts){
   opts=opts||{};
   if(e.hp<=0) return 0;
+  if(opts.attack && e.buff && e.buff.lock>0) dmg=Math.floor(dmg*(1+0.25*e.buff.lock));
   if(e.slippery && e.slippery>0 && opts.attack){ dmg=1; e.slippery--; }
   if(e.buff.intang>0 && dmg>0) dmg=1;
   // 标记不再为攻击增加伤害；仅点穴按标记层数结算。
@@ -7560,6 +8504,7 @@ function steamBarrierDecay(){
 }
 function damagePlayer(dmg, opts){
   opts=opts||{};
+  if(window.SPIRE_MP && window.SPIRE_MP.spectating && window.SPIRE_MP.combat) return 0;
   if(opts.attack && dmg>0 && b.interceptTo && window.SPIRE_MP && window.SPIRE_MP.combat && !window.SPIRE_MP.applying){
     try{ if(window.SPIRE_MP.grant(b.interceptTo,[{k:'mpTakeDamage',v:dmg}])){ addLog('拦截：伤害转移给 '+b.interceptTo+'。'); return 0; } }catch(e){}
   }
@@ -7615,6 +8560,7 @@ function damagePlayer(dmg, opts){
 var LOSE_SRC_CN={poison:'中毒',constricted:'缠绕',curse:'诅咒',sandpit:'沙陷',card:'卡牌代价',pain:'疼痛',sharp:'尖刺',blessing:'祝福',attack:'攻击'};
 function loseHp(n, source, attacker, quiet){
   if(DBG.god) return;
+  if(window.SPIRE_MP && window.SPIRE_MP.spectating && window.SPIRE_MP.combat) return;
   if(n<=0) return;
   if(hasRelic('钨合金棍')) n=Math.max(0,n-1);
   if(n<=0) return;
@@ -7629,6 +8575,7 @@ function loseHp(n, source, attacker, quiet){
   STATS.battleAdd('taken',n);
   if(attacker && attacker.name) STATS.map('enemyDmgTaken',attacker.name,n);
   updateRedSkull();
+  if(b && typeof CHIM!=='undefined') CHIM.onLoseHp(b);
   if(b){
     fireTrigger('hit', {attacker:attacker?attacker.uid:null, amount:n});
     if(source==='card') fireTrigger('selfhp', {amount:n});
@@ -7677,6 +8624,7 @@ function updateRedSkull(){
 }
 function gainBlock(n){
   var _blockBefore=b.block;
+  if(b._augCard && typeof CHIM!=='undefined') n=CHIM.blockVal(n, b._augCard);
   var v = n + b.buff.dex;
   if(b.armorPending && !b.armorUsed){ v*=2; b.armorPending=false; b.armorUsed=true; }
   if(b.pellSoldierPending){ v*=2; b.pellSoldierPending=false; b.pellSoldierCd=2; }
@@ -7720,7 +8668,7 @@ function setYY(s){
 }
 
 /* ---------- 负面状态 ---------- */
-var COMBAT_STATUS_NAME={str:'力量',dex:'敏捷',met:'金属化',thn:'荆棘',reg:'再生',art:'神器',bar:'壁垒',plat:'覆甲',intang:'无实体',vul:'易伤',weak:'虚弱',frail:'破甲',poi:'中毒',focus:'集中',buffer:'缓冲',shivBuff:'小刀强化',rit:'仪式',fur:'狂怒',mark:'标记',doom:'末日',entangle:'纠缠',hex:'妖术',confuse:'困惑',constrict:'缠绕'};
+var COMBAT_STATUS_NAME={str:'力量',dex:'敏捷',met:'金属化',thn:'荆棘',reg:'再生',art:'神器',bar:'壁垒',plat:'覆甲',intang:'无实体',vul:'易伤',weak:'虚弱',frail:'破甲',poi:'中毒',focus:'集中',buffer:'缓冲',shivBuff:'小刀强化',rit:'仪式',fur:'狂怒',mark:'标记',doom:'末日',entangle:'纠缠',hex:'妖术',confuse:'困惑',constrict:'缠绕',lock:'锁定'};
 function weakApplies(e){ return !!(e && e.buff && e.buff.weak>0 && !(e.traits && e.traits.indexOf('weakImmune')>=0)); }
 function cardAppliesDebuff(d){
   var hit=false;
@@ -7945,6 +8893,7 @@ function exhaustCard(c, silent){
     b.energy += (c.ups&&d.upgrade? (d.upgrade.find(function(o){return o.k==='exhEn';})||op).v : op.v);
   }
   fireTrigger('exh', {card:c});
+  if(c && c.aug && typeof CHIM!=='undefined') CHIM.onExhaust(c,b);
   // 非能力牌自身带 @exh 时，只有这张牌被消耗才结算（如战鼓）
   if(d && d.type!=='pwr'){
     var _selfFx=(c.ups&&d.upgrade)?d.upgrade:d.effects;
@@ -7998,6 +8947,7 @@ function restartRoom(){
   var snapStr = (wasEventResult && eventSnapStr) ? eventSnapStr : roomSnap;
   if(!snapStr || (S!=='combat'&&S!=='gameover'&&S!=='event'&&S!=='eventresult'&&S!=='shop')) return;
   var s=JSON.parse(snapStr); run=s.run; S=s.S; b=s.b; if(s.event) run.event=s.event; if(s.shop) shop=s.shop; run.evBefore=null; run.evDelta=null; run.eventResolved=false;
+  if(typeof CHIM!=='undefined' && CHIM.installDeckHook) CHIM.installDeckHook();
   ensureMapLinks();
   if(wasEventResult && eventSnapStr) run.eventSnap=eventSnapStr;
   if(b){ b.over=false; b.won=false; } run.over=false; run.won=false; picker=null; reward=null;
@@ -8007,9 +8957,11 @@ function restartRoom(){
   CMOD.bind(run);
   addLog((s.S==='combat'?'重新战斗':s.S==='shop'?'重新开店':'重新选择')+'：回到进入房间时的状态。'); save(); render(); }
 function discardPotion(i){ var p=run.potions[i]; if(!p) return; run.potions.splice(i,1); addLog('丢弃了 '+p.name+'。'); save(); render(); }
+function rewardNeedsPick(rw){
+  return !!(rw && ((rw.relics&&rw.relics.length)||rw.relic||rw.relic2||rw.potion||(rw.cards&&rw.cards.length)||(rw.cards2&&rw.cards2.length)));
+}
 function finishBattle(){
-  roomSnap=null;
-  b.over=true; b.won=true;
+  roomSnap=null;  b.over=true; b.won=true;
   // 愧疚：战斗结束时计数，5 场战斗后自行离开牌组。
   if(run.deck && run.deck.length){
     var _guiltGone=[];
@@ -8017,6 +8969,7 @@ function finishBattle(){
     if(_guiltGone.length){
       run.deck=run.deck.filter(function(c){ return _guiltGone.indexOf(c)<0; });
       addLog('愧疚从牌组中消散了。');
+      if(typeof CHIM!=='undefined' && CHIM.installDeckHook) CHIM.installDeckHook();
     }
   }
   // 腐化之心是尖塔终点：击杀后直接通关，不进入金币/卡牌/药水/遗物结算
@@ -8037,7 +8990,7 @@ function finishBattle(){
   if(hasRelic('钓鱼竿') && b.tier==='normal'){ run.fishing=(run.fishing||0)+1; if(run.fishing%3===0) upgradeRandomAny(1); }
   if(hasRelic('佩尔之牙') && run.pellTeeth && run.pellTeeth.length){
     var _pt=run.pellTeeth.splice(randInt(0,run.pellTeeth.length-1),1)[0];
-    if(_pt){ var _ptd=cardDef(_pt); if(_ptd && _pt.ups<( _ptd.maxUp||1)) _pt.ups=(_pt.ups||0)+1; deckPush(_pt); addLog('佩尔之牙：返还一张升级过的牌。'); }
+    if(_pt){ var _ptd=cardDef(_pt); if(_ptd && CHIM.canUp(_pt,_ptd)) _pt.ups=(_pt.ups||0)+1; deckPush(_pt); addLog('佩尔之牙：返还一张升级过的牌。'); }
   }
   if(hasRelic('石之剑') && b.tier==='elite'){
     run.swordKills=(run.swordKills||0)+1;
@@ -8084,12 +9037,12 @@ function finishBattle(){
     if(run.sugarBattles%2===0 && reward.cards.length) reward.cards.push(makeRewardFiltered(function(d){ return d.type==='pwr'; }));
   }
   if(hasRelic('白银熔炉') && run.silver>0 && (reward.cards.length||(reward.cards2&&reward.cards2.length))){
-    (reward.cards||[]).concat(reward.cards2||[]).forEach(function(c){ var d=cardDef(c); if(d && c.ups<(d.maxUp||1)) c.ups=(c.ups||0)+1; });
+    (reward.cards||[]).concat(reward.cards2||[]).forEach(function(c){ var d=cardDef(c); if(d && CHIM.canUp(c,d)) c.ups=(c.ups||0)+1; });
     run.silver--;
     addLog('白银熔炉：本次卡牌奖励已升级（剩余 '+run.silver+' 次）。');
   }
   if(hasRelic('熔岩灯') && b.hpLossEvents===0){
-    (reward.cards||[]).concat(reward.cards2||[]).forEach(function(c){ var d=cardDef(c); if(d && c.ups<(d.maxUp||1)) c.ups=(c.ups||0)+1; });
+    (reward.cards||[]).concat(reward.cards2||[]).forEach(function(c){ var d=cardDef(c); if(d && CHIM.canUp(c,d)) c.ups=(c.ups||0)+1; });
   }
   if(hasRelic('羽翼护符')){
     var _wingPool=(reward.cards||[]).concat(reward.cards2||[]).filter(function(c){return c && !c.ench;});
@@ -8128,6 +9081,10 @@ function finishBattle(){
   S='reward';
   save();
   render();
+  // 金币在战斗结束时已自动入账；奖励里没有可拾取内容时不再停留结算界面。
+  if(!rewardNeedsPick(reward)) setTimeout(function(){
+    if(S==='reward'&&reward&&!rewardNeedsPick(reward)) skipReward();
+  },0);
 }
 function rollRelicSilent(rarity, excludeNames){
   var pool = D.relics.filter(function(r){
@@ -8153,10 +9110,10 @@ function gainPotionDirect(p){
 }
 function gainPotion(p){
   if(!p) return;
-  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){ window.SPIRE_POTION_UI.offer(p); return; }
   return gainPotionDirect(p);
 }
 function gameOver(){
+  if(window.SPIRE_MP && typeof window.SPIRE_MP.handleDeath==='function' && window.SPIRE_MP.handleDeath()) return;
   if(b) b.over=true;
   run.over=true; run.won=false;
   S='gameover';
@@ -8268,10 +9225,15 @@ function diffRun(a){ var b=snapRun(); var d={hp:b.hp-a.hp,mhp:b.mhp-a.mhp,gold:b
   b.rel.forEach(function(n){if(a.rel.indexOf(n)<0)d.addR.push(n);}); a.rel.forEach(function(n){if(b.rel.indexOf(n)<0)d.delR.push(n);});
   b.pot.forEach(function(n){if(a.pot.indexOf(n)<0)d.addP.push(n);}); a.pot.forEach(function(n){if(b.pot.indexOf(n)<0)d.delP.push(n);});
   return d; }
-function eventContinue(){ run.evDelta=null; run.event=null; run.eventSnap=null; if(run.floor>=run.map.rows.length){ advanceAct(); } else { S='map'; save(); render(); } }
+function eventContinue(){ run.evDelta=null; run.event=null; run.eventSnap=null; if(run.map&&run.map.snake&&run.map.chain){ if((run.snakeIdx||0)>=run.map.chain.length){ advanceAct(); } else { S='map'; save(); render(); } } else if(run.floor>=run.map.rows.length){ advanceAct(); } else { S='map'; save(); render(); } }
 function advanceFloorDone(){
   run.tentExtra=false; run.chefDone=false; run.restUsed={};
   if(run.evBefore){ var d=diffRun(run.evBefore); run.evBefore=null; run.evDelta=d; S='eventresult'; save(); render(); return; }
+  if(run.map&&run.map.snake&&run.map.chain){
+    if((run.snakeIdx||0)>=run.map.chain.length){ advanceAct(); }
+    else { S='map'; save(); render(); }
+    return;
+  }
   if(run.floor>=run.map.rows.length){ advanceAct(); }
   else { S='map'; save(); render(); }
 }
@@ -8290,14 +9252,15 @@ function shopRestockCard(old){
   var type=old?cardDef(old).type:'atk';
   var nc=shopCardOfType(color,type)||shopCardOfType(color,null)||makeRewardCard();
   if(!nc) return null;
+  if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'shop');
   nc.price=Math.round(randInt(45,75)*(color==='colorless'?1.2:1));
   return nc;
 }
 function openShop(){
   relicHook('shop');
   shop = {cards:[], relics:[], potions:[], removeUsed:false};
-  for(var i=0;i<5;i++){ var c=makeRewardCard(); if(c && c.char==='colorless'){ var rc=shopCardOfType(run.char,cardDef(c).type); if(rc) c=rc; } if(!c) continue; c.price=randInt(45,75); shop.cards.push(c); }
-  for(var cc=0;cc<2;cc++){ if(D.cards.colorless&&D.cards.colorless.length){ var cl=shopCardOfType('colorless',choice(['atk','skl','pwr'])); if(!cl) cl=makeCard('colorless',Math.floor(CMOD.rnd()*D.cards.colorless.length)); cl.price=Math.round(randInt(45,75)*1.2); shop.cards.push(cl); } }
+  for(var i=0;i<5;i++){ var c=makeRewardCard(); if(c && c.char==='colorless'){ var rc=shopCardOfType(run.char,cardDef(c).type); if(rc) c=rc; } if(!c) continue; if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(c,'shop'); c.price=randInt(45,75); shop.cards.push(c); }
+  for(var cc=0;cc<2;cc++){ if(D.cards.colorless&&D.cards.colorless.length){ var cl=shopCardOfType('colorless',choice(['atk','skl','pwr'])); if(!cl) cl=makeCard('colorless',Math.floor(CMOD.rnd()*D.cards.colorless.length)); if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(cl,'shop'); cl.price=Math.round(randInt(45,75)*1.2); shop.cards.push(cl); } }
   for(var j=0;j<3;j++){ var _srNames=shop.relics.filter(Boolean).map(function(x){return x.name;}); var r=rollRelicSilent(null,_srNames); if(r){ r.price=randInt(140,180); shop.relics.push(r); } }
   for(var k=0;k<3;k++){ var p=choice(D.potions); p=JSON.parse(JSON.stringify(p)); p.price=randInt(48,60); shop.potions.push(p); }
   if(hasRelic('领主阳伞')){
@@ -8413,7 +9376,7 @@ function openPicker(cfg){
   } else if(cfg.mode==='upgrade'||cfg.mode==='remove'||cfg.mode==='transform'){
     picker.cards = run.deck.map(function(c,i){return {inst:c, i:i};}).filter(function(x){
       var d=cardDef(x.inst);
-      if(cfg.mode==='upgrade') return d && !d.curse && x.inst.ups<(d.maxUp||1) && (!cfg.type || d.type===cfg.type);
+      if(cfg.mode==='upgrade') return d && !d.curse && CHIM.canUp(x.inst,d) && (!cfg.type || d.type===cfg.type);
       return true;
     });
   } else if(cfg.mode==='card'){
@@ -8562,7 +9525,7 @@ function pickerClick(i){
   }
   if(mode==='transform'){
     var inst=picker.cards[i].inst;
-    var di=run.deck.indexOf(inst); if(di>=0){ var nc=makeRewardCard(); if(picker.up) nc.ups=1; run.deck[di]=nc; STATS.add('cardsTransformed',1); }
+    var di=run.deck.indexOf(inst); if(di>=0){ var nc=makeRewardCard(); if(picker.up) nc.ups=1; if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'instant'); run.deck[di]=nc; STATS.add('cardsTransformed',1); }
     picker.n=(picker.n||1)-1;
     if(picker.n>0){ picker.cards.splice(i,1); render(); return; }
     closePicker(); return;
@@ -8615,6 +9578,7 @@ function closePicker(cancel){
 /* ---------- 奖励领取 ---------- */
 function deckPush(inst, opts){
   var _noFx=!!(opts && opts.noFx);
+  if(typeof CHIM!=='undefined' && CHIM.autoDeck) CHIM.autoDeck(inst);
   var _deckBefore=null, _deckPrev=null;
   if(_noFx) __deckAnimDepth++;
   if(!_noFx && __deckAnimDepth===0 && !picker && run && run.deck){
@@ -8648,9 +9612,10 @@ function deckPush(inst, opts){
 function takeRewardHp(){ if(!reward||reward.cardTaken) return; run.maxHp+=2; run.hp+=2; reward.cardTaken=true; reward.cards=[]; toast('颂钵：最大生命 +2。'); save(); render(); }
 function takeRewardPotion(){
   if(!reward || !reward.potion) return;
+  if(potionSlotsFull()) return;
   var p=reward.potion;
   reward.potion=null;
-  gainPotion(p);   // 沿用统一药水获取界面：空栏自动放入，满栏先丢一瓶
+  gainPotionDirect(p);
   save(); render();
 }
 function pickerToggle(i){ if(!picker||(picker.mode!=='gamble'&&picker.mode!=='purity'&&picker.mode!=='cmseal'&&picker.mode!=='opmulti')) return; var s=picker.selected; var k=s.indexOf(i); if(k>=0)s.splice(k,1); else { var max=(picker.mode==='opmulti')?(picker.max||picker.n||1):((picker.mode==='purity'||picker.mode==='cmseal')?(picker.n||3):999); if(s.length>=max) return; s.push(i); } render(); }
@@ -8766,7 +9731,7 @@ function buyCard(i){ var c=shop.cards[i]; if(!c)return; var p=shopPrice(c.price)
   deckPush(c,{noFx:true});
   if(hasRelic('送货员')){ var nc=shopRestockCard(c); if(nc) shop.cards[i]=nc; else shop.cards.splice(i,1); } else shop.cards.splice(i,1); save(); render(); }
 function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); save(); render(); }
-function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(run.gold<p){toast('金币不足。');return;} if(potionSlotsFull()){ if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offerBuy==='function'){ window.SPIRE_POTION_UI.offerBuy(po,p,i); return; } toast('药水栏已满。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotion(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
+function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(potionSlotsFull()) return; if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotionDirect(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
 function buyRemove(){ if(shop.removeUsed){toast('本次已移除过。');return;} var p=cardRemovalPrice(); if(run.gold<p){toast('金币不足。');return;} openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){shop.removeUsed=true;run.cardRemoves=(run.cardRemoves||0)+1;run.gold-=p;run.mawSpent=true; run.pigDisabled=true;STATS.add('goldSpent',p);wongoBadgeCashback(p);save();render();}}); }
 function restGirya(){ applyOps([{k:'girya',v:1}],{}, true); afterRest(); }
 function restPipe(){ applyOps([{k:'pipe',v:1}],{}, true); }
@@ -9065,7 +10030,7 @@ function applyOps(ops, ctx, relicMode){
       case 'flech': I.playerAttack(v*handCount('skl'),1,ctx); break;
       /* ===== STS2 官方新卡 ===== */
       case 'aggression': B.persist.push({when:'turn',ops:[{k:'drawUpAtk',v:1}]}); break;
-      case 'drawUpAtk': { if(B.discard.length){ var das=B.discard.filter(function(c){var dd=E.cardDef(c);return dd&&dd.type==='atk';}); if(das.length){ var dac=das[Math.floor(CMOD.rnd()*das.length)]; B.discard.splice(B.discard.indexOf(dac),1); var dad=E.cardDef(dac); if(dad&&dac.ups<(dad.maxUp||1)) dac.ups++; handPush(dac); } } break; }
+      case 'drawUpAtk': { if(B.discard.length){ var das=B.discard.filter(function(c){var dd=E.cardDef(c);return dd&&dd.type==='atk';}); if(das.length){ var dac=das[Math.floor(CMOD.rnd()*das.length)]; B.discard.splice(B.discard.indexOf(dac),1); var dad=E.cardDef(dac); if(dad&&CHIM.canUp(dac,dad)) dac.ups++; handPush(dac); } } break; }
       case 'ashS': I.playerAttack(v+B.exhaust.length*((ctx.card&&ctx.card.ups)?4:3),1,ctx); break;
       case 'bully': if(e) I.playerAttack(v+(e.buff.vul||0)*((ctx.card&&ctx.card.ups)?3:2),1,ctx); break;
       case 'dismantle': if(e){ I.playerAttack(v,1,ctx); if(e.buff.vul>0) I.playerAttack(v,1,ctx); } break;
@@ -9101,6 +10066,7 @@ case 'beetle4': B.beetleTurns=4; break;
       case 'fur': B.buff.fur=(B.buff.fur||0)+v; break;
       case 'mp': I.playerAttack(v, op.hits||1, ctx, {all:true, pierce:true}); break;
       case 'mark': if(e) I.addDebuff(e,'mark',v); break;
+      case 'lock': if(e) I.addDebuff(e,'lock',v); break;
       case 'spendrage': { var sr=B.res.rage; B.res.rage=0; I.playerAttack(sr*v,1,ctx); break; }
       case 'spendedge': { var se=B.res.edge; B.res.edge=0; I.playerAttack(se*v,1,ctx); break; }
       case 'spendarc': { var sa=B.res.arc; B.res.arc=0; I.playerAttack(sa*v,1,ctx,{all:true}); break; }
@@ -9475,15 +10441,15 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'upDisc': {
         if(!B.discard.length) break;
         if(/随机/.test(cardTextOf(ctx.card))){
-          for(var ud=0;ud<v&&B.discard.length;ud++){ var uc=B.discard[Math.floor(CMOD.rnd()*B.discard.length)]; var ud2=E.cardDef(uc); if(ud2&&uc.ups<(ud2.maxUp||1)) uc.ups++; }
+          for(var ud=0;ud<v&&B.discard.length;ud++){ var uc=B.discard[Math.floor(CMOD.rnd()*B.discard.length)]; var ud2=E.cardDef(uc); if(ud2&&CHIM.canUp(uc,ud2)) uc.ups++; }
         } else {
           var upd=Math.min(v,B.discard.length);
-          pickMany(B.discard.slice(),upd,'升级弃牌堆中的 '+upd+' 张牌',function(sel){ sel.forEach(function(c){ var d=E.cardDef(c); if(d&&c.ups<(d.maxUp||1)) c.ups++; }); });
+          pickMany(B.discard.slice(),upd,'升级弃牌堆中的 '+upd+' 张牌',function(sel){ sel.forEach(function(c){ var d=E.cardDef(c); if(d&&CHIM.canUp(c,d)) c.ups++; }); });
         }
         break;
       }
       case 'upHand': {
-        var uh=B.hand.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);});
+        var uh=B.hand.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&CHIM.canUp(c,d);});
         if(!uh.length) break;
         pickMany(uh,Math.min(v||1,uh.length),'升级手牌中的 '+(v||1)+' 张牌',function(sel){ sel.forEach(function(c){ c.ups++; }); });
         break;
@@ -9491,7 +10457,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'upHandAll': {
         // 战斗开始钩子执行时首回合手牌还没抽，先记下，等开局抽牌后再升级。
         if(B.turn===0) B.upHandAllPending=true;
-        (B.hand||[]).forEach(function(c){ var d=E.cardDef(c); if(d && !d.curse && (c.ups||0)<(d.maxUp||1)) c.ups=(c.ups||0)+1; });
+        (B.hand||[]).forEach(function(c){ var d=E.cardDef(c); if(d && !d.curse && CHIM.canUp(c,d)) c.ups=(c.ups||0)+1; });
         break;
       }
       case 'upAll': ['draw','hand','discard','exhaust'].forEach(function(zn){ (B[zn]||[]).forEach(function(c){ var d=E.cardDef(c); if(d&&!d.curse) c.ups=Math.max(c.ups,1); }); }); break;
@@ -9567,7 +10533,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
         ]});
       } break;
       case 'exec': if(e&&e.hp<=v) I.killEnemy(e); break;
-      case 'lessonUp': if(e&&e.hp<=0){ var lc2=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}); if(lc2.length) lc2[Math.floor(CMOD.rnd()*lc2.length)].ups++; } break;
+      case 'lessonUp': if(e&&e.hp<=0){ var lc2=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&CHIM.canUp(c,d);}); if(lc2.length) lc2[Math.floor(CMOD.rnd()*lc2.length)].ups++; } break;
       case 'feedKill': if(e&&e.hp<=0){ run().maxHp+=v; run().hp+=v; } break;
       case 'killStars': if(e&&e.hp<=0) I.gainStars(v); break;
       case 'extraTurn': B.extraTurns=(B.extraTurns||0)+(v||1); B.energy+=3; I.drawCards(3); break;
@@ -9781,11 +10747,11 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'pipe': E.openPicker({mode:'remove',n:1,title:'宁静烟斗：移除一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'shovel': E.rollRelic(); break;
       case 'brim': B.buff.str+=2; al().forEach(function(x){x.buff.str+=1;}); break;
-      case 'upHandRand': { var uh2=B.hand.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}); if(uh2.length) uh2[Math.floor(CMOD.rnd()*uh2.length)].ups++; break; }
+      case 'upHandRand': { var uh2=B.hand.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&CHIM.canUp(c,d);}); if(uh2.length) uh2[Math.floor(CMOD.rnd()*uh2.length)].ups++; break; }
       case 'bloodPotion': I.healHp(Math.floor(run().maxHp*0.2)); break;
       case 'fairyPotion': run().fairyPotion=true; run().fairyUsed=false; run().fairyPct=(typeof op.v==='number'?op.v:30); break;
       case 'fillPotions': { var _fpNeed=Math.max(0, E.potionSlotCap()-run().potions.length); for(var _fpi=0;_fpi<_fpNeed;_fpi++) E.gainPotion(D.potions[Math.floor(CMOD.rnd()*D.potions.length)]); break; }
-      case 'upDraw2': { var _udp=B.draw.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&c.ups<(d.maxUp||1);}); for(var _udi=0;_udi<v&&_udp.length;_udi++){ var _udk=Math.floor(CMOD.rnd()*_udp.length); var _udc=_udp.splice(_udk,1)[0]; _udc.ups=(_udc.ups||0)+1; } break; }
+      case 'upDraw2': { var _udp=B.draw.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&CHIM.canUp(c,d);}); for(var _udi=0;_udi<v&&_udp.length;_udi++){ var _udk=Math.floor(CMOD.rnd()*_udp.length); var _udc=_udp.splice(_udk,1)[0]; _udc.ups=(_udc.ups||0)+1; } break; }
       case 'zeroHand2': { for(var _zhi=0;_zhi<v;_zhi++){ var _zidx=B.draw.findIndex(function(c){var d=E.cardDef(c);return d&&d.cost===0;}); if(_zidx<0)break; var _zc=B.draw.splice(_zidx,1)[0]; _zc.free=true; handPush(_zc); } break; }
       case 'dupNext': B.dupNext=true; break;
       case 'escape': if(B.enemies[0].tier!=='boss'){ B.over=true; E.S='map'; E.save(); } break;
@@ -9899,7 +10865,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'none': break;
       case 'upAllDeck': run().deck.forEach(function(c){ var d=E.cardDef(c); if(d&&!d.curse&&!d.token) c.ups=Math.max(c.ups,1); }); break;
       case 'noheal': run().noheal=true; break;   // 心智绽放·我是清醒：本局无法回复生命（事件效果，非遗物）
-      case 'upRand': { var ur=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&!d.token&&c.ups<(d.maxUp||1);}); ur.sort(function(){return CMOD.rnd()-0.5;}); for(var ui2=0;ui2<Math.min(v,ur.length);ui2++) ur[ui2].ups++; break; }
+      case 'upRand': { var ur=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&!d.token&&CHIM.canUp(c,d);}); ur.sort(function(){return CMOD.rnd()-0.5;}); for(var ui2=0;ui2<Math.min(v,ur.length);ui2++) ur[ui2].ups++; break; }
       case 'removeN': E.openPicker({mode:'remove',n:v,title:'移除 '+v+' 张牌',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'gain': { var gn=op.v, gnn=op.n||1; for(var gni=0;gni<gnn;gni++){ if(D.tokens[gn]){ run().deck.push(E.makeToken(gn)); } else { var gp=null,gi2=-1; Object.keys(D.cards).forEach(function(pk){ if(gp)return; D.cards[pk].forEach(function(d,i){ if(gp)return; if(d.name===gn){gp=pk;gi2=i;} }); }); if(gp) run().deck.push(E.makeCard(gp,gi2)); } } E.toast('获得卡牌：'+gn); break; }
       case 'gain3': { var gk=D.cards[op.v]?op.v:run().char; for(var g3=0;g3<3;g3++){ run().deck.push(E.makeCard(gk,Math.floor(CMOD.rnd()*D.cards[gk].length))); } E.toast('获得 3 张'+gk+'牌。'); break; }
@@ -10141,12 +11107,17 @@ function canPlay(inst){
   var d=E.cardDef(inst);
   if(!d) return false;
   if(d.cost==='-'){
-    if(d.curse && E.hasRelic('蓝蜡烛')) return true;
-    if(I.isStatus(d) && E.hasRelic('医药箱')) return true;
-    return false;
+    if(inst.aug && typeof CHIM!=='undefined' && CHIM.allowUnplayable(inst)){ /* 增幅允许打出 */ }
+    else if(d.curse && E.hasRelic('蓝蜡烛')) return true;
+    else if(I.isStatus(d) && E.hasRelic('医药箱')) return true;
+    else return false;
   }
-  if(d.curse && d.name!=='执迷' && !E.hasRelic('蓝蜡烛')) return false;
-  if(I.isStatus(d) && !E.hasRelic('医药箱')) return false;
+  var _augAllow = !!(inst.aug && typeof CHIM!=='undefined' && CHIM.allowUnplayable(inst));
+  if(!_augAllow){
+    if(d.curse && d.name!=='执迷' && !E.hasRelic('蓝蜡烛')) return false;
+    if(I.isStatus(d) && !E.hasRelic('医药箱')) return false;
+  }
+  if(inst.aug && typeof CHIM!=='undefined' && CHIM.has(inst,'absolute') && B.augNonAbsPlayed) return false;
   if(d.name!=='执迷' && B.hand.some(function(c){ var cd=E.cardDef(c); return cd && cd.name==='执迷'; })) return false;
   if(B.encoreLock) return false;
   if(B.entangled && d.type==='atk') return false;
@@ -10206,6 +11177,9 @@ function playCard(inst, opts){
     if(ENCH.has(inst,'corrupted')) I.loseHp(2,'card');
     if(ENCH.has(inst,'goopy')) _aes.goopyBlock = (_aes.goopyBlock||0)+1;
   }
+  // ---- 奇美拉增幅·出牌时效果 ----
+  if(typeof CHIM!=='undefined' && !(inst.aug && CHIM.has(inst,'absolute'))) B.augNonAbsPlayed=true;
+  if(inst.aug && typeof CHIM!=='undefined') CHIM.onPlay(inst, B);
   B.cardsPlayed++; B.cardsPlayedThisTurn++;
   if(d.name==='异鸟扑击') run().birdPecks=(run().birdPecks||0)+1;
   if(E.hasRelic('不安油灯') && !B.lampUsed && cardAppliesDebuff(d)){
@@ -10227,7 +11201,7 @@ function playCard(inst, opts){
     if(d.type==='skl' && !B.rainbowSkl){ B.rainbowSkl=true; B.buff.str+=1; B.buff.dex+=1; }
     if(d.type==='pwr' && !B.rainbowPwr){ B.rainbowPwr=true; B.buff.str+=1; B.buff.dex+=1; }
   }
-  if(E.hasRelic('剃刀牙') && (d.type==='atk'||d.type==='skl') && inst.ups<(d.maxUp||1)) inst.ups=(inst.ups||0)+1;
+  if(E.hasRelic('剃刀牙') && (d.type==='atk'||d.type==='skl') && CHIM.canUp(inst,d)) inst.ups=(inst.ups||0)+1;
   if(E.hasRelic('骇人头盔') && typeof cost==='number' && cost>=3) I.gainBlock(4);
   if(E.hasRelic('音乐盒') && d.type==='atk' && !B.musicBoxAtk){
     B.musicBoxAtk=true; var _mcopy=JSON.parse(JSON.stringify(inst)); _mcopy.ethereal=true; _mcopy.uid=Date.now()+Math.random(); handPush(_mcopy); fireCreate(_mcopy);
@@ -10295,6 +11269,7 @@ function playCard(inst, opts){
   if(B.dupNext){times+=1;B.dupNext=false;}
   if(B.echo>0 && !B.echoUsed){times+=1;B.echoUsed=true;}
   if(E.hasRelic('死灵之书') && d.type==='atk' && !B.necroDone && (cost>=2||cost==='X')){times+=1;B.necroDone=true;}
+  if(inst.aug && typeof CHIM!=='undefined') times += CHIM.extraTimes(inst);
   if(B.dblAllTurn && d.type==='atk') times+=1;
   // 附魔·重放（华彩/涡旋）与「未掘宝石」等直接赋予的重放
   var _rps = ENCH.st(inst).replays||0;
@@ -10311,7 +11286,7 @@ function playCard(inst, opts){
   }
   if(E.hasRelic('臂甲') && !B.armorUsed && eff.some(function(o){return o.k==='b';})){ B.armorPending=true; }
   if(E.hasRelic('佩尔的士兵') && (B.pellSoldierCd||0)<=0 && eff.some(function(o){return o.k==='b';})){ B.pellSoldierPending=true; }
-  for(var t=0;t<times;t++){ applyOps(eff, ctx); if(B.over)break; }
+  for(var t=0;t<times;t++){ var _augPrev=B._augCard; B._augCard=inst; applyOps(eff, ctx); B._augCard=_augPrev; if(B.over)break; }
   B.armorPending=false;
   // 心脏节拍：在卡牌效果（含格挡）结算之后触发，先由格挡抵消
   var _beatN=1+B.enemies.reduce(function(s,e){return s+(e.beatExtra||0);},0);
@@ -10337,6 +11312,7 @@ function playCard(inst, opts){
   }
   else if(E.hasEx(inst)){ I.exhaustCard(inst); }
   else { B.discard.push(inst); }
+  if(inst.aug && typeof CHIM!=='undefined') CHIM.afterPlay(inst, B);
   // 口哨箭：结算后返回手牌
   if(inst.whistle){ var whi=B.discard.indexOf(inst); if(whi>=0){ B.discard.splice(whi,1); handPush(inst); } inst.whistle=false; }
   if(B.feral && d.type==='atk' && cost===0 && !B.feralDone){ B.feralDone=true; var _fi=B.discard.indexOf(inst); if(_fi>=0){B.discard.splice(_fi,1);handPush(inst);} }
@@ -10459,16 +11435,19 @@ function describe(inst){
   var d=E.cardDef(inst);
   if(!d) return '';
   if(d.curse) return d.desc||'无法打出。';
-  if(d.siteDesc){
+  if(d.siteDesc && !(typeof CHIM!=='undefined' && CHIM.idsOf && CHIM.idsOf(inst).length)){
     var sd=stripKeywordDesc((inst.ups>0 && d.siteDescUp) ? d.siteDescUp : d.siteDesc);
     var _siteMod=(inst.mod&&inst.mod.dmg)||0;
     if(_siteMod>0 && d.type==='atk'){
       sd=sd.replace(/造成\s*(\d+)\s*点伤害/g, function(_,n){ return '造成'+(Number(n)+_siteMod)+'点伤害'; });
     }
+    if(typeof CHIM!=='undefined' && CHIM.idsOf && CHIM.idsOf(inst).length) sd=CHIM.text(inst,sd,true);
+    if(typeof ENCH!=='undefined' && ENCH.text) sd=ENCH.text(inst,sd);
+    if(typeof CHIM!=='undefined' && CHIM.permText) sd=CHIM.permText(inst,sd);
     return sd;
   }
   if(d.name==='灼伤') return '不可打出。回合结束时若在手中，受到 2 点可被格挡的伤害，然后弃置此牌。';
-  var eff=E.cardEffects(inst);
+  var eff=E.cardEffects(inst,true);
   var _modDmg=(inst.mod&&inst.mod.dmg)||0;
   if(_modDmg>0){
     eff=eff.map(function(o){
@@ -10500,6 +11479,7 @@ function describe(inst){
   if(d.dynCost==='evis') s+='本回合每丢弃1张牌，费用-1。';
   if(d.dynCost==='blood') s+='本场每失去1次生命，费用-1。';
   if(d.dynCost==='sands') s+='每当此牌被保留时，其在本场战斗中的耗能减少 1。';
+  if(inst.aug && typeof CHIM!=='undefined') s=CHIM.text(inst,s,false);
   return s;
 }
 function describeOp(o){
@@ -11087,13 +12067,23 @@ function cardHTML(inst,opts){
   var typeLbl=TYPE_LABEL[d.type]||'技能';
   var siteText=(inst.ups>0 && d.siteDescUp) ? d.siteDescUp : (d.siteDesc||'');
   var flags=[];
-  if(d.exhaust||E.hasEx(inst)||cardSiteKeyword(siteText,'消耗')) flags.push('消耗'); if(d.ethereal||cardSiteKeyword(siteText,'虚无')) flags.push('虚无');
+  if(d.exhaust||E.hasEx(inst)||cardSiteKeyword(siteText,'消耗')) flags.push('消耗'); if(d.ethereal||(inst&&inst.ethereal)||cardSiteKeyword(siteText,'虚无')) flags.push('虚无');
   if(d.retain||(inst&&inst.retain)||(d.name==='打捞'&&inst&&inst.ups>0)||(d.name==='苦难'&&inst&&inst.ups>0)||cardSiteKeyword(siteText,'保留')) flags.push('保留');
-  if(d.innate||(d.innateUp&&inst.ups>0)||cardSiteKeyword(siteText,'固有')) flags.push('固有'); if(d.sly||(inst&&inst.sly)||cardSiteKeyword(siteText,'奇巧')) flags.push('奇巧');
+  if(d.innate||(inst&&inst.innate)||(d.innateUp&&inst.ups>0)||cardSiteKeyword(siteText,'固有')) flags.push('固有'); if(d.sly||(inst&&inst.sly)||cardSiteKeyword(siteText,'奇巧')) flags.push('奇巧');
   if(d.wah) flags.push('哇'); if(d.cho) flags.push('啾'); if(d.ki) flags.push('叽');
   if(inst.ench || (inst.enchants&&inst.enchants.length)) cardEnchantEntries(inst).forEach(function(en){
     flags.push('<span class="ench-tag" data-tip="'+esc('附魔 · '+en.label)+'|'+esc(en.desc)+'">✦'+esc(en.label)+'</span>');
   });
+  var _augIds=(typeof CHIM!=='undefined'&&CHIM.idsOf)?CHIM.idsOf(inst):[];
+  _augIds.forEach(function(_aid){
+    var _ai=CHIM.info(_aid); if(!_ai) return;
+    if(_ai.exhaust && flags.indexOf('消耗')<0) flags.push('消耗');
+    if(_ai.ethereal && flags.indexOf('虚无')<0) flags.push('虚无');
+    if(_ai.innate && flags.indexOf('固有')<0) flags.push('固有');
+    if(_ai.retain && flags.indexOf('保留')<0) flags.push('保留');
+  });
+  var _augLabel=_augIds.length?CHIM.labelFor(inst):'';
+  var _augTip=_augIds.length?('奇美拉增幅 · '+_augLabel+'|'+(CHIM.descLines?CHIM.descLines(inst):CHIM.descOf(inst))):'';
   var _r1=(inst.enchState&&inst.enchState.replays)||0, _r2=(inst.enchState&&inst.enchState.combatReplays)||0;
   var _rBase=_r1;
   // 牌组界面不在战斗内时，附魔的“首打重放”还没写入临时状态，这里按附魔层数显示。
@@ -11114,15 +12104,15 @@ function cardHTML(inst,opts){
   return '<div class="'+cls.join(' ')+'"'+fanStyle+' data-act="'+(opts.act||'')+'" data-char="'+esc(charTag)+'" data-idx="'+(opts.idx!=null?opts.idx:'')+'" data-i="'+(opts.i!=null?opts.i:'')+'" data-uid="'+esc(inst&&inst.uid!=null?inst.uid:'')+'">'+
     '<div class="cost '+costCls+'">'+costShow+star+'</div>'+
     (opts.hand?'<button class="cinfo" data-act="card-info" data-idx="'+(opts.idx!=null?opts.idx:'')+'" aria-label="卡牌详情">i</button>':opts.info?'<button class="cinfo" data-act="card-info-generic" aria-label="卡牌详情">i</button>':'')+
-    '<div class="cname">'+esc(d.name)+(inst.ups>0&&d.maxUp>1?'<span style="color:#7fe3a5;font-size:10px">+'+inst.ups+'</span>':'')+'</div>'+
+    '<div class="cname">'+(_augLabel?'<span class="aug-pfx'+(_augIds.length>1?' multi':'')+'" data-tip="'+esc(_augTip)+'">'+esc(_augLabel)+'·</span>':'')+esc(d.name)+(inst.ups>0&&d.maxUp>1?'<span style="color:#7fe3a5;font-size:10px">+'+inst.ups+'</span>':'')+'</div>'+
     '<div class="ctype">'+typeLbl+(flags.length?' · '+flags.join(' · '):'')+'</div>'+
     '<div class="ctext"><span class="cbody">'+richText(text)+'</span></div>'+
     '<div class="cbot"><span>'+typeLbl+'</span><span style="display:flex;align-items:center"><span class="gem" style="background:'+(RARITY_COLOR[d.rarity]||'#7d8894')+'"></span>'+g2+'</span></div></div>';
 }
 
 /* ---------- 状态 ---------- */
-var STATUS_NAME={str:'力量',dex:'敏捷',met:'金属化',thn:'荆棘',reg:'再生',art:'神器',bar:'壁垒',plat:'覆甲',intang:'无实体',vul:'易伤',weak:'虚弱',frail:'破甲',poi:'中毒',focus:'集中',buffer:'缓冲',shivBuff:'小刀强化',rit:'仪式',fur:'狂怒',mark:'标记',weaka:'虚弱',vula:'易伤',fraila:'破甲',poia:'中毒',entangle:'纠缠',hex:'妖术',confuse:'困惑',constrict:'缠绕',drawDown:'抽牌减少',addDraw:'抽牌增加',bAlly:'同伴格挡',bAll:'全体格挡',bMinion:'随从格挡',healAll:'全体治疗',fly:'飞行',enrage:'激怒',sharp:'尖皮',buffAll:'全体强化',suck:'吸魂',stasis:'停滞',cleanse:'净化',haste:'加速',rebirth:'重生',boom:'自爆',heartBuff:'强化',enrage2:'激怒',curious:'好奇',aD:'攻击',aGrow:'成长攻击',aTime:'时限攻击',divider:'分割',nom:'吞咬',bEqual:'等同格挡',summon2:'召唤',dazed:'晕眩',stingHits:'连刺',beat:'死亡节拍',invincible:'无敌',slow:'迟缓',angry:'愤怒',painful:'痛苦',reactive:'反应',lifelink:'生命链接',leader:'领袖',asleep:'沉睡',atkDown:'攻击衰减',fasten:'勒紧'};
-var STATUS_TIP={str:'每点使攻击伤害 +1。',dex:'每点使获得的格挡 +1。',met:'回合结束获得等同层数的格挡。',thn:'受到攻击时反弹等同层数的伤害。',reg:'回合结束回复等同层数的生命。',art:'抵消下一次负面状态。',bar:'格挡在回合开始时不再清空。',plat:'受到攻击伤害后失去 1 层。',intang:'受到的伤害降为 1。',vul:'受到的攻击伤害 +50%。',weak:'造成的攻击伤害 -25%。',frail:'获得的格挡 -25%。',poi:'回合开始失去等同层数的生命然后减 1。',focus:'提升充能球效果。',buffer:'抵消下一次生命损失。',rit:'回合结束获得等同层数的力量。',fur:'受到攻击时获得等同层数的力量。',mark:'被标记；「点穴」会对有标记的敌人造成等同标记层数的伤害，神器可抵消。',atkDown:'受到攻击伤害时，攻击力等量降低；在其回合结束时重置为 0。虚弱对其无效。',fasten:'本场战斗中，每张「防御」牌额外获得等同层数的格挡。'};
+var STATUS_NAME={str:'力量',dex:'敏捷',met:'金属化',thn:'荆棘',reg:'再生',art:'神器',bar:'壁垒',plat:'覆甲',intang:'无实体',vul:'易伤',weak:'虚弱',frail:'破甲',poi:'中毒',focus:'集中',buffer:'缓冲',shivBuff:'小刀强化',rit:'仪式',fur:'狂怒',mark:'标记',weaka:'虚弱',vula:'易伤',fraila:'破甲',poia:'中毒',entangle:'纠缠',hex:'妖术',confuse:'困惑',constrict:'缠绕',drawDown:'抽牌减少',addDraw:'抽牌增加',bAlly:'同伴格挡',bAll:'全体格挡',bMinion:'随从格挡',healAll:'全体治疗',fly:'飞行',enrage:'激怒',sharp:'尖皮',buffAll:'全体强化',suck:'吸魂',stasis:'停滞',cleanse:'净化',haste:'加速',rebirth:'重生',boom:'自爆',heartBuff:'强化',enrage2:'激怒',curious:'好奇',aD:'攻击',aGrow:'成长攻击',aTime:'时限攻击',divider:'分割',nom:'吞咬',bEqual:'等同格挡',summon2:'召唤',dazed:'晕眩',stingHits:'连刺',beat:'死亡节拍',invincible:'无敌',slow:'迟缓',angry:'愤怒',painful:'痛苦',reactive:'反应',lifelink:'生命链接',leader:'领袖',asleep:'沉睡',atkDown:'攻击衰减',fasten:'勒紧',lock:'锁定'};
+var STATUS_TIP={str:'每点使攻击伤害 +1。',dex:'每点使获得的格挡 +1。',met:'回合结束获得等同层数的格挡。',thn:'受到攻击时反弹等同层数的伤害。',reg:'回合结束回复等同层数的生命。',art:'抵消下一次负面状态。',bar:'格挡在回合开始时不再清空。',plat:'受到攻击伤害后失去 1 层。',intang:'受到的伤害降为 1。',vul:'受到的攻击伤害 +50%。',weak:'造成的攻击伤害 -25%。',frail:'获得的格挡 -25%。',poi:'回合开始失去等同层数的生命然后减 1。',focus:'提升充能球效果。',buffer:'抵消下一次生命损失。',rit:'回合结束获得等同层数的力量。',fur:'受到攻击时获得等同层数的力量。',mark:'被标记；「点穴」会对有标记的敌人造成等同标记层数的伤害，神器可抵消。',atkDown:'受到攻击伤害时，攻击力等量降低；在其回合结束时重置为 0。虚弱对其无效。',fasten:'本场战斗中，每张「防御」牌额外获得等同层数的格挡。',lock:'每层使其受到的攻击伤害 +25%。'};
 function buffChips(buff){
   var out=[];
   Object.keys(buff).forEach(function(k){
@@ -11297,6 +12287,7 @@ function powerChips(){
 /* ---------- 敌人意图 ---------- */
 function enemyIntent(e){
   if(E.hasRelic('符文圆顶')) return null;
+  if(e.hideIntent>0) return {cls:'buf', html:'<span class="il" data-tip="意图遮蔽|符文增幅：暂时无法看清该敌人的意图。">？？</span>'};
   if(e.stunned) return {cls:'buf', html:'<span class="il" data-tip="眩晕|本回合无法行动；当前招式会推迟到下一回合。">眩晕</span>'};
   var mv = (e.nextMove!=null)?e.def.moves[e.nextMove]:(e.sleepLeft>0 ? e.def.moves[Math.min(e.moveIdx,e.def.moves.length-1)] : e.def.moves[e.moveIdx%e.def.moves.length]);
   if(e.asleep) return {cls:'buf',html:'<span class="il">沉睡</span>'};
@@ -11654,21 +12645,26 @@ function actArt(act){
 }
 function mapBodyHtml(interactive,wrapId){
   var r=E.run, m=r.map; if(!m) return '';
+  var mpObs=!!(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.campaign);
+  var mpLiveHumans=(window.SPIRE_MP&&window.SPIRE_MP.players||[]).filter(function(p){return !p.bot&&p.alive!==false;});
+  var mpRouteTip=mpLiveHumans.length?'路线由存活队友选择':'机器人将自动选择路线';
   var rows=m.rows, RH=92, H=rows.length*RH+60;
+  var snake=!!(m.snake&&m.chain&&m.chain.length), chain=m.chain||[], snakeIdx=r.snakeIdx||0;
   var nodesHtml='', lines='';
+  function nodeX(node,ci,n){ return node.px!=null?node.px:(ci+0.5)/n*100; }
   rows.forEach(function(row,ri){
     var y=(rows.length-1-ri)*RH+40;
     var n=row.length;
-    // 当前层只点亮从上一节点真正连出去的节点，其余保持锁定
+    // 普通地图只点亮真正连出去的节点；蛇形地图只点亮链上的下一个节点
     var reach={};
-    if(ri===r.floor){
+    if(!snake && ri===r.floor){
       if(ri===0 || !r.node || !r.node.next){ row.forEach(function(_,ci){ reach[ci]=true; }); }
       else r.node.next.forEach(function(ci){ reach[ci]=true; });
       if((r.wingBoots||0)>0 && r.relics.some(function(x){return x.name==='羽翼之靴';})) row.forEach(function(_,ci){ reach[ci]=true; });
     }
     row.forEach(function(node,ci){
-      var x=(ci+0.5)/n*100;
-      var isCur=ri===r.floor && !!reach[ci];
+      var x=nodeX(node,ci,n);
+      var isCur=snake ? !!(chain[snakeIdx]&&chain[snakeIdx][0]===ri&&chain[snakeIdx][1]===ci) : (ri===r.floor&&!!reach[ci]);
       var cls='node '+node.type+(isCur?' avail':'')+(node.done?' done':'')+(!isCur&&!node.done?' locked':'');
       var inner=nodeIcon(node.type), lbl=NODE_LABEL[node.type], tip='';
       if(node.type==='boss'){
@@ -11677,22 +12673,36 @@ function mapBodyHtml(interactive,wrapId){
         var bd=D.enemies.find(function(en){return en.id===r.bossId;});
         if(bd){ lbl=BOSS_LABEL[r.bossId]||bd.name; tip=' title="首领：'+esc(lbl)+'"'; }
       }
-      nodesHtml+='<div class="'+cls+'" style="left:'+x+'%;top:'+y+'px"'+tip+' '+(interactive&&isCur?'data-act="node" data-idx="'+ci+'"':'')+'>'+
+      nodesHtml+='<div class="'+cls+'" style="left:'+x+'%;top:'+y+'px"'+tip+' '+(interactive&&isCur&&!mpObs?'data-act="node" data-idx="'+(snake?0:ci)+'"':'')+'>'+
         inner+'<span class="lbl">'+esc(lbl)+'</span></div>';
-      if(ri<rows.length-1){
+      if(!snake && ri<rows.length-1){
         var nxt=rows[ri+1], ny=(rows.length-2-ri)*RH+40;
         var links=node.next||nxt.map(function(_,ni){return ni;});
         links.forEach(function(ni){
           var nn=nxt[ni]; if(!nn) return;
-          var nx=(ni+0.5)/nxt.length*100;
+          var nx=nodeX(nn,ni,nxt.length);
           var act=node.done?'rgba(201,162,39,.4)':'rgba(120,132,142,.14)';
           lines+='<path d="M'+(x*10)+' '+y+' L'+(nx*10)+' '+ny+'" stroke="'+act+'" stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke" stroke-dasharray="'+(node.done?'':'3 5')+'"/>';
         });
       }
     });
   });
+  if(snake){
+    // 单一路线：把链上每个节点按顺序相连，形成横向+折返的蛇形上升线
+    for(var si=0;si<chain.length-1;si++){
+      var pa=chain[si], pb=chain[si+1];
+      var ra=rows[pa[0]], rb=rows[pb[0]]; if(!ra||!rb) continue;
+      var na=ra[pa[1]], nb=rb[pb[1]]; if(!na||!nb) continue;
+      var ax=nodeX(na,pa[1],ra.length), bx=nodeX(nb,pb[1],rb.length);
+      var ay=(rows.length-1-pa[0])*RH+40, by=(rows.length-1-pb[0])*RH+40;
+      var act=na.done?'rgba(201,162,39,.4)':'rgba(120,132,142,.14)';
+      lines+='<path d="M'+(ax*10)+' '+ay+' L'+(bx*10)+' '+by+'" stroke="'+act+'" stroke-width="1.4" fill="none" vector-effect="non-scaling-stroke" stroke-dasharray="'+(na.done?'':'3 5')+'"/>';
+    }
+  }
+  var floorStat=snake?((r.snakeIdx||0)+' / '+chain.length):(r.floor+' / '+rows.length);
   return '<div class="battle" style="flex:1"><div class="act-bg a'+r.act+'">'+actArt(r.act)+'</div><div class="map-hud"><div><div class="act-label">第 '+r.act+' 幕 / 4</div><div class="act-name">'+ACT_NAMES[r.act-1]+'</div></div>'+
-    '<div style="text-align:right;font-size:11px;color:#8b969f;line-height:1.7">击杀 '+r.stats.kills+' · 卡牌 '+r.deck.length+' 张<br>第 '+r.floor+' / '+rows.length+' 楼</div></div>'+
+    (mpObs?'<div style="text-align:center;font-size:11px;color:#e6c96a;line-height:1.7">你已阵亡 · 正在观战<br>'+mpRouteTip+'</div>':'')+
+    '<div style="text-align:right;font-size:11px;color:#8b969f;line-height:1.7">击杀 '+r.stats.kills+' · 卡牌 '+r.deck.length+' 张<br>第 '+floorStat+' 楼</div></div>'+
     '<div class="map-wrap" id="'+(wrapId||'mapwrap')+'"><div class="map-inner" style="height:'+H+'px"><svg class="map-svg" viewBox="0 0 1000 '+H+'" preserveAspectRatio="none">'+lines+'</svg>'+nodesHtml+'</div></div></div>';
 }
 function mapScreen(){
@@ -12305,7 +13315,7 @@ function itemIcon(name,kind,size){
 }
 /* 联机合作：回合锁状态（未联机时返回 null） */
 function mpTurnState(){ try{ if(window.SPIRE_MP&&typeof window.SPIRE_MP.turnLock==='function') return window.SPIRE_MP.turnLock(); }catch(e){} return null; }
-function mpWaiting(){ var t=mpTurnState(); return !!(t&&t.ended); }
+function mpWaiting(){ var MP=window.SPIRE_MP; if(MP&&MP.spectating&&MP.combat) return true; var t=mpTurnState(); return !!(t&&t.ended); }
 var __battleHandTurn=null, __battleHandLen=0;
 function fitMobileHand(h){
   if(!h) return;
@@ -12357,7 +13367,8 @@ function battleScreen(){
       (chips?'<div class="chips ehp-chips">'+chips+'</div>':'')+
       (eTags?'<div class="ehp-num mono">'+eTags+'</div>':'')+'</div>';
   }); var enemies=enemyCards.join('');
-  var hn=b.hand.length;
+  var mpDead=!!(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.combat);
+  var hn=mpDead?0:b.hand.length;
   var handParts=new Array(hn);
   for(var hi=0;hi<hn;hi++){
     var mid=(hn-1)/2, off=hi-mid;
@@ -12389,7 +13400,9 @@ function battleScreen(){
   }
   var mpT=mpTurnState();
   var endBtn;
-  if(mpT){
+  if(mpDead){
+    endBtn='<button class="btn primary turn-btn" disabled>观战中</button>';
+  } else if(mpT){
     endBtn='<button class="btn primary turn-btn'+(mpT.ended?' waiting':'')+'" data-act="endturn" '+((mpT.ended||!b.playerTurn)?'disabled':'')+'>'+
       (mpT.ended?('等待队友 '+mpT.done+'/'+mpT.total):'结束回合')+'</button>';
   } else {
@@ -12398,11 +13411,12 @@ function battleScreen(){
   var relicBar='<div class="bt-relicbar"><div class="bt-relics">'+
     (E.run.relics.length?E.run.relics.map(function(rl,i){ return '<button class="bt-relic" data-act="relic" data-i="'+i+'" data-relic="'+esc(rl.name)+'" data-tip="'+esc(rl.name)+'|'+esc((rl.desc||'')+relicCounterTip(rl))+'">'+itemIcon(rl.name,'rel',18)+relicCounterBadge(rl)+'</button>'; }).join(''):'<span class="bt-relic-empty">本局暂无遗物</span>')+
     '</div><div class="bt-turn">第 '+b.turn+' 回合</div></div>';
+  var spectateBar=mpDead?'<div style="position:fixed;left:50%;bottom:168px;transform:translateX(-50%);z-index:45;padding:7px 18px;border:1px solid rgba(201,162,39,.55);border-radius:20px;background:rgba(8,12,16,.9);color:#e6c96a;font-size:12px;letter-spacing:.08em;pointer-events:none">你已阵亡 · 正在观战</div>':'';
   var _prevLog=$('screen')?$('screen').querySelector('.log'):null;
   var _prevLogTop=_prevLog?_prevLog.scrollTop:0;
   var _prevLogAtBottom=!_prevLog||(_prevLog.scrollHeight-_prevLog.clientHeight-_prevLog.scrollTop)<8;
   $('screen').innerHTML='<div class="battle'+stanceCls+(act4?' act4':'')+'">'+
-    relicBar+
+    relicBar+spectateBar+
     '<div class="battle-stage'+(flankView?' flank-layout':'')+'">'+stageBg+
     '<div class="bt-floor"></div><div class="bt-torch l"></div><div class="bt-torch r"></div>'+
     '<div class="battle-hud"><b>'+ACT_NAMES[E.run.act-1]+'</b> · 第 '+E.run.floor+' 楼 · '+({boss:'首领战',elite:'精英战'}[b.tier]||'普通战斗')+' · 回合 '+b.turn+'</div>'+
@@ -12603,6 +13617,7 @@ function openCardDetailFromOverlay(inst){
   if(back) modalBackHtml=back;
 }
 function potionMenu(i){ var p=E.run.potions[i]; if(!p) return;
+  if(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.combat){ toast('阵亡后正在观战，无法使用药水。'); return; }
   var inReward=(E.S==='reward');
   modalBackHtml=(inReward && $('overlay').style.display==='block')?$('overlay').innerHTML:null;
   var buttons=inReward?'<p style="color:#8b969f;font-size:11px;text-align:center;margin-top:10px">战斗结算中，仅查看药水。</p>':'<div style="display:flex;gap:10px;justify-content:center;margin-top:14px"><button class="btn primary" data-act="potion-use" data-i="'+i+'">使用</button><button class="btn" data-act="potion-discard" data-i="'+i+'">丢弃</button></div>';
@@ -12804,18 +13819,21 @@ function cardInfoModal(inst, opts){
   var txt=C.describe(inst);
   var upTxt='';
   var maxUp=(d.maxUp===undefined?1:d.maxUp);
-  if(!d.curse&&maxUp>0&&(inst.ups||0)<maxUp){
+  if(!d.curse && CHIM.canUp(inst,d)){
     var cu={}; Object.keys(inst).forEach(function(k){ cu[k]=inst[k]; }); cu.ups=(inst.ups||0)+1;
     try{ var t2=C.describe(cu); if(t2&&t2!==txt) upTxt=t2; }catch(e){}
   }
   var kws=[];
   if(d.exhaust||E.hasEx(inst)) kws.push(['消耗','打出后从本场战斗中移除，本场不再出现。']);
-  if(d.ethereal) kws.push(['虚无','回合结束时若仍在手中，此牌被消耗。']);
-  if(d.retain||d.name==='打捞'&&inst.ups>0||d.name==='苦难'&&inst.ups>0) kws.push(['保留','回合结束时不会被弃置，留在手中。']);
-  if(d.innate||(d.innateUp&&inst.ups>0)) kws.push(['固有','战斗开始时必定出现在起始手牌中。']);
+  if(d.ethereal||inst.ethereal) kws.push(['虚无','回合结束时若仍在手中，此牌被消耗。']);
+  if(d.retain||inst.retain||d.name==='打捞'&&inst.ups>0||d.name==='苦难'&&inst.ups>0) kws.push(['保留','回合结束时不会被弃置，留在手中。']);
+  if(d.innate||inst.innate||(d.innateUp&&inst.ups>0)) kws.push(['固有','战斗开始时必定出现在起始手牌中。']);
   if(d.sly||(inst&&inst.sly)) kws.push(['奇巧','被弃置时触发它的额外效果。']);
   if(inst.ench || (inst.enchants&&inst.enchants.length)) cardEnchantEntries(inst).forEach(function(en){
     kws.push(['附魔 · '+en.label, en.desc||'']);
+  });
+  if(typeof CHIM!=='undefined' && CHIM.idsOf) (CHIM.sortedIds?CHIM.sortedIds(inst):CHIM.idsOf(inst)).forEach(function(id){
+    var _a=CHIM.info(id); if(_a) kws.push(['奇美拉 · '+_a.n, _a.d||'']);
   });
   var kwHtml=kws.map(function(k){ return '<div><b>'+esc(k[0])+'</b>'+(k[1]?'：'+esc(k[1]):'')+'</div>'; }).join('');
   function pill(t){ return '<span class="ci-pill">'+esc(t)+'</span>'; }
@@ -12891,6 +13909,10 @@ function relicRewardHtml(r, opt){
 }
 function rewardModal(){
   var rw=E.reward; if(!rw){ return; }
+  if(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.campaign){
+    modal('<div class="rw-head"><h2>你已阵亡 · 正在观战</h2></div><p style="text-align:center;color:#aebbc4">战斗奖励由存活队友领取。</p><div style="display:flex;justify-content:center;margin-top:14px"><button class="btn primary" data-act="reward-skip">继续观战</button></div>','mp-spectator-reward');
+    return;
+  }
   var cards=rw.cards.length?'<div class="reward-grid" data-reward-group="0">'+rw.cards.map(function(c,i){return cardHTML(c,{reward:true,act:'reward-card',i:i,info:true});}).join('')+'</div>':'';
   var bowl=(rw.cards.length&&!rw.cardTaken&&E.hasRelic('颂钵'))?'<div style="text-align:center;margin-top:8px"><button class="btn" data-act="reward-hp">颂钵：改为 +2 最大生命</button></div>':'';
   var cardTools='';
@@ -13263,7 +14285,7 @@ function pickerModal(){
   var title=p.title||({upgrade:'选择一张牌升级',remove:'选择一张牌移除',transform:'选择一张牌变化',card:'选择一张卡牌',scry:'预知：点击丢弃',chant:'吟唱：选择一张取回',gamble:'赌博筹码：选择要弃掉的牌',bottle:'选择一张牌（战斗开始固有）',mirror:'多利之镜：选择一张牌复制',codex:'尼利的宝典：选择一张置入抽牌堆',discover:'发现：选 1 张加入手牌（本回合 0 费）',purity:'净化：选择要消耗的牌',fetch:'选择一张取回手牌',forethought:'预谋：选择一张置于抽牌堆底',thinkahead:'深谋远虑：选择一张置于抽牌堆顶',op:'选择一张牌',opmulti:'选择牌'}[p.mode]||'选择');
   var cards=p.cards.map(function(x,i){
     var can=true;
-    if(p.mode==='upgrade'){ var d=E.cardDef(x.inst); can=x.inst.ups<(d.maxUp||1); }
+    if(p.mode==='upgrade'){ var d=E.cardDef(x.inst); can=CHIM.canUp(x.inst,d); }
     var selMark=((p.mode==='gamble'||p.mode==='purity'||p.mode==='cmseal'||p.mode==='opmulti')&&p.selected&&p.selected.indexOf(i)>=0)?'<div style="text-align:center;color:#7fc5b3;font-size:11px">已选</div>':'';
     return '<div style="opacity:'+(can?1:.4)+'">'+cardHTML(x.inst,{idx:i,act:can?'picker-card':'',mini:true})+selMark+'</div>';
   }).join('');
@@ -13497,12 +14519,12 @@ function toast(t){ E.toast(t); }
 
 
 /* ---------- Loadout / Mod 面板 ---------- */
-var loOpen=false, loTab='relic', loSearch='', loScrollTop=0, loEnchUid=null;
+var loOpen=false, loTab='relic', loSearch='', loScrollTop=0, loEnchUid=null, loChimUid=null;
 function loAfterDebug(){ if(E.picker||(E.run&&E.run.cauldronPicks>0)) loOpen=false; render(); }
 function loList(){
   var h='<div style="display:flex;gap:8px;margin-bottom:10px"><input id="lo-search" placeholder="搜索（支持中文）…" value="'+esc(loSearch)+'" style="flex:1;background:#0d1216;border:1px solid #2a3844;color:#dfe6ea;padding:6px 10px;border-radius:2px"></div>';
-  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+['relic','potion','card','power','monster','battle','map','reward','debug','event','preset'].map(function(t){
-    var lbl={relic:'遗物',potion:'药水',card:'卡牌',power:'能力',monster:'怪物',battle:'战斗',map:'地图',reward:'奖励',debug:'调试',event:'事件',preset:'配装预设'}[t];
+  h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">'+['relic','potion','card','chimera','power','monster','battle','map','reward','debug','event','preset'].map(function(t){
+    var lbl={relic:'遗物',potion:'药水',card:'卡牌',chimera:'奇美拉',power:'能力',monster:'怪物',battle:'战斗',map:'地图',reward:'奖励',debug:'调试',event:'事件',preset:'配装预设'}[t];
     return '<button class="btn sm'+(loTab===t?' primary':'')+'" data-act="lo-tab" data-tab="'+t+'">'+lbl+'</button>';
   }).join('')+'</div>';
   h+='<div id="lo-list">'+loBody()+'</div>';
@@ -13518,6 +14540,7 @@ function loRefresh(){
 }
 function loBody(){
   if(loEnchUid) return loEnchantBody(loEnchUid);
+  if(loChimUid) return loChimBody(loChimUid);
   var q=loSearch.toLowerCase();
   function hit(n){ return !q || (n||'').toLowerCase().indexOf(q)>=0; }
   var RAR={B:'基础',C:'普通',U:'罕见',R:'稀有',L:'首领',S:'特殊'};
@@ -13607,12 +14630,14 @@ function loBody(){
         '<button class="btn sm" data-act="lo-clone-card" data-uid="'+c.uid+'">复制</button>'+
         '<button class="btn sm" data-act="lo-card-cheap" data-uid="'+c.uid+'">费-1</button>'+
         '<button class="btn sm" data-act="lo-enchant-card" data-uid="'+c.uid+'">附魔</button>'+
+        '<button class="btn sm" data-act="lo-aug-card" data-uid="'+c.uid+'">增幅</button>'+
         '<button class="btn sm" data-act="lo-mod-card" data-uid="'+c.uid+'">修改</button>'+
         '<button class="btn sm danger" data-act="lo-rm-card" data-uid="'+c.uid+'">删除</button>';
       var enLabels=cardEnchantLabels(c);
+      var augName=CHIM.idOf(c)?CHIM.labelFor(c):'';
       return item(glyph(TYC[d.type]||'?','ct-'+d.type),
-        esc(d.name)+(c.ups>0?'<span class="lo-up">+'+c.ups+'</span>':'')+tag(TYN[d.type]||'')+rarTag(d.rarity),
-        esc(C.describe(c)||'')+(enLabels.length?'<br><span style="color:#c9a227">✦'+esc(enLabels.join(' · '))+'</span>':''), acts);
+        (augName?'<span style="color:#d0a6e0">'+esc(augName)+'·</span>':'')+esc(d.name)+(c.ups>0?'<span class="lo-up">+'+c.ups+'</span>':'')+tag(TYN[d.type]||'')+rarTag(d.rarity),
+        esc(C.describe(c)||'')+(enLabels.length?'<br><span style="color:#c9a227">✦'+esc(enLabels.join(' · '))+'</span>':'')+(augName?'<br><span style="color:#d0a6e0">◆'+esc(augName)+'</span>':''), acts);
     }).join('')||'<div class="lo-empty">牌组为空</div>';
     var chars=Object.keys(D.cards);
     var curseList=[], tokenList=[], _seenCurse={};
@@ -13672,6 +14697,40 @@ function loBody(){
         '<button class="btn sm primary" data-act="lo-give-card"'+giveAttrs+'>给予</button>'+
         (isCurse || (isToken && !(d.maxUp>0)) ? '' : '<button class="btn sm" data-act="lo-give-card-up"'+giveAttrs+'>升级</button>'),'compact one');
     }).join('')||'<div class="lo-empty">没有可添加的卡牌</div>';
+  } else if(loTab==='chimera'){
+    var AUG_RAR={C:'普通',U:'罕见',R:'稀有'};
+    var augs=CHIM.list().filter(function(a){ return hit(a.n)||hit(a.en)||hit(a.d); });
+    var withAug=E.run.deck.filter(function(c){ return CHIM.idsOf(c).length; });
+    h+=sec('奇美拉卡牌 · '+CHIM.list().length+' 种增幅（当前 '+withAug.length+' 张牌带有增幅）');
+    var _autoRow=function(cat,ch,title,desc){
+      var ac=CHIM.autoCfg(cat);
+      return item(glyph(ch,'ct-buff'),title,desc,
+        '<div class="lo-auto">'+
+          '<label><input type="checkbox" data-chim-auto="'+cat+'" data-field="on"'+(ac.on?' checked':'')+'> 启用</label>'+
+          '<label>数量 <select data-chim-auto="'+cat+'" data-field="n">'+[1,2,3].map(function(n){return '<option value="'+n+'"'+(ac.n===n?' selected':'')+'>'+n+'</option>';}).join('')+'</select></label>'+
+          '<label>概率 <input type="number" min="0" max="100" step="1" data-chim-auto="'+cat+'" data-field="p" value="'+ac.p+'">%</label>'+
+        '</div>','compact');
+    };
+    h+=sec('自动增幅规则');
+    h+=_autoRow('shop','商','允许修改商店牌','商店货架生成的卡牌按数量与概率附加随机增幅；购买后不再按“立刻获得”重复判定。');
+    h+=_autoRow('instant','获','允许修改立刻获得的牌（噬咬，潘多拉的魔盒，诅咒，等等）','事件、遗物、变化、诅咒等直接加入牌组的牌按设置附加随机增幅。');
+    h+=_autoRow('combat','战','允许修改战斗中添加入的牌','战斗中加入手牌或牌堆的新牌按设置附加随机增幅；原本就在牌堆里的牌不受影响。');
+    h+='<div class="lo-empty" style="font-size:10px;line-height:1.5">自动增幅每张牌只判定一次：先按概率判定，命中后附加设定数量的随机增幅。只作用于此后新获得的牌；已有卡牌和已有商店库存不会追溯修改。</div>';
+    h+=item(glyph('随','ct-buff'),'随机增幅','为牌组中增幅未满 3 个的牌随机附加 1 / 5 / 10 个随机增幅。',
+      [1,5,10].map(function(n){return '<button class="btn sm" data-act="lo-rand-aug" data-n="'+n+'">随机 '+n+' 张</button>';}).join(''),'compact');
+    h+=item(glyph('清','ct-curse'),'清除增幅','移除牌组中全部奇美拉增幅（附魔不受影响）。',
+      '<button class="btn sm danger" data-act="lo-clear-augs">全部清除</button>','compact');
+    h+=sec('机制');
+    h+=item(glyph('说','ct-event'),'前缀增幅',
+      '每张牌最多 3 个增幅。增幅会实际改写伤害、格挡、费用、重放，并接入抽牌、消耗、回合开始、失去生命等触发，卡面数值同步变化。',
+      '','compact');
+    h+=sec('全部增幅 · '+augs.length+' 种');
+    h+=augs.map(function(a){
+      var btn='<button class="btn sm primary" data-act="lo-aug-rand" data-aid="'+a.id+'">给随机牌</button>';
+      return item(glyph('◆','ct-'+(a.k==='atk'?'atk':a.k==='skl'?'skl':'buff')),
+        esc(a.n)+rarTag(a.r)+tag(a.k==='any'?'任意':(a.k==='atk'?'攻击':'技能')),
+        esc(a.d), btn);
+    }).join('')||'<div class="lo-empty">没有匹配的增幅</div>';
   } else if(loTab==='power'){
     var ks=['str','dex','weak','vul','frail','poi','art','intang','met','thn','reg','rit'];
     var KN={str:'力量',dex:'敏捷',weak:'虚弱',vul:'易伤',frail:'破甲',poi:'中毒',art:'神器',intang:'无实体',met:'金属化',thn:'荆棘',reg:'再生',rit:'仪式'};
@@ -13856,6 +14915,36 @@ function loEnchantBody(uid){
   return h;
 }
 var loChar=null;
+function loChimBody(uid){
+  var c=E.run.deck.filter(function(x){return String(x.uid)===String(uid);})[0];
+  if(!c){ loChimUid=null; return loBody(); }
+  var d=E.cardDef(c)||{};
+  var curIds=CHIM.sortedIds?CHIM.sortedIds(c):CHIM.idsOf(c);
+  var cur=curIds.length?CHIM.labelFor(c):'无';
+  var curChips=curIds.map(function(id){
+    return '<span style="display:inline-block;margin:2px 4px 2px 0;padding:1px 5px;border:1px solid #6f557d;border-radius:3px;color:#d9b9e8">'+esc(CHIM.info(id).n)+
+      ' <button class="btn sm danger" style="padding:0 3px;margin-left:2px;line-height:1.1" data-act="lo-chim-remove" data-uid="'+esc(String(c.uid))+'" data-aid="'+esc(id)+'">×</button></span>';
+  }).join('');
+  var ids=CHIM.list().filter(function(a){ return a.k==='any'||d.type===a.k; });
+  var RARN={C:'普通',U:'罕见',R:'稀有'};
+  var h='<button class="btn sm" data-act="lo-chim-back">← 返回牌组</button>'+
+    '<div class="lo-it" style="margin-top:8px"><div class="lo-it-ic glyph ct-'+(d.type||'any')+'">'+esc((d.name||'?').slice(0,1))+'</div>'+
+    '<div class="lo-it-tx"><div class="lo-it-n">'+(curIds.length?'<span style="color:#d0a6e0">'+esc(cur)+'·</span>':'')+esc(d.name||'?')+(c.ups>0?'<span class="lo-up">+'+c.ups+'</span>':'')+'</div>'+
+    '<div class="lo-it-d">当前增幅（'+curIds.length+'/3）：'+(curChips||'无')+'</div></div>'+
+    (curIds.length?'<div class="lo-it-act"><button class="btn sm danger" data-act="lo-chim-clear" data-uid="'+esc(String(c.uid))+'">全部移除</button></div>':'')+'</div>'+
+    '<div class="lo-sec">可附加增幅 · '+ids.length+' 种</div>'+
+    '<div class="lo-note" style="font-size:11px;color:#7f8d97;line-height:1.5;margin:2px 0 8px">每张牌最多 3 个增幅，可同时叠加；已满 3 个时需先移除一个。攻击牌只能选攻击类增幅，技能牌只能选技能类，标注「任意」的两种都能用。</div>';
+  h+=ids.map(function(a){
+    var has=CHIM.has(c,a.id), isFull=curIds.length>=3;
+    var btn=has?'<button class="btn sm" disabled>已有</button>'
+      :(isFull?'<button class="btn sm" disabled>增幅已满</button>'
+      :'<button class="btn sm primary" data-act="lo-chim-apply" data-uid="'+esc(String(c.uid))+'" data-aid="'+esc(a.id)+'">附加</button>');
+    return '<div class="lo-it"><div class="lo-it-ic glyph ct-'+(a.k==='atk'?'atk':a.k==='skl'?'skl':'buff')+'">◆</div>'+
+      '<div class="lo-it-tx"><div class="lo-it-n">'+esc(a.n)+' <span style="font-size:10px;color:#6f7d87">'+RARN[a.r]+' · '+(a.k==='any'?'任意':(a.k==='atk'?'攻击':'技能'))+'</span>'+(has?' <span style="font-size:10px;color:#d0a6e0">已附带</span>':'')+'</div>'+
+      '<div class="lo-it-d">'+esc(a.d)+'</div></div><div class="lo-it-act">'+btn+'</div></div>';
+  }).join('');
+  return h;
+}
 
 /* ---------- 自定义模式界面 ---------- */
 var cmSel = {char:'iron', asc:0, seed:'', mods:[], tab:'deck'};
@@ -14262,6 +15351,12 @@ function showEnemyPattern(uid,x,y){
 function showTip(html,x,y){ if(!tipEl)tipEl=$('tip'); tipEl.innerHTML=html; tipEl.style.display='block';
   var w=tipEl.offsetWidth,h=tipEl.offsetHeight; tipEl.style.left=Math.min(window.innerWidth-w-12,x+14)+'px'; tipEl.style.top=Math.max(8,Math.min(window.innerHeight-h-12,y+10))+'px'; }
 function hideTip(){ if(tipEl)tipEl.style.display='none'; }
+var potionFullTipTimer=null;
+function potionFullTip(e){
+  if(potionFullTipTimer) clearTimeout(potionFullTipTimer);
+  showTip('<b>药水栏已满</b><br>先丢弃一瓶药水再拾取。',e.clientX||0,e.clientY||0);
+  potionFullTipTimer=setTimeout(function(){ potionFullTipTimer=null; hideTip(); },1800);
+}
 function firstUid(){ var al=E.aliveEnemies(); return al.length?al[0].uid:null; }
 function onDbgInput(e){ var t=e.target; if(t&&t.getAttribute&&t.getAttribute('data-dbg')){ E.dbgSet(t.getAttribute('data-dbg'), +t.value); render(); } }
 function onClick(e){
@@ -14306,11 +15401,11 @@ function onClick(e){
     E.newRun(cmSel.char, cmSel.asc, {seed:cmSel.seed, mods:cmSel.mods, name:'自定义'});
     sel.card=null; sel.potion=null; render(); return;
   }
-  if(act==='loadout'){ loOpen=true; loEnchUid=null; loadoutModal(); return; }
+  if(act==='loadout'){ loOpen=true; loEnchUid=null; loChimUid=null; loadoutModal(); return; }
   if(act==='end-deck'){ endDeckModal(); return; }
   if(act==='lo-noop'){ return; }
-  if(act==='lo-close'){ loOpen=false; loEnchUid=null; closeModal(); render(); return; }
-  if(act==='lo-tab'){ loEnchUid=null; loTab=t.getAttribute('data-tab'); loadoutModal(); return; }
+  if(act==='lo-close'){ loOpen=false; loEnchUid=null; loChimUid=null; closeModal(); render(); return; }
+  if(act==='lo-tab'){ loEnchUid=null; loChimUid=null; loTab=t.getAttribute('data-tab'); loadoutModal(); return; }
   if(act==='lo-card-char'){ loChar=t.getAttribute('data-char'); loadoutModal(); return; }
   if(act==='lo-enchant-card'){ loEnchUid=t.getAttribute('data-uid'); loadoutModal(); return; }
   if(act==='lo-ench-back'){ loEnchUid=null; loadoutModal(); return; }
@@ -14323,6 +15418,63 @@ function onClick(e){
       toast(_eh ? (_ee==='glam'?'华彩已叠加':'该牌已拥有此附魔') : '已附魔：'+ENCH.label(_ee));
     }
     loEnchUid=_eu; loadoutModal(); return;
+  }
+  if(act==='lo-aug-card'){ loChimUid=t.getAttribute('data-uid'); loadoutModal(); return; }
+  if(act==='lo-chim-back'){ loChimUid=null; loadoutModal(); return; }
+  if(act==='lo-chim-apply'){
+    var _cu=t.getAttribute('data-uid'), _ca=t.getAttribute('data-aid');
+    var _cc2=E.run.deck.filter(function(x){return String(x.uid)===String(_cu);})[0];
+    var _had=_cc2?CHIM.has(_cc2,_ca):false, _wasFull=_cc2?CHIM.full(_cc2):false;
+    if(_cc2 && CHIM.apply(_cc2,_ca,E.cardDef(_cc2))){
+      CHIM.syncBattle();
+      STATS.markLoadout('卡牌奇美拉增幅');
+      toast(_had?'该牌已拥有此增幅':'已附加增幅：'+CHIM.labelFor(_cc2)+'·'+(E.cardDef(_cc2)||{}).name);
+    } else if(_cc2){ toast(_wasFull?'一张牌最多 3 个增幅，请先移除一个':'该增幅不适用于这张牌'); }
+    loChimUid=_cu; loadoutModal(); return;
+  }
+  if(act==='lo-chim-remove'){
+    var _cu4=t.getAttribute('data-uid'), _ca4=t.getAttribute('data-aid');
+    var _cc4=E.run.deck.filter(function(x){return String(x.uid)===String(_cu4);})[0];
+    if(_cc4){ CHIM.clear(_cc4,_ca4); CHIM.syncBattle(); STATS.markLoadout('移除奇美拉增幅'); toast('已移除增幅：'+(CHIM.info(_ca4)||{}).n); }
+    loChimUid=_cu4; loadoutModal(); return;
+  }
+  if(act==='lo-chim-clear'){
+    var _cu2=t.getAttribute('data-uid');
+    var _cc3=E.run.deck.filter(function(x){return String(x.uid)===String(_cu2);})[0];
+    if(_cc3){ CHIM.clear(_cc3); CHIM.syncBattle(); STATS.markLoadout('清除奇美拉增幅'); toast('已移除全部增幅'); }
+    loChimUid=_cu2; loadoutModal(); return;
+  }
+  if(act==='lo-aug-rand'){
+    var _aid=t.getAttribute('data-aid'), _aug=CHIM.info(_aid);
+    var _pool=E.run.deck.filter(function(c){ var dd=E.cardDef(c); return dd && !dd.curse && !CHIM.has(c,_aid) && CHIM.canApply(c,_aid,dd); });
+    if(!_pool.length){ toast('没有可附加该增幅的牌'); return; }
+    var _pc=_pool[Math.floor(Math.random()*_pool.length)];
+    if(CHIM.apply(_pc,_aid,E.cardDef(_pc))){ CHIM.syncBattle(); STATS.markLoadout('卡牌奇美拉增幅'); toast('已附加：'+CHIM.labelFor(_pc)+'·'+(E.cardDef(_pc)||{}).name); }
+    loadoutModal(); return;
+  }
+  if(act==='lo-rand-aug'){
+    var _n=Math.max(1,parseInt(t.getAttribute('data-n'),10)||1);
+    var _cand=E.run.deck.filter(function(c){ var dd=E.cardDef(c); return dd && !dd.curse && !CHIM.full(c); });
+    _cand.sort(function(){ return Math.random()-0.5; });
+    var _cnt=0;
+    for(var _i=0;_i<_cand.length && _cnt<_n;_i++){
+      var _card=_cand[_i], _def=E.cardDef(_card);
+      var _ok=CHIM.list().filter(function(a){ return a.k==='any'||_def.type===a.k; });
+      _ok=_ok.filter(function(a){ return !CHIM.has(_card,a.id); });
+      if(!_ok.length) continue;
+      var _pick=_ok[Math.floor(Math.random()*_ok.length)];
+      if(CHIM.apply(_card,_pick.id,_def)) _cnt++;
+    }
+    if(_cnt){ CHIM.syncBattle(); STATS.markLoadout('随机奇美拉增幅'); }
+    toast(_cnt?('已为 '+_cnt+' 张牌附加随机增幅'):'没有可附加增幅的牌');
+    loadoutModal(); return;
+  }
+  if(act==='lo-clear-augs'){
+    var _cn=0;
+    E.run.deck.forEach(function(c){ if(CHIM.idsOf(c).length){ CHIM.clear(c); _cn++; } });
+    if(_cn){ CHIM.syncBattle(); STATS.markLoadout('清除奇美拉增幅'); }
+    toast('已清除 '+_cn+' 张牌的增幅');
+    loadoutModal(); return;
   }
   if(act==='lo-give-relic'){ E.dbgGiveRelic(t.getAttribute('data-name')); loAfterDebug(); return; }
   if(act==='lo-rm-relic'){ E.dbgRemoveRelic(+t.getAttribute('data-i')); render(); return; }
@@ -14462,7 +15614,7 @@ function onClick(e){
     if(sel.potion!=null){ E.faceTarget(uid); E.usePotion(sel.potion,uid); sel.potion=null; render(); return; }
     return;
   }
-  if(act==='endturn'){ sel.card=null; E.endTurn(); render(); return; }
+  if(act==='endturn'){ if(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.combat){ toast('你正在观战。'); return; } sel.card=null; E.endTurn(); render(); return; }
   if(act==='potion'){ potionMenu(+t.getAttribute('data-i')); return; }
   if(act==='cauldron-pick'){ cauldronPick(+t.getAttribute('data-i')); return; }
   if(act==='cauldron-discard'){ cauldronDiscard(+t.getAttribute('data-i')); return; }
@@ -14473,6 +15625,7 @@ function onClick(e){
   if(act==='potion-offer-buy'){ potionOfferBuyDiscard(+t.getAttribute('data-i')); return; }
   if(act==='potion-offer-skip'){ potionOfferSkip(); return; }
   if(act==='potion-use'){
+    if(window.SPIRE_MP&&window.SPIRE_MP.spectating&&window.SPIRE_MP.combat){ toast('阵亡后正在观战，无法使用药水。'); return; }
     if(mpWaiting()){ toast('已结束回合，等待队友…'); return; }
     var pi=+t.getAttribute('data-i'), pp=E.run.potions[pi]; if(!pp){closeModal();return;}
     closeModal();
@@ -14486,13 +15639,13 @@ function onClick(e){
   if(act==='reward-card'){ E.takeRewardCard(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-relic'){ E.takeRewardRelic(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-boss-relic'){ E.takeRewardBossRelic(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
-  if(act==='reward-potion'){ E.takeRewardPotion(); render(); return; }
+  if(act==='reward-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.takeRewardPotion(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-skip'){ E.skipReward(); closeModal(); render(); return; }
   if(act==='reward-reroll'){ E.driftReward(); render(); return; }
-  if(act==='reward-wing'){ E.wingReward(); render(); return; }
+  if(act==='reward-wing'){ E.wingReward(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='shop-card'){ E.buyCard(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-relic'){ E.buyRelic(+t.getAttribute('data-i')); render(); return; }
-  if(act==='shop-potion'){ E.buyPotion(+t.getAttribute('data-i')); render(); return; }
+  if(act==='shop-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.buyPotion(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-remove'){ E.buyRemove(); render(); return; }
   if(act==='shop-leave'){ E.leaveShop(); render(); return; }
   if(act==='rest-heal'){ E.restHeal(); render(); return; }
@@ -14532,6 +15685,13 @@ function onClick(e){
 function bind(){
   document.addEventListener('click',onClick);
   document.addEventListener('change',onDbgInput);
+  document.addEventListener('change',function(e){
+    var t=e.target&&e.target.closest?e.target.closest('[data-chim-auto]'):null;
+    if(!t) return;
+    var cat=t.getAttribute('data-chim-auto'), field=t.getAttribute('data-field');
+    var val=(field==='on')?!!t.checked:t.value;
+    if(typeof CHIM!=='undefined' && CHIM.setAuto){ CHIM.setAuto(cat,field,val); loRefresh(); }
+  });
   document.addEventListener('input',function(e){
     var t=e.target;
     if(t&&t.id==='lo-search'){ if(e.isComposing) return; loSearch=t.value; loRefresh(); }
@@ -14745,6 +15905,8 @@ function floatText(text,cls,x,y){
   (function(node){ setTimeout(function(){ if(node.parentNode) node.parentNode.removeChild(node); },1200); })(d);
 }
 function banner(text){
+  // 连续回合（敌人回合 → 下一玩家回合）只保留最新一条，避免文字叠在一起
+  if(layer) layer.querySelectorAll('.fx-banner').forEach(function(n){ if(n.parentNode) n.parentNode.removeChild(n); });
   var d=document.createElement('div'); d.className='fx-banner';
   d.innerHTML='<em>✦</em>'+text+'<em>✦</em>';
   layer.appendChild(d);
@@ -14964,13 +16126,14 @@ try{
     campaign:false, campaignReady:false, campaignVictoryLock:false, lastCampaignState:'',
     botSpeed:900, botAI:3, botChar:'random', botTimers:{}, botSeq:0, followTarget:null, botDetailId:null,
     deckPlayerId:'', lastHandState:'', lastDeckState:'', offline:false, _run:null,
+    spectating:false, teamDefeat:false, _specSync:0,
     applying:false, attackRound:0, attackCounts:{}, cacophony:0, cacophonyCount:0
   };
   var realEndTurn=E.endTurn;
   var realGameOver=(typeof window.gameOver==='function')?window.gameOver:E.gameOver;
   var wrappedGameOver=function(){
     var res=realGameOver.apply(this,arguments);
-    if(MP.isHost&&MP.campaign){ try{ botLearnFromTeamFailure(); }catch(e){} }
+    if(MP.isHost&&MP.campaign&&!MP.spectating){ try{ botLearnFromTeamFailure(); }catch(e){} }
     return res;
   };
   E.gameOver=wrappedGameOver;
@@ -14979,7 +16142,7 @@ try{
   var realCampaignEnterFloor=E.enterFloor, realCampaignAdvanceAct=E.advanceAct;
   window.SPIRE_MP=MP; MP.open=openModal; MP.close=closeModal;
   MP._test={startLocal:function(e,l,s,a){return startLocal(e,l,s,a);},applyDamage:function(i,id,v){return applyDamage(i,id,v);},updateSelfHp:updateSelfHp,basePlayers:basePlayers,hostData:function(c,m){return hostData(c,m);},guestData:function(m){return guestData(m);},resolveEncounter:resolveEncounter,addBot:addBot,removeBot:removeBot,botChoose:botChoose,botDecide:botDecide,botInfoOf:botInfoOf,setBotAI:setBotAI,setBotSpeed:setBotSpeed,applyBotIncoming:applyBotIncoming,
-    startCampaign:function(l,s,a){return startCampaign(l,s,a);},campaignAllReady:campaignAllReady,publishCampaignState:publishCampaignState,hostCampaignNode:hostCampaignNode,guestCampaignNode:guestCampaignNode,campaignVictory:campaignVictory,guestApplyCampaignMap:guestApplyCampaignMap,resetCampaignCombat:resetCampaignCombat,publishDeckState:function(f){return publishDeckState(f);},botLearnFromTeamFailure:botLearnFromTeamFailure,botLearnFromDeath:botLearnFromDeath,botLearnFromHardBattle:botLearnFromHardBattle,botLearnInfo:botLearnInfo,botPlay:botPlay};
+    startCampaign:function(l,s,a){return startCampaign(l,s,a);},campaignAllReady:campaignAllReady,publishCampaignState:publishCampaignState,hostCampaignNode:hostCampaignNode,guestCampaignNode:guestCampaignNode,campaignVictory:campaignVictory,guestApplyCampaignMap:guestApplyCampaignMap,resetCampaignCombat:resetCampaignCombat,publishDeckState:function(f){return publishDeckState(f);},botLearnFromTeamFailure:botLearnFromTeamFailure,botLearnFromDeath:botLearnFromDeath,botLearnFromHardBattle:botLearnFromHardBattle,botLearnInfo:botLearnInfo,botCampaignRoute:botCampaignRoute,botRoutePick:botRoutePick,botCampaignTick:botCampaignTick,botPlay:botPlay};
   try{
     var siteUser=window.SPIRE_MP_USER||window.SPIRE_SITE_USER;
     if(siteUser&&typeof siteUser==='object') siteUser=siteUser.name||siteUser.nickname||siteUser.displayName;
@@ -15004,6 +16167,43 @@ try{
   function broadcast(msg,except){ (MP.conns||[]).forEach(function(c){ if(c&&c.open&&c!==except){ try{c.send(msg);}catch(e){} } }); }
   function sendHost(msg){ if(MP.hostConn&&MP.hostConn.open){ try{MP.hostConn.send(msg);}catch(e){} } }
   function basePlayers(){ return MP.players.map(function(p){ var o={id:p.id,name:p.name,char:p.char,host:!!p.host,hp:p.hp||0,maxHp:p.maxHp||0,block:p.block||0,alive:p.alive!==false,ended:!!p.ended,ready:!!p.ready,act:p.act||1,floor:p.floor||0,hand:((p.hand&&p.hand.length)?p.hand:((p.bot&&p.st&&p.st.hand&&p.st.hand.length)?p.st.hand:(p.hand||[]))),deck:((p.deck&&p.deck.length)?p.deck:((p.bot&&p.run&&p.run.deck&&p.run.deck.length)?p.run.deck:(p.deck||[])))}; if(p.bot){o.bot=true;o.ai=p.ai||1;o.spd=p.spd||MP.botSpeed;} return o; }); }
+  function syncSpectatorParty(){
+    if(MP._specSync) return;
+    MP._specSync=setTimeout(function(){
+      MP._specSync=0;
+      if(!MP.combat) return;
+      try{
+        if(MP.isHost) broadcastParty();
+        else { var p=myPlayer(); if(p) sendHost({t:'php',hp:0,maxHp:p.maxHp||1,block:0,alive:false,char:MP.char}); }
+      }catch(e){}
+    },50);
+  }
+  function enterSpectate(){
+    if(MP.spectating) return true;
+    MP.spectating=true; MP.myTurnEnded=true; MP.turnWaiting=true;
+    var p=myPlayer();
+    if(!p){ p={id:MP.myId,name:MP.name||'玩家',char:MP.char,host:MP.isHost}; MP.players.push(p); }
+    p.hp=0; p.maxHp=Math.max(1,(E.run&&E.run.maxHp)||p.maxHp||1); p.block=0; p.alive=false; p.ended=true;
+    if(E.run) E.run.hp=0;
+    if(E.b) E.b.playerTurn=false;
+    addChat('系统','你已阵亡，继续以观战身份留在战斗中。');
+    syncSpectatorParty();
+    try{ E.render(); }catch(e){}
+    try{ renderHUD(); renderBotInfo(); }catch(e){}
+    return true;
+  }
+  function handleDeath(){
+    if(!MP.combat || E.S!=='combat') return false;
+    if(MP.spectating) return true;
+    var others=(MP.players||[]).filter(function(p){ return p && p.id!==MP.myId && p.alive!==false; });
+    if(!others.length) return false;
+    return enterSpectate();
+  }
+  function checkSpectatorDefeat(){
+    if(!MP.spectating||MP.teamDefeat||!MP.players||!MP.players.length) return;
+    if(MP.players.every(function(p){ return p.alive===false; })){ MP.teamDefeat=true; showResult('队伍全灭'); }
+  }
+  MP.handleDeath=handleDeath;
   /* ---------- 联机牌：队友效果、牌面事件与机器人代理 ---------- */
   function mpAllyList(){
     return (MP.players||[]).filter(function(p){ return p && p.alive!==false && p.id!==MP.myId; });
@@ -15537,15 +16737,154 @@ try{
         var heal=Math.floor((p.maxHp||1)*0.3); p.hp=Math.min(p.maxHp,p.hp+heal); run.hp=p.hp;
         addChat('系统',p.name+' 在营火休息，回复 '+heal+' 生命。');
       } else {
-        var cand=(run.deck||[]).filter(function(c){ var d=(E.cardDef&&E.cardDef(c))||c; return c&&d.type!=='curse'&&!c.token&&!d.token&&(c.ups||0)<(d.maxUp||1); });
+        var cand=(run.deck||[]).filter(function(c){ var d=(E.cardDef&&E.cardDef(c))||c; return c&&d.type!=='curse'&&!c.token&&!d.token&&CHIM.canUp(c,d); });
         if(cand.length){ var pick=cand.sort(function(a,b){ var da=(E.cardDef&&E.cardDef(a))||a, db=(E.cardDef&&E.cardDef(b))||b; return botCardScore(p,b,db)-botCardScore(p,a,da); })[0]; pick.ups=(pick.ups||0)+1; addChat('系统',p.name+' 在营火锻造「'+botCardName(pick)+'」。'); }
         else { var h2=Math.floor((p.maxHp||1)*0.25); p.hp=Math.min(p.maxHp,p.hp+h2); run.hp=p.hp; addChat('系统',p.name+' 在营火休息，回复 '+h2+' 生命。'); }
       }
     });
     broadcastParty(); renderBotInfo();
   }
-  function botCampaignAdvanceAct(){
-    if(!MP.isHost||!MP.campaign) return;
+  function botRoutePick(){
+    var opts=(E.nodeOptions&&E.nodeOptions())||[];
+    if(!opts.length) return -1;
+    var bots=(MP.players||[]).filter(function(p){return p.bot&&p.alive!==false;});
+    if(!bots.length) return -1;
+    var lead=bots.slice().sort(function(a,b){return (b.ai||1)-(a.ai||1);})[0];
+    botEnsureRun(lead);
+    var hpF=0;
+    bots.forEach(function(p){ hpF+=(Math.max(0,p.hp||0)/Math.max(1,p.maxHp||1)); });
+    hpF=hpF/bots.length;
+    var gold=E.run&&E.run.gold||0, deck=((lead.run&&lead.run.deck)||(E.run&&E.run.deck)||[]).length, asc=MP.asc||0;
+    var best=0,bs=-9999;
+    opts.forEach(function(n,i){
+      var type=n&&n.type, s=0;
+      if(type==='rest') s=(hpF<0.55?130:25)+(hpF<0.35?70:0);
+      else if(type==='shop') s=(gold>=180?90:gold>=100?55:15);
+      else if(type==='chest') s=75;
+      else if(type==='event') s=-70;
+      else if(type==='combat') s=45+(hpF>0.72?15:0);
+      else if(type==='elite') s=(hpF>0.7?85:-60)+(deck>18?10:0)+(asc>=10?-15:0);
+      else if(type==='boss') s=120;
+      s+=Math.random()*3;
+      if(s>bs){ bs=s; best=i; }
+    });
+    return best;
+  }
+  function botOnlyBots(){
+    var humans=(MP.players||[]).filter(function(p){return !p.bot&&p.alive!==false;});
+    return !humans.length && (MP.players||[]).some(function(p){return p.bot&&p.alive!==false;});
+  }
+  function botCampaignRoute(){
+    if(!MP.isHost||!MP.campaign||!E.run||E.S!=='map') return false;
+    if(!botOnlyBots()) return false;                 // 还有存活人类时，由人类选路
+    var bots=(MP.players||[]).filter(function(p){return p.bot&&p.alive!==false;});
+    if(!bots.length) return false;
+    var idx=botRoutePick();
+    if(idx<0) return false;
+    var node=(E.nodeOptions&&E.nodeOptions()[idx])||{};
+    var label={combat:'战斗',elite:'精英',boss:'首领',rest:'营火',shop:'商店',event:'事件',chest:'宝箱'}[node.type]||node.type||'未知';
+    MP._routeRequest=true;
+    try{ E.enterFloor(idx); }
+    finally{ MP._routeRequest=false; }
+    try{ addChat('系统','机器人选择了路线：'+label+'。'); }catch(e){}
+    return true;
+  }
+  function botCampaignEvent(){
+    if(!MP.isHost||!MP.campaign||E.S!=='event'||!E.run) return false;
+    var ev=E.run.event, opts=(ev&&ev.options)||[];
+    // 优先选“离开”类选项，避免机器人进入需要选牌的界面
+    for(var i=0;i<opts.length;i++){
+      var label=String(opts[i].label||'');
+      if(/离开|离去|告辞|走开|无视/.test(label)){
+        try{ E.chooseEvent(i); }catch(e){ console.warn('bot event choose',e); }
+        if(E.S==='eventresult'){ try{ E.eventContinue(); }catch(e){} }
+        return true;
+      }
+    }
+    // 没有安全离开选项时直接跳过事件，保证机器人不会停在事件界面
+    try{
+      E.run.event=null; E.run.eventResolved=true; E.run.evBefore=null; E.run.evDelta=null;
+      if(E.S==='eventresult'){ E.eventContinue(); } else { E.S='map'; E.save(); E.render(); }
+    }catch(e){ console.warn('bot event skip',e); }
+    return true;
+  }
+  function botCampaignBlessing(){
+    if(!MP.isHost||!MP.campaign||!E.run) return false;
+    if(E.S!=='ancient'&&E.S!=='neow') return false;
+    var bl=E.run.blessing, opts=(bl&&bl.opts)||[];
+    // 跳过会打开选牌/附魔界面的祝福；机器人只选不需要额外操作的选项
+    var pick=-1;
+    for(var i=0;i<opts.length;i++){
+      var id=String(opts[i].id||'');
+      if(/^(nw_remove1|nw_transform1|nw_upgrade1|nw_choose1|nw_rare1|b_ench|b_remove|b_transform|b_teeth)$/.test(id)) continue;
+      pick=i; break;
+    }
+    try{
+      if(pick>=0 && E.chooseBlessing){ E.chooseBlessing(pick); }
+      else { E.run.blessing=null; E.S='map'; E.save(); E.render(); }
+    }catch(e){ console.warn('bot blessing',e); }
+    return true;
+  }
+  function botCampaignTick(){
+    if(!MP.isHost||!MP.campaign||!botOnlyBots()) return false;
+    var s=E.S;
+    if(s==='rest'){
+      setTimeout(function(){ if(!MP.isHost||!MP.campaign||!botOnlyBots()) return;
+        try{ botCampaignRest(); }catch(e){ console.warn('bot rest',e); }
+        setTimeout(function(){
+          try{ E.restSkip(); }catch(e){}
+          setTimeout(function(){
+            if(E.S==='rest'){ try{ E.S='map'; E.save(); E.render(); }catch(e){} }
+            setTimeout(botCampaignTick,350);
+          },500);
+        },300);
+      },0);
+      return true;
+    }
+    if(s==='shop'){
+      setTimeout(function(){ if(!MP.isHost||!MP.campaign||!botOnlyBots()) return;
+        try{ botCampaignShop(); }catch(e){ console.warn('bot shop',e); }
+        setTimeout(function(){
+          try{ E.leaveShop(); }catch(e){}
+          setTimeout(function(){
+            if(E.S==='shop'){ try{ E.S='map'; E.save(); E.render(); }catch(e){} }
+            setTimeout(botCampaignTick,350);
+          },500);
+        },150);
+      },0);
+      return true;
+    }
+    if(s==='chest'){
+      setTimeout(function(){ if(!MP.isHost||!MP.campaign||!botOnlyBots()) return;
+        try{ botCampaignChest(); }catch(e){ console.warn('bot chest reward',e); }
+        try{ E.chestSkipAll(); }catch(e){ console.warn('bot chest skip',e); }
+        setTimeout(function(){
+          if(E.S==='chest'){ try{ E.run.chest=null; E.S='map'; E.save(); E.render(); }catch(e){} }
+          setTimeout(botCampaignTick,350);
+        },500);
+      },0);
+      return true;
+    }
+    if(s==='event'){
+      botCampaignEvent();
+      setTimeout(function(){
+        if(E.S==='event'||E.S==='eventresult'){ try{ if(E.run)E.run.evBefore=null; E.run.event=null; E.run.eventResolved=true; E.S='map'; E.save(); E.render(); }catch(e){} }
+        setTimeout(botCampaignTick,350);
+      },500);
+      return true;
+    }
+    if(s==='ancient'||s==='neow'){
+      botCampaignBlessing();
+      setTimeout(function(){
+        if(E.S==='ancient'||E.S==='neow'){ try{ E.run.blessing=null; E.S='map'; E.save(); E.render(); }catch(e){} }
+        setTimeout(botCampaignTick,350);
+      },500);
+      return true;
+    }
+    if(s==='map') return botCampaignRoute();
+    return false;
+  }
+  function botCampaignAdvanceAct(){    if(!MP.isHost||!MP.campaign) return;
     // 与单人一致：击败幕 Boss 进入下一幕时回复缺失生命（进阶5起只回复75%）
     var pct=(E.ascOn&&E.ascOn(5))?0.75:1;
     MP.players.filter(function(p){return p.bot&&p.alive!==false;}).forEach(function(p){
@@ -15835,10 +17174,11 @@ try{
   function turnTotal(){ return Math.max(1, alivePlayers().length); }
   function turnLockState(){
     if(!(MP.combat&&MP.room&&MP.started)) return null;
+    if(MP.spectating) return {active:true,ended:true,round:MP.turnRound||1,done:0,total:turnTotal(),spectating:true};
     return {active:true,ended:!!MP.myTurnEnded,round:MP.turnRound||1,done:endedCount(),total:turnTotal()};
   }
   function requestEndTurn(){
-    if(!MP.combat||!MP.room||MP.ended) return false;
+    if(!MP.combat||!MP.room||MP.ended||MP.spectating) return false;
     if(MP.myTurnEnded) return false;
     var p=myPlayer(); if(p) p.ended=true;
     MP.myTurnEnded=true; MP.turnWaiting=true;
@@ -15850,9 +17190,15 @@ try{
   }
   function checkAllEnded(){
     if(!MP.isHost||!MP.combat) return;
-    var al=alivePlayers(); if(!al.length) return;
+    if(MP.releasing||(E.b&&E.b._enemyTurnActive)) return;
+    var al=alivePlayers();
+    if(!al.length){
+      if(MP.spectating&&!MP.teamDefeat){ MP.teamDefeat=true; showResult('队伍全灭'); }
+      return;
+    }
     if(al.every(function(p){ return !!p.ended; })) advanceRound();
   }
+  MP.checkAllEnded=checkAllEnded;
   function advanceRound(){
     if(!MP.isHost) return;
     MP.turnRound=(MP.turnRound||1)+1;
@@ -15864,8 +17210,17 @@ try{
   }
   function releaseTurn(){
     if(MP.releasing) return;
+    if(MP.spectating&&!MP.isHost){
+      MP.myTurnEnded=true; MP.turnWaiting=true;
+      if(E.b) E.b.turn=MP.turnRound||E.b.turn;
+      try{ applyShared(true); }catch(e){}
+      try{ E.render(); }catch(e){}
+      renderHUD(); renderBotInfo();
+      return;
+    }
     MP.releasing=true; MP.myTurnEnded=false; MP.turnWaiting=false;
     var incoming=MP.isHost?botIncoming():0;
+    if(MP.spectating&&MP.isHost&&E.b&&!E.b.over&&!E.b._enemyTurnActive) E.b.playerTurn=true;
     try{ realEndTurn.call(E); }catch(err){ try{console.warn('MP endTurn',err);}catch(e){} }
     MP.releasing=false;
     if(MP.isHost&&incoming) applyBotIncoming(incoming);
@@ -15878,6 +17233,7 @@ try{
   function updateSelfHp(hp,maxHp,block){
     var p=myPlayer(); if(!p){ p={id:MP.myId,name:MP.name,char:MP.char,host:MP.isHost}; MP.players.push(p); }
     p.hp=Math.max(0,hp||0); p.maxHp=Math.max(1,maxHp||1); p.block=Math.max(0,block||0); p.alive=p.hp>0;
+    if(MP.spectating){ p.hp=0; p.alive=false; p.ended=true; renderHUD(); return; }
     if(MP.isHost) broadcastParty(); else { sendHost({t:'php',hp:p.hp,maxHp:p.maxHp,block:p.block,alive:p.alive,char:MP.char}); }
     renderHUD();
   }
@@ -15994,6 +17350,7 @@ try{
     var me=MP.players.find(function(p){return p.id===MP.myId;})||MP.players[0];
     var char=me&&me.char||'iron';
     MP.turnRound=1; MP.myTurnEnded=false; MP.turnWaiting=false; MP.releasing=false; MP.campaign=false;
+    MP.spectating=false; MP.teamDefeat=false; if(MP._specSync){ clearTimeout(MP._specSync); MP._specSync=0; }
     MP.asc=ascLevel; MP.offline=false; MP.lastHandState=''; MP.lastDeckState=''; MP.deckPlayerId='';
     MP.cacophony=0; MP.cacophonyCount=0;
     MP.combat=true; MP.started=true; MP.lobby=false; MP.ended=false; MP.result=null; MP.seed=seed; MP.encounterLabel=enc.label;
@@ -16019,13 +17376,13 @@ try{
   /* ---------- 联机闯关：沿用单人的地图、楼层与战斗流程 ---------- */
   function campaignState(){
     var r=E.run||{};
-    return {S:E.S, act:r.act||0, floor:r.floor||0, ready:(MP.campaign&&E.S==='map'&&!E.picker), hp:r.hp||0, maxHp:r.maxHp||1};
+    return {S:E.S, act:r.act||0, floor:r.floor||0, snakeIdx:(r.map&&r.map.snake?(r.snakeIdx||0):null), ready:(MP.campaign&&E.S==='map'&&!E.picker), hp:r.hp||0, maxHp:r.maxHp||1};
   }
   function publishCampaignState(force){
     if(!MP.campaign||!MP.room||!E.run) return;
     var st=campaignState(), me=myPlayer();
     MP.campaignReady=!!st.ready;
-    if(me){ me.ready=!!st.ready; me.act=st.act; me.floor=st.floor; me.hp=st.hp; me.maxHp=st.maxHp; me.alive=st.hp>0; }
+    if(me){ me.ready=!!st.ready && st.hp>0; me.act=st.act; me.floor=st.floor; me.hp=st.hp; me.maxHp=st.maxHp; me.alive=st.hp>0; }
     if(MP.isHost) renderHUD();
     else {
       var js=JSON.stringify(st);
@@ -16036,7 +17393,7 @@ try{
     if(!MP.campaign||!E.run) return false;
     var humans=(MP.players||[]).filter(function(p){return !p.bot;});
     if(!humans.length) return false;
-    return humans.every(function(p){ return !!p.ready && p.act===E.run.act && p.floor===E.run.floor; });
+    return humans.every(function(p){ return !p.alive || (!!p.ready && p.act===E.run.act && p.floor===E.run.floor); });
   }
   function resetCampaignCombat(){
     clearBotTimers();
@@ -16044,6 +17401,8 @@ try{
     MP.combat=true; MP.ended=false; MP.campaignVictoryLock=false;
     MP.turnRound=1; MP.myTurnEnded=false; MP.turnWaiting=false; MP.releasing=false;
     (MP.players||[]).forEach(function(p){ p.ended=false; p.ready=false; p.alive=p.hp>0; });
+    MP.spectating = !!(myPlayer() && myPlayer().alive===false);
+    MP.teamDefeat=false;
     MP.lastHandState=''; MP.lastDeckState='';
   }
   function startCampaign(list,seed,asc){
@@ -16060,6 +17419,7 @@ try{
     if(!me) return;
     clearSharedSync();
     MP.campaign=true; MP.started=true; MP.lobby=false; MP.combat=false; MP.ended=false; MP.result=null;
+    MP.spectating=false; MP.teamDefeat=false; if(MP._specSync){ clearTimeout(MP._specSync); MP._specSync=0; }
     MP.asc=ascLevel;
     MP.offline=false;
     MP.seed=seed; MP.campaignVictoryLock=false; MP.lastCampaignState=''; MP.turnRound=1; MP.myTurnEnded=false; MP.turnWaiting=false;
@@ -16076,17 +17436,17 @@ try{
   }
   function broadcastCampaignMap(){
     if(!MP.isHost||!MP.campaign||!E.run) return;
-    broadcast({t:'campaign-map',map:E.run.map,act:E.run.act,floor:E.run.floor});
+    broadcast({t:'campaign-map',map:E.run.map,act:E.run.act,floor:E.run.floor,snakeIdx:E.run.map&&E.run.map.snake?(E.run.snakeIdx||0):null});
   }
   function guestApplyCampaignMap(msg){
     if(!E.run||!msg) return;
-    E.run.act=msg.act||E.run.act; E.run.floor=msg.floor||0; E.run.map=msg.map;
+    E.run.act=msg.act||E.run.act; E.run.floor=msg.floor||0; E.run.map=msg.map; if(msg.snakeIdx!=null) E.run.snakeIdx=msg.snakeIdx;
     if(E.S==='map'){ try{ E.render(); }catch(e){} }
     renderHUD();
   }
   function hostCampaignNode(idx){
     if(!MP.isHost||!MP.campaign||!E.run) return;
-    var info={idx:idx,act:E.run.act,floor:E.run.floor,state:E.S,combat:false,enemies:null};
+    var info={idx:idx,act:E.run.act,floor:E.run.floor,state:E.S,combat:false,enemies:null,snakeIdx:E.run.map&&E.run.map.snake?(E.run.snakeIdx||0):null};
     if(E.S==='combat'&&E.b&&E.b.enemies){
       info.combat=true;
       info.enemies=E.b.enemies.map(function(e){ return {id:e.id,hp:Math.max(0,e.hp||0),maxHp:Math.max(1,e.maxHp||1)}; });
@@ -16099,6 +17459,8 @@ try{
     if(MP.isHost||!MP.campaign||!info) return;
     MP.myTurnEnded=false; MP.turnWaiting=false; MP.turnRound=1; MP.campaignVictoryLock=false;
     MP.players.forEach(function(p){ p.ended=false; p.ready=false; p.alive=p.hp>0; p.act=info.act||1; p.floor=info.floor||0; });
+    if(info.snakeIdx!=null) E.run.snakeIdx=info.snakeIdx;
+    MP.spectating=!!(myPlayer()&&myPlayer().alive===false); MP.teamDefeat=false;
     if(!info.combat){
       MP.combat=false;
       try{ realCampaignEnterFloor.call(E,info.idx); }catch(e){ console.warn('MP campaign node',e); }
@@ -16137,9 +17499,21 @@ try{
     clearBotTimers();
     MP.combat=false; MP.myTurnEnded=false; MP.turnWaiting=false;
     if(MP.isHost){ syncSharedFromLocal(); broadcast({t:'ehp',shared:MP.shared}); broadcast({t:'campaign-win'}); }
-    if(E.S==='combat'){ try{ E.finishBattle(); }catch(e){ console.warn('MP campaign finish',e); } }
+    if(E.S==='combat'){
+      if(MP.spectating||(E.run&&E.run.hp<=0)){
+        // 阵亡观战：不进入奖励，也不发放金币/遗物；只把本场战斗标记结束并回到地图等待队友。
+        try{ if(E.b){ E.b.over=true; E.b.won=true; } }catch(e){}
+        try{ E._internals.advanceFloorDone(); }catch(e){ console.warn('MP spectator finish',e); }
+        try{ E.addLog('队友击败了敌人。你已阵亡，奖励由存活队友领取。'); }catch(e){}
+        addChat('系统','战斗胜利。你已阵亡，继续观战，奖励由存活队友领取。');
+      } else {
+        try{ E.finishBattle(); }catch(e){ console.warn('MP campaign finish',e); }
+      }
+    }
     if(MP.isHost){ try{ botAfterBattleRewards(); }catch(e){ console.warn('MP bot reward',e); } }
+    if(MP.isHost&&MP.spectating) setTimeout(function(){ if(MP.isHost&&MP.campaign&&MP.spectating) botCampaignTick(); },900);
     renderHUD();
+    try{ refreshRoom(); }catch(e){}
   }
   function connectHost(){
     if(!window.Peer){ setStatus('PeerJS 未加载，无法联机。',true); return; }
@@ -16184,10 +17558,10 @@ try{
       if(!p){ if(MP.players.length>=10){ try{conn.send({t:'err',msg:'房间已满'});conn.close();}catch(e){} return; } p={id:conn.peer,name:String(msg.name||'玩家').slice(0,20),char:CHARS.indexOf(msg.char)>=0?msg.char:'iron',host:false,hp:0,maxHp:0,block:0,alive:true}; MP.players.push(p); }
       else { if(msg.name)p.name=String(msg.name).slice(0,20); if(CHARS.indexOf(msg.char)>=0)p.char=msg.char; }
       addChat('系统',p.name+' 加入了房间。'); broadcastLobby(); if(MP.shared)broadcast({t:'ehp',shared:MP.shared});
-    } else if(msg.t==='php'){ var q=MP.players.find(function(x){return x.id===conn.peer;}); if(q){q.hp=msg.hp;q.maxHp=msg.maxHp;q.block=msg.block;q.alive=msg.alive;q.char=msg.char||q.char;broadcastParty();} }
+    } else if(msg.t==='php'){ var q=MP.players.find(function(x){return x.id===conn.peer;}); if(q){q.hp=msg.hp;q.maxHp=msg.maxHp;q.block=msg.block;q.alive=msg.alive;q.char=msg.char||q.char;if(!q.alive)q.ended=true;broadcastParty();} }
     else if(msg.t==='hand'){ var qh=MP.players.find(function(x){return x.id===conn.peer;}); if(qh){ qh.hand=msg.hand||[]; broadcastParty(); } }
     else if(msg.t==='deck'){ var qd=MP.players.find(function(x){return x.id===conn.peer;}); if(qd){ qd.deck=msg.deck||[]; broadcastParty(); } }
-    else if(msg.t==='cstate'){ var qc=MP.players.find(function(x){return x.id===conn.peer;}); if(qc&&msg.st){ qc.ready=!!msg.st.ready; qc.act=msg.st.act||qc.act||1; qc.floor=msg.st.floor||0; qc.hp=msg.st.hp||0; qc.maxHp=msg.st.maxHp||1; qc.alive=qc.hp>0; } renderHUD(); }
+    else if(msg.t==='cstate'){ var qc=MP.players.find(function(x){return x.id===conn.peer;}); if(qc&&msg.st){ qc.ready=!!msg.st.ready; qc.act=msg.st.act||qc.act||1; qc.floor=msg.st.floor||0; qc.snakeIdx=msg.st.snakeIdx; qc.hp=msg.st.hp||0; qc.maxHp=msg.st.maxHp||1; qc.alive=qc.hp>0; } renderHUD(); }
     else if(msg.t==='chat'){ addChat(MP.players.find(function(x){return x.id===conn.peer;})?MP.players.find(function(x){return x.id===conn.peer;}).name:'玩家',msg.text); broadcast({t:'chat',from:MP.players.find(function(x){return x.id===conn.peer;})?MP.players.find(function(x){return x.id===conn.peer;}).name:'玩家',text:msg.text},conn); }
     else if(msg.t==='dmg'){ applyDamage(msg.i,msg.id,msg.v); }
     else if(msg.t==='allyfx'){
@@ -16208,14 +17582,26 @@ try{
       var tp=MP.players.find(function(x){return x.id===conn.peer;});
       if(tp && !tp.ended){ tp.ended=true; broadcastParty(); checkAllEnded(); }
     }
+    else if(msg.t==='campaign-route'){
+      if(!MP.isHost||!MP.campaign) return;
+      var rp=MP.players.find(function(x){return x.id===conn.peer;});
+      var hp=MP.players.find(function(x){return x.id==='host';});
+      if(!rp||rp.alive===false) return;
+      if(!(MP.spectating||(hp&&hp.alive===false))) return;   // 只有房主阵亡时，存活队友才能代选路线
+      if(E.S!=='map') return;
+      rp.ready=true; rp.act=E.run.act; rp.floor=E.run.floor;  // 点击路线即视为已回到地图，避免 cstate 延迟
+      MP._routeRequest=true;
+      try{ E.enterFloor(+msg.idx||0); }
+      finally{ MP._routeRequest=false; }
+    }
     else if(msg.t==='win'){ if(!MP.ended) victory(); }
   }
   function guestData(msg){
     if(!msg||!msg.t)return;
     if(msg.t==='welcome'||msg.t==='lobby'){ MP.room=msg.room||MP.room; MP.players=msg.players||MP.players; if(msg.encounter)MP.encounter=msg.encounter; MP.encounterLabel=msg.label||MP.encounterLabel; if(msg.asc!=null)MP.asc=Math.max(0,Math.min(20,+(msg.asc||0))); if(msg.seed!=null)MP.seed=String(msg.seed||''); MP.started=!!msg.started; MP.lobby=true; renderModal(); }
     else if(msg.t==='chat'){ addChat(msg.from,msg.text); }
-    else if(msg.t==='party'){ MP.players=msg.players||MP.players; if(msg.round)MP.turnRound=msg.round; if(msg.bots)MP.botRemote=msg.bots; var gp=MP.players.find(function(x){return x.id===MP.myId;}); if(gp&&MP.myTurnEnded)gp.ended=true; refreshRoom(); renderHUD(); renderBotInfo(); }
-    else if(msg.t==='turnround'){ MP.turnRound=msg.round||MP.turnRound; MP.players.forEach(function(p){p.ended=false;}); MP.myTurnEnded=false; MP.turnWaiting=false; releaseTurn(); }
+    else if(msg.t==='party'){ MP.players=msg.players||MP.players; if(msg.round)MP.turnRound=msg.round; if(msg.bots)MP.botRemote=msg.bots; var gp=MP.players.find(function(x){return x.id===MP.myId;}); if(gp&&MP.myTurnEnded)gp.ended=true; refreshRoom(); renderHUD(); renderBotInfo(); checkSpectatorDefeat(); }
+    else if(msg.t==='turnround'){ MP.turnRound=msg.round||MP.turnRound; MP.players.forEach(function(p){p.ended=false;}); MP.myTurnEnded=!!MP.spectating; MP.turnWaiting=!!MP.spectating; if(MP.spectating){ if(E.b) E.b.turn=MP.turnRound; try{ applyShared(true); }catch(e){} try{ E.render(); }catch(e){} renderHUD(); renderBotInfo(); return; } releaseTurn(); }
     else if(msg.t==='ehp'){ MP.shared=msg.shared; queueSharedSync(true); }
     else if(msg.t==='allyfx'){ if(msg.to===MP.myId) mpApplyLocal(msg.ops,msg.meta); }
     else if(msg.t==='mevent'){ mpDispatchEvent(msg.type,msg.data); }
@@ -16234,20 +17620,20 @@ try{
     if(MP.isHost){ addChat(MP.name,text); broadcast({t:'chat',from:MP.name,text:text}); }
     else { addChat(MP.name,text); sendHost({t:'chat',text:text}); }
   }
-  function enterLobby(){ clearSharedSync(); MP.lobby=true; MP.result=null; MP.combat=false; MP.ended=false; MP.started=false; renderModal(); }
+  function enterLobby(){ clearSharedSync(); MP.lobby=true; MP.result=null; MP.combat=false; MP.ended=false; MP.started=false; MP.spectating=false; MP.teamDefeat=false; if(MP._specSync){ clearTimeout(MP._specSync); MP._specSync=0; } renderModal(); }
   function leaveRoom(){
     if(MP.combat&&!confirm('离开联机战斗并返回主菜单？'))return;
     clearBotTimers();
     clearSharedSync();
     try{ if(MP.peer)MP.peer.destroy(); }catch(e){}
-    MP.peer=null; MP.hostConn=null; MP.conns=[]; MP.players=[]; MP.lobby=false; MP.combat=false; MP.started=false; MP.room=''; MP.result=null; MP.chat=[]; MP.botDetailId=null; MP.botRemote=[]; MP.campaign=false; MP.campaignVictoryLock=false; MP.lastCampaignState=''; MP.lastHandState=''; MP.lastDeckState=''; MP.deckPlayerId=''; MP.offline=false; MP._run=null;
+    MP.peer=null; MP.hostConn=null; MP.conns=[]; MP.players=[]; MP.lobby=false; MP.combat=false; MP.started=false; MP.room=''; MP.result=null; MP.chat=[]; MP.botDetailId=null; MP.botRemote=[]; MP.campaign=false; MP.campaignVictoryLock=false; MP.lastCampaignState=''; MP.lastHandState=''; MP.lastDeckState=''; MP.deckPlayerId=''; MP.offline=false; MP._run=null; MP.spectating=false; MP.teamDefeat=false; if(MP._specSync){ clearTimeout(MP._specSync); MP._specSync=0; }
     if(E.run||E.S==='combat'){ location.reload(); return; }
     renderModal();
   }
   function refreshRoom(){
     if(!$('mp-room-body'))return;
-    var list=$('mp-players'); if(list){ list.innerHTML=MP.players.map(function(p){ var me=p.id===MP.myId; return '<div class="mp-player'+(me?' me':'')+'"><b>'+esc(p.name)+'</b>'+(p.host?'<span class="mp-tag">房主</span>':'')+(p.bot?'<span class="mp-tag" style="border-color:#4a6070;color:#9fc4d8">机器人'+((p.ai)||1)+'级</span>':'')+'<span>'+esc(charName(p.char))+'</span><span>'+esc(p.hp||0)+'/'+esc(p.maxHp||0)+'</span>'+(p.bot?'<button class="btn sm" data-mp-act="bot-info" data-id="'+p.id+'">详情</button>':'')+(MP.combat?(p.ended?'<span class="mp-tag" style="border-color:#2f6a55;color:#8fd0bf">已结束</span>':'<span style="color:#6f7b85;font-size:10px">行动中</span>'):'')+'</div>'; }).join(''); }
-    var ti=$('mp-turn-info'); if(ti){ var tl=turnLockState(); ti.textContent=tl?('第 '+tl.round+' 回合 · 已结束 '+tl.done+'/'+tl.total+(tl.ended?'（你已结束，等待队友）':'')):''; }
+    var list=$('mp-players'); if(list){ list.innerHTML=MP.players.map(function(p){ var me=p.id===MP.myId; return '<div class="mp-player'+(me?' me':'')+'"><b>'+esc(p.name)+'</b>'+(p.host?'<span class="mp-tag">房主</span>':'')+(p.bot?'<span class="mp-tag" style="border-color:#4a6070;color:#9fc4d8">机器人'+((p.ai)||1)+'级</span>':'')+'<span>'+esc(charName(p.char))+'</span><span>'+esc(p.hp||0)+'/'+esc(p.maxHp||0)+'</span>'+(p.bot?'<button class="btn sm" data-mp-act="bot-info" data-id="'+p.id+'">详情</button>':'')+(MP.combat?((me&&MP.spectating)?'<span class="mp-tag" style="border-color:#6b5a2a;color:#e6c96a">观战中</span>':(p.ended?'<span class="mp-tag" style="border-color:#2f6a55;color:#8fd0bf">已结束</span>':'<span style="color:#6f7b85;font-size:10px">行动中</span>')):((me&&MP.spectating)?'<span class="mp-tag" style="border-color:#6b5a2a;color:#e6c96a">观战中</span>':''))+'</div>'; }).join(''); }
+    var ti=$('mp-turn-info'); if(ti){ var tl=turnLockState(); ti.textContent=tl?('第 '+tl.round+' 回合 · '+(MP.spectating?'观战中':('已结束 '+tl.done+'/'+tl.total+(tl.ended?'（你已结束，等待队友）':'')))):''; }
     var codeEl=$('mp-room-code'); if(codeEl)codeEl.textContent=MP.room||'';
     var cnt=$('mp-count'); if(cnt)cnt.textContent=MP.players.length+'/10';
     var bc=$('mp-bot-count'); if(bc)bc.textContent=MP.players.filter(function(p){return p.bot;}).length;
@@ -16401,7 +17787,17 @@ try{
   /* 联机闯关：房主选路线，队友跟随；战斗沿用单人的地图/奖励流程 */
   E.enterFloor=function(idx){
     if(!MP.campaign||!MP.room) return realCampaignEnterFloor.apply(E,arguments);
-    if(!MP.isHost){ try{ E.toast('联机闯关由房主选择路线。'); }catch(e){} return; }
+    if(MP.spectating&&!MP._routeRequest){ try{ E.toast('你已阵亡，只能观战，路线由存活队友选择。'); }catch(e){} return; }
+    if(!MP.isHost){
+      if(MP.spectating){ try{ E.toast('你已阵亡，只能观战。'); }catch(e){} return; }
+      var _hostP=MP.players.find(function(p){return p.id==='host';});
+      if(_hostP&&_hostP.alive===false){
+        sendHost({t:'campaign-route',idx:+idx});
+        try{ E.toast('房主已阵亡，已请求存活队友推进路线。'); }catch(e){}
+        return;
+      }
+      try{ E.toast('联机闯关由房主选择路线。'); }catch(e){} return;
+    }
     if(!campaignAllReady()){ try{ E.toast('等待队友回到地图。'); }catch(e){} return; }
     var node=E.nodeOptions()[idx];
     var combat=node&&(node.type==='combat'||node.type==='elite'||node.type==='boss');
@@ -16417,8 +17813,7 @@ try{
       MP.players.filter(function(p){return p.bot&&p.alive!==false;}).forEach(function(p){ botInit(p); });
       botStartAll();
     }
-    if(MP.isHost&&!combat&&node&&node.type==='rest') setTimeout(botCampaignRest,0);
-    if(MP.isHost&&!combat&&node&&node.type==='shop') setTimeout(botCampaignShop,0);
+    if(MP.isHost&&!combat&&botOnlyBots()) setTimeout(botCampaignTick,350);
     setTimeout(function(){ hostCampaignNode(idx); },0);
     return res;
   };
