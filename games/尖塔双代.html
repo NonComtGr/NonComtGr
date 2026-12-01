@@ -564,8 +564,42 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .st-tr:last-child{border-bottom:0}
 .st-th{background:#1a2228;color:#8e9aa4;font-size:10.5px;letter-spacing:.05em}
 .st-tr span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.st-seed-cell{white-space:normal!important;overflow:visible!important;text-overflow:clip!important;overflow-wrap:anywhere;word-break:break-all}
 .st-empty{padding:18px;text-align:center;color:#6f7b85;font-size:12px;border:1px dashed #2c353c;border-radius:2px}
 .st-note{color:#7f8b95;font-size:11px;line-height:1.8;margin:8px 0}
+/* 对局历史：桌面用十二列，窄屏改为可点击卡片，种子完整换行 */
+.st-history .st-tr{grid-template-columns:86px 74px 42px 54px 56px 42px 50px 44px 54px 76px minmax(116px,1.4fr) 58px}
+.st-history-row{cursor:pointer;transition:background .12s,border-color .12s}
+.st-history-row:hover,.st-history-row:focus-visible{background:#1b252d;outline:none}
+.st-history-hint{margin-top:8px}
+.st-detail-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 2px}
+.st-detail-title{font-size:13px;color:#e6c96a;letter-spacing:.08em}
+.st-detail-seed{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;padding:8px 10px;margin:8px 0;border:1px solid #2c353c;border-radius:3px;background:#141b21;font-size:11px;line-height:1.5;color:#8e99a3}
+.st-detail-seed b{color:#c9a227;font-weight:600;flex:0 0 auto}
+.st-detail-seed .st-seed-cell{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;color:#dfe6ea}
+.st-chip-list{display:flex;flex-wrap:wrap;gap:5px;padding:2px 0}
+.st-chip{display:inline-block;padding:3px 7px;border:1px solid #34414a;border-radius:2px;background:#182129;color:#c8d1d8;font-size:10px;line-height:1.35;white-space:normal;overflow-wrap:anywhere}
+.st-chip b{color:#e6b554;font-weight:700}
+.st-detail-table .st-tr{grid-template-columns:84px minmax(0,1fr) 84px minmax(0,1fr)}
+.st-battle-list{display:flex;flex-direction:column;gap:6px}
+.st-battle-item{padding:7px 9px;border:1px solid #2c353c;border-radius:2px;background:#141b21}
+.st-bi-top{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#dfe6ea;flex-wrap:wrap}
+.st-bi-top .st-bi-tier{color:#7f8b95;font-size:10px}
+.st-bi-top .st-bi-res{margin-left:auto;font-size:10px}
+.st-bi-sub{margin-top:3px;color:#7f8b95;font-size:10px;line-height:1.55}
+.st-detail-notes{color:#8e99a3;font-size:11px;line-height:1.8}
+.st-detail-notes div{padding:2px 0;border-bottom:1px solid #232c33}
+@media (max-width:760px){
+  .st-history{border:0;overflow:visible}
+  .st-history .st-tr.st-th{display:none}
+  .st-history .st-history-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:row;gap:7px 12px;padding:10px;margin:8px 0;border:1px solid #2c353c;border-radius:4px;background:linear-gradient(180deg,#182129,#12191f);font-size:11px}
+  .st-history .st-history-row span{display:flex;flex-direction:column;gap:2px;white-space:normal;overflow:visible;text-overflow:clip;min-width:0;overflow-wrap:anywhere;word-break:break-word}
+  .st-history .st-history-row span:before{content:attr(data-label);color:#6f7b85;font-size:9px;letter-spacing:.04em}
+  .st-history .st-history-row span.st-seed-cell{grid-column:span 2}
+  .st-history .st-history-row span.st-seed-cell:before{color:#8e9aa4}
+  .st-detail-table .st-tr{grid-template-columns:74px minmax(0,1fr) 74px minmax(0,1fr);font-size:10.5px}
+  .st-detail-table .st-tr span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+}
 @media (max-width:700px){.st-grid{grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}.st-v{font-size:16px}.st-row{grid-template-columns:minmax(64px,110px) 1fr 44px;font-size:10.5px}}
 .end-screen{flex:1;display:grid;place-items:center;padding:30px;text-align:center;overflow:auto}
 .end-screen h1{font-size:44px;letter-spacing:.2em;color:#e8d4a0}
@@ -3380,7 +3414,7 @@ var SITE_POTIONS=[{"n":"龙涎香","r":"U","d":"回复你最大生命值的50%�
 (function applySiteRelicsPotions(){
   function nm(s){ return String(s||'').replace(/[\s！!，,。.·—\-]/g,''); }
   var rm={}; relics.forEach(function(r){ rm[nm(r.name)]=r; });
-  var HOOK_SKIP={'长蛇戒指':1}; // 该遗物的站点钩子与描述不符，改由回合开始逻辑实现
+  var HOOK_SKIP={'长蛇戒指':1,'异蛇之眼':1}; // 站点钩子与描述不符：长蛇/异蛇改由回合开始逻辑实现，避免异蛇“静态抽2 + 战初抽2”重复
   SITE_RELICS.forEach(function(s){
     var ex=rm[nm(s.n)];
     if(ex){
@@ -4818,7 +4852,7 @@ return {list:list, info:info, idOf:idOf, idsOf:idsOf, sortedIds:sortedIds, count
 <script id="s-stats">/* ================= 尖塔双代 · 统计数据 ================= */
 var STATS = (function(){
 'use strict';
-var KEY='spire_duo_stats_v1', VERSION=1, MAX_RUNS=40;
+var KEY='spire_duo_stats_v1', VERSION=1;
 function now(){ return Date.now(); }
 function n(v){ return typeof v==='number'&&isFinite(v)?v:0; }
 function str(v){ return v==null?'':String(v); }
@@ -4874,6 +4908,7 @@ function blankRun(meta){
     nodes:{combat:0,elite:0,boss:0,rest:0,shop:0,event:0,chest:0},
     floorsByAct:[0,0,0,0],
     finalHp:0, finalMaxHp:0, finalGold:0, finalDeck:0, finalRelics:0,
+    finalDeckList:[], finalRelicList:[], finalPotionList:[],
     lowestHp:999999, highestGold:0,
     cardPlays:{}, cardAcquired:{}, cardUpgraded:{}, cardEnchanted:{},
     enemiesKilled:{}, enemyDmg:{}, enemyDmgTaken:{},
@@ -4936,7 +4971,7 @@ function setMin(f,v){
   v=n(v);
   if(v<n(cur[f]) || !n(cur[f])){ cur[f]=v; persist(); }
 }
-function note(f,v){ if(!cur)return; cur[f]=cur[f]||[]; if(cur[f].length<80) cur[f].push(v); }
+function note(f,v){ if(!cur)return; cur[f]=cur[f]||[]; cur[f].push(v); }
 /* 配装 / 调试台修改标记：任何通过调试台改动对局的操作都会打上，记录随存档与归档持久化 */
 function markLoadout(kind){
   if(!cur) return;
@@ -4975,7 +5010,7 @@ function battleEnd(result){
   if(d>n(cur.longestBattle)) cur.longestBattle=d;
   if(n(battle.turns)>n(cur.maxTurnsInBattle)) cur.maxTurnsInBattle=n(battle.turns);
   cur.turnsByBattle=n(cur.turnsByBattle)+n(battle.turns);
-  if(cur.battleLog.length<60) cur.battleLog.push(battle);
+  cur.battleLog.push(battle);
   persist(true);
   battle=null;
 }
@@ -5018,6 +5053,12 @@ function bestDown(k,v,info){
 function bump(target,k,v){
   target[k]=n(target[k])+n(v);
 }
+function topObj(src,lim){
+  var out={}, keys=Object.keys(src||{}).filter(function(k){return n(src[k])>0;});
+  keys.sort(function(a,b){return n(src[b])-n(src[a])||String(a).localeCompare(String(b));});
+  keys.slice(0,lim||20).forEach(function(k){ out[k]=n(src[k]); });
+  return out;
+}
 function finishRun(result,snap){
   if(!cur) return;
   if(battle){ battleEnd('loss'); }
@@ -5031,6 +5072,12 @@ function finishRun(result,snap){
     cur.finalHp=n(snap.hp); cur.finalMaxHp=n(snap.maxHp);
     cur.finalGold=n(snap.gold); cur.finalDeck=n(snap.deck);
     cur.finalRelics=n(snap.relics);
+    cur.finalDeckList=Array.isArray(snap.deckList)?snap.deckList:[];
+    cur.finalRelicList=Array.isArray(snap.relicList)?snap.relicList:[];
+    cur.finalPotionList=Array.isArray(snap.potionList)?snap.potionList:[];
+    if(snap.seed) cur.seed=snap.seed;
+    if(snap.cm) cur.cm=snap.cm;
+    if(snap.mods) cur.mods=snap.mods;
     if(snap.char) cur.char=snap.char;
     if(snap.asc!=null) cur.asc=n(snap.asc);
   }
@@ -5067,15 +5114,18 @@ function finishRun(result,snap){
   bestUp('battles',cur.battles); bestUp('goldGained',cur.goldGained);
   if(cur.result==='win') bestDown('duration',cur.duration,cur.char);
   else bestUp('longestRun',cur.duration,cur.char);
-  // 最近对局摘要
-  var sum={id:cur.id,char:cur.char,asc:cur.asc,result:cur.result,start:cur.start,
+  // 对局历史不设显示上限；详情保存整局统计快照（含全部战斗、卡牌、遗物、事件与备注）
+  var full=JSON.parse(JSON.stringify(cur));
+  var sum={id:cur.id,char:cur.char,asc:cur.asc,result:cur.result,start:cur.start,end:cur.end,
     duration:cur.duration,kills:cur.kills,floor:cur.floor,act:cur.act,
-    dmgDealt:cur.dmgDealt,cardsPlayed:cur.cardsPlayed,turns:cur.turns,
-    gold:cur.goldGained,deck:cur.finalDeck,seed:cur.seed,cm:cur.cm,
+    dmgDealt:cur.dmgDealt,dmgTaken:cur.dmgTaken,cardsPlayed:cur.cardsPlayed,turns:cur.turns,
+    battles:cur.battles,gold:cur.goldGained,finalGold:cur.finalGold,
+    deck:cur.finalDeck,relics:cur.finalRelics,finalHp:cur.finalHp,finalMaxHp:cur.finalMaxHp,
+    seed:cur.seed,cm:cur.cm,
     loadout:!!cur.loadout, loadoutEdits:n(cur.loadoutEdits),
-    loadoutActions:cur.loadoutActions||{}};
+    loadoutActions:cur.loadoutActions||{},
+    detail:full};
   G.runs.unshift(sum);
-  if(G.runs.length>MAX_RUNS) G.runs.length=MAX_RUNS;
   persist(true);
   cur=null; battle=null;
 }
@@ -7661,6 +7711,8 @@ function startCombat(enemyDef, groupIds, groupDefs){
     vakuDone:false, pellEyeUsed:false, lampUsed:false, lampBoost:false
   };
   b.maxEnergy = ch.energy + relicStat('energy1');
+  b.trainingDummy = !!enemyDef.trainingDummy;
+  b.dummyTurnLimit = 3;
   // 自定义模式：致命（双方+3力量）、身患绝症（5 覆甲）
   if(cmOn('lethality')) b.buff.str=(b.buff.str||0)+3;
   if(cmOn('terminal')) b.buff.plat=(b.buff.plat||0)+5;
@@ -7708,6 +7760,7 @@ function startCombat(enemyDef, groupIds, groupDefs){
   S='combat';
   STATS.battleStart({name:b.enemies.map(function(e){return e.name;}).join('、'), tier:enemyDef.tier, act:run.act, floor:run.floor});
   addLog('遭遇：'+b.enemies.map(function(e){return e.name;}).join('、'));
+  if(b.trainingDummy) addLog('训练假人：请在 3 回合内击倒；第 4 回合开始仍未击倒即失败。');
   addLog('战斗开始：你 '+run.hp+'/'+run.maxHp+'；'+b.enemies.map(function(e){return e.name+' '+e.hp+'/'+e.maxHp;}).join('、')+'。');
   startPlayerTurn();
   // 附魔·注能：战斗开始时自动打出
@@ -7828,8 +7881,20 @@ function vakuPlay(){
   addLog('低语耳环：瓦库接管第一回合，自动打出 '+played+' 张牌。');
   render();
 }
+function failTrainingDummy(){
+  if(!b || b._dummyFailed) return;
+  b._dummyFailed=true; b.playerTurn=false; b.over=true; b.won=false;
+  run.pendingEventReward=null;
+  run.eventResultNote='训练假人挑战失败：未在 3 回合内击倒。';
+  addLog('训练假人：3 回合内未击倒，挑战失败。');
+  toast('训练假人挑战失败：未在 3 回合内击倒。');
+  advanceFloorDone();
+}
 function startPlayerTurn(){
   b.turn++;
+  if(b.trainingDummy && b.turn>(b.dummyTurnLimit||3) && b.enemies && b.enemies.some(function(e){return e.hp>0;})){
+    failTrainingDummy(); return;
+  }
   if(b.hand.length>HAND_LIMIT){ var _handOverflow=b.hand.splice(HAND_LIMIT); if(b.discard) b.discard=b.discard.concat(_handOverflow); addLog('手牌超过上限，'+_handOverflow.length+' 张牌进入弃牌堆。'); }
   b.handFullNotice=false;
   addLog('—— 第 '+b.turn+' 回合开始（玩家）——');
@@ -7911,6 +7976,7 @@ function startPlayerTurn(){
   if(b.paleBlue && b.cardsPlayedPrev>=b.paleBlue){ drawN+=1; }
   addLog('能量 '+b.energy+'/'+b.maxEnergy+'，抽 '+drawN+' 张牌。');
   drawCards(drawN+DBG.drawBonus);
+  if(hasRelic('小提琴')){ b.noDraw=true; addLog('小提琴：本回合进行中不再抽牌。'); }
   if(b.upHandAllPending){
     (b.hand||[]).forEach(function(c){ var d=cardDef(c); if(d && !d.curse && CHIM.canUp(c,d)) c.ups=(c.ups||0)+1; });
     b.upHandAllPending=false;
@@ -9191,7 +9257,7 @@ function finishBattle(){
   // 药水掉落：只决定掉落物，不立即发放；留到战斗结算奖励里由玩家拾取。
   var _potionDrop = null;
   var potionChance = hasRelic('白兽雕像')?1:0.4;
-  if(!hasRelic('祖祖') && CMOD.rnd()<potionChance){
+  if(!potionGainBlocked() && CMOD.rnd()<potionChance){
     var _pd=choice(D.potions.filter(function(p){return !p.char||p.char===run.char;}));
     if(_pd) _potionDrop = JSON.parse(JSON.stringify(_pd));
   }
@@ -9280,8 +9346,10 @@ function rollRelicSilent(rarity, excludeNames){
   if(!pool.length) return null;
   return rarity ? choice(pool) : (relicTierPick(pool)||choice(pool));
 }
+function potionGainBlocked(){ return hasRelic('添水') || hasRelic('祖祖'); }
 function gainPotionDirect(p){
   if(!p) return;
+  if(potionGainBlocked()){ addLog((hasRelic('添水')?'添水':'祖祖')+'：无法获得药水。'); return; }
   if(!Array.isArray(run.potions)) run.potions=[];
   var cap=potionSlotCap();
   if(run.potionSlots===null || run.potionSlots==='' || !isFinite(Number(run.potionSlots)) || Number(run.potionSlots)<0) run.potionSlots=cap;
@@ -9294,12 +9362,19 @@ function gainPotion(p){
   if(!p) return;
   return gainPotionDirect(p);
 }
+function statsSnapshot(){
+  var s=snapRun();
+  return {act:run.act,floor:run.floor,loops:run.loops,hp:s.hp,maxHp:s.mhp,gold:s.gold,
+    deck:s.deck.length,relics:s.rel.length,char:run.char,asc:run.asc,
+    seed:run.seed,cm:run.cm,mods:run.mods,
+    deckList:s.deck,relicList:s.rel,potionList:s.pot};
+}
 function gameOver(){
   if(window.SPIRE_MP && typeof window.SPIRE_MP.handleDeath==='function' && window.SPIRE_MP.handleDeath()) return;
   if(b) b.over=true;
   run.over=true; run.won=false;
   S='gameover';
-  STATS.finishRun('loss',{act:run.act,floor:run.floor,loops:run.loops,hp:run.hp,maxHp:run.maxHp,gold:run.gold,deck:run.deck.length,relics:run.relics.length,char:run.char,asc:run.asc});
+  STATS.finishRun('loss',statsSnapshot());
   clearSave();
   render();
 }
@@ -9321,7 +9396,7 @@ function victory(){
   }
   run.over=true; run.won=true;
   S='victory';
-  STATS.finishRun('win',{act:run.act,floor:run.floor,loops:run.loops,hp:run.hp,maxHp:run.maxHp,gold:run.gold,deck:run.deck.length,relics:run.relics.length,char:run.char,asc:run.asc});
+  STATS.finishRun('win',statsSnapshot());
   clearSave();
   render();
 }
@@ -9407,7 +9482,7 @@ function diffRun(a){ var b=snapRun(); var d={hp:b.hp-a.hp,mhp:b.mhp-a.mhp,gold:b
   b.rel.forEach(function(n){if(a.rel.indexOf(n)<0)d.addR.push(n);}); a.rel.forEach(function(n){if(b.rel.indexOf(n)<0)d.delR.push(n);});
   b.pot.forEach(function(n){if(a.pot.indexOf(n)<0)d.addP.push(n);}); a.pot.forEach(function(n){if(b.pot.indexOf(n)<0)d.delP.push(n);});
   return d; }
-function eventContinue(){ run.evDelta=null; run.event=null; run.eventSnap=null; if(run.map&&run.map.snake&&run.map.chain){ if((run.snakeIdx||0)>=run.map.chain.length){ advanceAct(); } else { S='map'; save(); render(); } } else if(run.floor>=run.map.rows.length){ advanceAct(); } else { S='map'; save(); render(); } }
+function eventContinue(){ run.evDelta=null; run.eventResultNote=null; run.event=null; run.eventSnap=null; if(run.map&&run.map.snake&&run.map.chain){ if((run.snakeIdx||0)>=run.map.chain.length){ advanceAct(); } else { S='map'; save(); render(); } } else if(run.floor>=run.map.rows.length){ advanceAct(); } else { S='map'; save(); render(); } }
 function advanceFloorDone(){
   run.tentExtra=false; run.chefDone=false; run.restUsed={};
   if(run.evBefore){ var d=diffRun(run.evBefore); run.evBefore=null; run.evDelta=d; S='eventresult'; save(); render(); return; }
@@ -9516,6 +9591,7 @@ function openEvent(){
   }
   run.eventResolved = false;
   run.eventSnap = null;
+  run.eventResultNote = null;
   STATS.map('eventsSeen',run.event.title||'?',1);
   var evSnap = JSON.stringify({run:run, S:'event', b:null, event:run.event, rng:CMOD.snapshot()});
   roomSnap = evSnap;
@@ -9820,6 +9896,7 @@ function deckPush(inst, opts){
 function takeRewardHp(){ if(!reward||reward.cardTaken) return; run.maxHp+=2; run.hp+=2; reward.cardTaken=true; reward.cards=[]; toast('颂钵：最大生命 +2。'); save(); render(); }
 function takeRewardPotion(){
   if(!reward || !reward.potion) return;
+  if(potionGainBlocked()){ toast('添水/祖祖：无法获得药水。'); return; }
   if(potionSlotsFull()) return;
   var p=reward.potion;
   reward.potion=null;
@@ -9943,7 +10020,19 @@ function buyCard(i){ var c=shop.cards[i]; if(!c)return; var p=shopPrice(c.price)
   }
   if(hasRelic('送货员')){ var nc=shopRestockCard(c); if(nc) shop.cards[i]=nc; else shop.cards.splice(i,1); } else shop.cards.splice(i,1); save(); render(); }
 function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); save(); render(); }
-function buyPotion(i){ var po=shop.potions[i]; if(!po)return; var p=shopPrice(po.price); if(potionSlotsFull()) return; if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotionDirect(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
+function buyPotion(i){ var po=shop.potions[i]; if(!po)return; if(potionGainBlocked()){ toast('添水/祖祖：无法获得药水。'); return; } var p=shopPrice(po.price); if(potionSlotsFull()) return; if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotionDirect(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(choice(D.potions))); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
+function throwFoulPotion(idx){
+  if(S!=='shop') return;
+  var p=run.potions && run.potions[idx];
+  if(!p || p.name!=='污浊药水') return;
+  if(hasRelic('灵体外质')){ toast('灵体外质：无法获得金币。'); return; }
+  run.potions.splice(idx,1);
+  STATS.add('potionsUsed',1); STATS.map('potionUses',p.name,1);
+  gainGold(100);
+  addLog('将污浊药水投掷给商人，获得 100 金币。');
+  toast('污浊药水：投掷给商人，+100 金币');
+  save(); render();
+}
 function buyRemove(){ if(shop.removeUsed){toast('本次已移除过。');return;} var p=cardRemovalPrice(); if(run.gold<p){toast('金币不足。');return;} openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){shop.removeUsed=true;run.cardRemoves=(run.cardRemoves||0)+1;run.gold-=p;run.mawSpent=true; run.pigDisabled=true;STATS.add('goldSpent',p);wongoBadgeCashback(p);save();render();}}); }
 function restGirya(){ applyOps([{k:'girya',v:1}],{}, true); afterRest(); }
 function restPipe(){ applyOps([{k:'pipe',v:1}],{}, true); }
@@ -9961,7 +10050,7 @@ return {
   get lastResult(){return lastResult;},
   newRun:newRun, loadSave:loadSave, hasSave:hasSave, clearSave:clearSave, save:save, continueRun:continueRun,
   leaveShop:leaveShop, chooseEvent:chooseEvent, restHatch:restHatch, restEvolveBird:restEvolveBird, eventContinue:eventContinue, buyCard:buyCard, buyRelic:buyRelic, buyPotion:buyPotion,
-  buyRemove:buyRemove, restGirya:restGirya, restPipe:restPipe, restShovel:restShovel, discardPotion:discardPotion,
+  buyRemove:buyRemove, restGirya:restGirya, restPipe:restPipe, restShovel:restShovel, discardPotion:discardPotion, throwFoulPotion:throwFoulPotion,
   enterFloor:enterFloor, nodeOptions:nodeOptions, advanceAct:advanceAct,
   finishBattle:finishBattle,
   startCombat:startCombat, endTurn:endTurn, startPlayerTurn:startPlayerTurn,
@@ -9986,6 +10075,7 @@ return {
     else combatGainFx(_src,_combatBefore,['hand']);
   },
   hasRelic:hasRelic, weakApplies:weakApplies, relicStat:relicStat, addRelic:addRelic, rollRelic:rollRelic, relicHook:relicHook, toast:toast,
+  potionGainBlocked:potionGainBlocked,
   handPush:handPush, HAND_LIMIT:HAND_LIMIT,
   potionSlotsFull:potionSlotsFull, potionSlotCap:potionSlotCap,
   makeRewardCard:makeRewardCard, makeToken:makeToken, makeCard:makeCard, makeCurse:makeCurse,
@@ -10401,7 +10491,7 @@ case 'beetle4': B.beetleTurns=4; break;
       case 'enDbl': B.energy*=2; E.addLog('能量翻倍（当前 '+B.energy+'）。'); break;
       case 'enMaxD': B.maxEnergy=Math.max(0,B.maxEnergy-v); E.addLog('能量上限 -'+v+'（当前 '+B.maxEnergy+'）。'); break;
       case 'hp': I.healHp(relicMode&&v<0&&E.ascOn(15)?Math.floor(v*1.3):v); break;
-      case 'lhp': { var lr=run(); I.loseHp(Math.min(v, Math.max(0,lr.hp)),'card'); break; }
+      case 'lhp': { var lr=run(); if(!ctx.mpRemote && ctx.potion==='污浊药水' && window.SPIRE_MP && window.SPIRE_MP.combat){ I.loseHp(Math.min(v, Math.max(0,lr.hp)),'card'); mpCustomAll([{k:'lhp',v:v}],{others:true,meta:{label:'污浊药水：所有玩家失去 '+v+' 点生命。'}}); break; } I.loseHp(Math.min(v, Math.max(0,lr.hp)),'card'); break; }
       case 'mhp': run().maxHp+=v; run().hp+=v; break;
       case 'maxhpDown': { var mr=run(); var nm=Math.max(1,mr.maxHp-v); mr.maxHp=nm; if(mr.hp>nm) mr.hp=nm; break; }
       case 'gold': I.gainGold(relicMode&&v>0&&E.ascOn(15)?Math.floor(v*0.7):v); break;
@@ -10748,7 +10838,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'lessonUp': if(e&&e.hp<=0){ var lc2=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&CHIM.canUp(c,d);}); if(lc2.length) lc2[Math.floor(CMOD.rnd()*lc2.length)].ups++; } break;
       case 'feedKill': if(e&&e.hp<=0){ run().maxHp+=v; run().hp+=v; } break;
       case 'killStars': if(e&&e.hp<=0) I.gainStars(v); break;
-      case 'extraTurn': B.extraTurns=(B.extraTurns||0)+(v||1); B.energy+=3; I.drawCards(3); break;
+      case 'extraTurn': B.extraTurns=(B.extraTurns||0)+(v||1); break;
       case 'playRand': for(var pr=0;pr<v&&B.hand.length;pr++) playCard(B.hand[Math.floor(CMOD.rnd()*B.hand.length)],{free:true}); break;
       case 'playTopExh': if(B.draw.length){ var pt=B.draw.shift(); playCard(pt,{free:true}); I.exhaustCard(pt);} break;
       case 'playTop': for(var p3=0;p3<v&&B.draw.length;p3++) playCard(B.draw.shift(),{free:true}); break;
@@ -11105,7 +11195,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'fight': {
         var fev=ctx&&ctx.event;
         if(fev && fev.title==='训练假人'){
-          var dummy={id:'dummy',name:'训练假人',act:run().act,tier:'normal',hp:[v,v],moves:[{name:'待机',effects:[]}],desc:'不会反击的训练假人。'};
+          var dummy={id:'dummy',name:'训练假人',act:run().act,tier:'normal',hp:[v,v],moves:[{name:'待机',effects:[]}],desc:'不会反击的训练假人。',trainingDummy:true};
           E.startCombat(dummy);
         } else {
           var fsetup=eventFightSetup(fev,v);
@@ -12994,45 +13084,49 @@ function watcherStanceTip(s){
   return '姿态·无|尚未进入姿态。§愤怒：造成的攻击伤害 ×2，受到的攻击伤害也 ×2。§平静：离开平静时获得 2 点能量。§神性：造成的攻击伤害 ×3，进入时获得 3 点能量，回合结束时退出。§真言满 10 点进入神性。';
 }
 function mechPanel(){
-  var b=E.b, ch=E.run.char, out='';
-  if(ch==='defect'){
-    out+='<div class="mech-row"><span class="mech-lbl">充能球 '+b.orbs.length+'/'+b.orbSlots+'</span><div class="orb-row">'+b.orbs.map(orbHtml).join('')+'</div></div>';
+  var b=E.b, ch=E.run.char, out='', rs=b.res||{};
+  var orbs=b.orbs||[], orbSlots=(b.orbSlots==null?3:b.orbSlots);
+  /* 这些机制不再是角色专属：只要通过卡牌、遗物、药水或事件获得了对应状态，就显示并结算。 */
+  if(ch==='defect' || orbs.length>0 || orbSlots!==3){
+    out+='<div class="mech-row"><span class="mech-lbl">充能球 '+orbs.length+'/'+orbSlots+'</span><div class="orb-row">'+orbs.map(orbHtml).join('')+'</div></div>';
   }
-  if(ch==='watcher'){
-    var st={none:'无',wrath:'愤怒',calm:'平静',div:'神性'}[b.stance]||'无';
-    var sc={none:'#8e9aa4',wrath:'#e08a5a',calm:'#7fb8d8',div:'#e8d18a'}[b.stance];
-    var stTip=watcherStanceTip(b.stance);
-    var mantraTip='真言|当前 '+b.mantra+'/10 点。真言满 10 点时消耗 10 点并进入神性，进入神性时获得 3 点能量。';
+  var stance=b.stance||'none', mantra=b.mantra||0;
+  if(ch==='watcher' || stance!=='none' || mantra>0){
+    var st={none:'无',wrath:'愤怒',calm:'平静',div:'神性'}[stance]||'无';
+    var sc={none:'#8e9aa4',wrath:'#e08a5a',calm:'#7fb8d8',div:'#e8d18a'}[stance]||'#8e9aa4';
+    var stTip=watcherStanceTip(stance);
+    var mantraTip='真言|当前 '+mantra+'/10 点。真言满 10 点时消耗 10 点并进入神性，进入神性时获得 3 点能量。';
     out+='<div class="mech-row"><span class="stance-badge" data-tip="'+esc(stTip)+'" style="border-color:'+sc+';color:'+sc+';cursor:help">'+st+'</span>'+
-      '<span class="mech-lbl" data-tip="'+esc(mantraTip)+'" style="cursor:help">真言 '+b.mantra+'/10</span><div class="mantra-bar" data-tip="'+esc(mantraTip)+'" style="cursor:help"><i style="width:'+Math.min(100,b.mantra*10)+'%"></i></div></div>';
+      '<span class="mech-lbl" data-tip="'+esc(mantraTip)+'" style="cursor:help">真言 '+mantra+'/10</span><div class="mantra-bar" data-tip="'+esc(mantraTip)+'" style="cursor:help"><i style="width:'+Math.min(100,mantra*10)+'%"></i></div></div>';
   }
-  if(ch==='regent'){
-    out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#e8d18a">✦'+b.stars+'</div><div class="rl">辉星</div></span>'+
-      '<span class="res-badge"><div class="rv">'+b.forge+'</div><div class="rl">锻造</div></span>'+
-      '<span class="res-badge"><div class="rv" style="color:#e0c07a">'+(10+b.forge)+'</div><div class="rl">至尊之刃</div></span></div>';
+  if(ch==='regent' || (b.stars||0)>0 || (b.forge||0)>0){
+    out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#e8d18a">✦'+(b.stars||0)+'</div><div class="rl">辉星</div></span>'+
+      '<span class="res-badge"><div class="rv">'+(b.forge||0)+'</div><div class="rl">锻造</div></span>'+
+      '<span class="res-badge"><div class="rv" style="color:#e0c07a">'+(10+(b.forge||0))+'</div><div class="rl">至尊之刃</div></span></div>';
   }
-  if(ch==='necro'){
-    var ostyTip='奥斯蒂|缚亡者的骷髅巨手：替你承受攻击，并在你的回合结束时独立攻击。';
+  if(ch==='necro' || b.osty){
+    var ostyTip='奥斯蒂|缚亡者的骷髅巨手：替你承受攻击，并在你的回合结束时独立攻击。其他角色通过召唤效果获得时同样生效。';
     if(b.osty){ out+='<div class="mech-row osty-panel"><div class="osty-head"><span class="osty-avatar" data-tip="'+ostyTip+'">'+ostyIcon(28)+'</span><span class="mech-lbl" style="color:#c8aae0">奥斯蒂</span></div><div class="osty-hp"><i style="width:'+Math.max(0,b.osty.hp/b.osty.maxHp*100)+'%"></i></div><span style="font-size:11px;color:#c8aae0">'+b.osty.hp+'/'+b.osty.maxHp+(b.osty.bonus?' · 攻+'+b.osty.bonus:'')+'</span></div>'; }
     else out+='<div class="mech-row"><span class="osty-avatar ghost" data-tip="'+ostyTip+'">'+ostyIcon(26)+'</span><span class="mech-lbl" style="opacity:.6">奥斯蒂未召唤</span></div>';
   }
-  if(ch==='fool'){
-    var mel=['wah','cho','ki'].filter(function(k){return b.melodies[k]>0;}).map(function(k){return {wah:'哇',cho:'啾',ki:'叽'}[k];}).join(' ');
-    out+='<div class="mech-row"><span class="res-badge"><div class="rv">'+b.arrows+'</div><div class="rl">箭矢</div></span>'+
-      '<span class="res-badge"><div class="rv" style="color:#e0a05a">'+b.aim+'</div><div class="rl">瞄准</div></span>'+
-      '<span class="res-badge"><div class="rv" style="color:#7fc5b3">'+b.stretch+'</div><div class="rl">拉伸</div></span>'+
+  var melObj=b.melodies||{};
+  var melOn=['wah','cho','ki'].some(function(k){return (melObj[k]||0)>0;});
+  if(ch==='fool' || (b.aim||0)>0 || (b.arrows==null?1:b.arrows)!==1 || (b.stretch||0)>0 || melOn){
+    var mel=['wah','cho','ki'].filter(function(k){return (melObj[k]||0)>0;}).map(function(k){return {wah:'哇',cho:'啾',ki:'叽'}[k];}).join(' ');
+    out+='<div class="mech-row"><span class="res-badge"><div class="rv">'+(b.arrows==null?1:b.arrows)+'</div><div class="rl">箭矢</div></span>'+
+      '<span class="res-badge"><div class="rv" style="color:#e0a05a">'+(b.aim||0)+'</div><div class="rl">瞄准</div></span>'+
+      '<span class="res-badge"><div class="rv" style="color:#7fc5b3">'+(b.stretch||0)+'</div><div class="rl">拉伸</div></span>'+
       '<span class="res-badge"><div class="rv" style="color:#e8d18a">'+(mel||'—')+'</div><div class="rl">旋律</div></span></div>';
   }
-  if(ch==='iron'&&b.vigor>0) out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#e08a5a">'+b.vigor+'</div><div class="rl">活力</div></span></div>';
-  var rs=b.res||{};
-  if(ch==='warden') out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#e08a5a">'+(rs.rage||0)+'</div><div class="rl">怒气</div></span><span class="mech-lbl" style="opacity:.7">受击积累 · 耗怒爆发</span></div>';
-  if(ch==='shade') out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#b79ad8">'+(rs.edge||0)+'</div><div class="rl">刃势</div></span><span class="mech-lbl" style="opacity:.7">每打攻击牌 +2</span></div>';
-  if(ch==='arcanist') out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#8fd0e8">'+(rs.arc||0)+'</div><div class="rl">奥能</div></span><span class="mech-lbl" style="opacity:.7">每打技能牌 +1</span></div>';
-  if(ch==='beast'){
+  if((b.vigor||0)>0) out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#e08a5a">'+b.vigor+'</div><div class="rl">活力</div></span></div>';
+  if(ch==='warden' || (rs.rage||0)>0) out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#e08a5a">'+(rs.rage||0)+'</div><div class="rl">怒气</div></span><span class="mech-lbl" style="opacity:.7">受击积累 · 耗怒爆发</span></div>';
+  if(ch==='shade' || (rs.edge||0)>0) out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#b79ad8">'+(rs.edge||0)+'</div><div class="rl">刃势</div></span><span class="mech-lbl" style="opacity:.7">每打攻击牌 +2</span></div>';
+  if(ch==='arcanist' || (rs.arc||0)>0) out+='<div class="mech-row"><span class="res-badge"><div class="rv" style="color:#8fd0e8">'+(rs.arc||0)+'</div><div class="rl">奥能</div></span><span class="mech-lbl" style="opacity:.7">每打技能牌 +1</span></div>';
+  if(ch==='beast' || (rs.soul||0)>0){
     var _bs=rs.soul||0, _bd=_bs+Math.max(0,b.buff.str);
     out+='<div class="mech-row beast-panel"><span class="beast-wolf'+(_bs>0?' active':'')+'" data-tip="'+esc('兽王伙伴·苍狼|回合结束时对随机敌人造成等同兽魂+力量的伤害；兽魂不会自然衰减。当前伤害：'+_bd+'。')+'">'+wolfIcon(28)+'</span><span class="res-badge"><div class="rv" style="color:#7fc5b3">'+_bs+'</div><div class="rl">兽魂</div></span><span class="mech-lbl" style="opacity:.7">回合末苍狼撕咬</span></div>';
   }
-  if(ch==='wuj'){
+  if(ch==='wuj' || (b.yy && b.yy!=='none')){
     var yn={none:'无极',yang:'阳',yin:'阴'}[b.yy]||'无极';
     var yc={none:'#8e9aa4',yang:'#e8d18a',yin:'#7fb8d8'}[b.yy]||'#8e9aa4';
     var yd=b.yy==='yang'?'攻×1.5 · 格挡×0.5':b.yy==='yin'?'攻×0.75 · 格挡×1.5':'切换姿态 +1 能量';
@@ -14197,14 +14291,16 @@ function shopScreen(){
   var bogoPct=Math.round((E.shopBogoChance||0)*100);
   var cards=s.cards.map(function(c,i){ return '<div style="position:relative">'+cardHTML(c,{reward:true,i:i,info:true})+shopCardPriceHTML(c)+'<button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-card" data-i="'+i+'" '+(E.run.gold<E.shopPrice(c.price)?'disabled':'')+'>购买（'+bogoPct+'% 买一赠一）</button></div>'; }).join('');
   var relics=s.relics.map(function(r,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(r.name,'rel',40)+'</div><b>'+esc(r.name)+'</b><br><span>'+esc(r.desc)+'</span><div class="price">'+E.shopPrice(r.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-relic" data-i="'+i+'" '+(E.run.gold<E.shopPrice(r.price)?'disabled':'')+'>购买</button></div>'; }).join('');
-  var potions=s.potions.map(function(p,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b><br><span>'+esc(p.desc)+'</span><div class="price">'+E.shopPrice(p.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-potion" data-i="'+i+'" '+(E.run.gold<E.shopPrice(p.price)?'disabled':'')+'>购买</button></div>'; }).join('');
+  var potions=s.potions.map(function(p,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b><br><span>'+esc(p.desc)+'</span><div class="price">'+E.shopPrice(p.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-potion" data-i="'+i+'" '+(E.run.gold<E.shopPrice(p.price)||E.potionGainBlocked()?'disabled':'')+'>'+(E.potionGainBlocked()?'无法获得药水':'购买')+'</button></div>'; }).join('');
+  var foulIdx=(E.run.potions||[]).findIndex(function(p){return p.name==='污浊药水';});
+  var foulBtn=foulIdx>=0?'<button class="btn" data-act="shop-throw-foul" data-i="'+foulIdx+'">投掷「污浊药水」（+100 金币）</button>':'';
   var rmPrice=E.cardRemovalPrice();
   $('screen').innerHTML='<div class="shop-screen shop-scroll" style="flex:1;overflow:auto;padding:26px 0"><div style="max-width:1240px;margin:0 auto;padding:0 34px"><h2 style="font-size:22px">塔中的商人</h2>'+
     '<p style="font-size:12px;color:#8b969f">你的金币：<b style="color:#e0c07a">'+E.run.gold+'</b></p>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:18px">卡牌 <span style="font-size:10px;letter-spacing:0;color:#e0c07a">概率买一赠一（'+bogoPct+'%） · 部分卡牌 2 折</span></h3><div class="shop-grid">'+cards+'</div>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:22px">遗物</h3><div class="shop-grid">'+relics+'</div>'+
     '<h3 style="font-size:13px;letter-spacing:.2em;color:#a9b3bb;margin-top:22px">药水</h3><div class="shop-grid">'+potions+'</div>'+
-    '<div style="display:flex;gap:10px;align-items:center;margin-top:22px"><button class="btn" data-act="shop-remove" '+(s.removeUsed||E.run.gold<rmPrice?'disabled':'')+'>'+(s.removeUsed?'已移除':'移除一张牌（'+rmPrice+' 金）')+'</button>'+
+    '<div style="display:flex;gap:10px;align-items:center;margin-top:22px">'+foulBtn+'<button class="btn" data-act="shop-remove" '+(s.removeUsed||E.run.gold<rmPrice?'disabled':'')+'>'+(s.removeUsed?'已移除':'移除一张牌（'+rmPrice+' 金）')+'</button>'+
     '<button class="btn primary" data-act="shop-leave">离开商店</button></div></div></div>';
   var newWrap=$('screen').firstElementChild;
   if(newWrap&&newWrap.classList.contains('shop-scroll')) newWrap.scrollTop=oldScroll;
@@ -14380,6 +14476,7 @@ function eventModal(){
 function eventResultModal(){
   var d=E.run.evDelta; if(!d){ E.eventContinue(); return; }  var ev=E.run.event, rows=[];
   function row(ch,txt,cls){ rows.push('<div class="evd-row '+(cls||'')+'"><div class="evd-ic">'+ch+'</div><span>'+txt+'</span></div>'); }
+  if(E.run.eventResultNote) row('!',eventText(E.run.eventResultNote),'bad');
   if(d.hp) row('血',eventText((d.hp>0?'回复 ':'失去 ')+Math.abs(d.hp)+' 点生命'),d.hp>0?'good':'bad');
   if(d.mhp) row('命',eventText((d.mhp>0?'生命上限 +':'生命上限 ')+d.mhp),d.mhp>0?'good':'bad');
   if(d.gold) row('金',eventText((d.gold>0?'+':'')+d.gold+' 金币'),d.gold>0?'good':'bad');
@@ -15246,7 +15343,7 @@ function cmModal(){
 }
 
 /* ---------- 统计数据面板 ---------- */
-var statsOpen=false, statsTab='overview', statsScope='global';
+var statsOpen=false, statsTab='overview', statsScope='global', statsHistoryDetail=null;
 var ST_BEST_LABEL={dmgDealt:'最高总伤害',dmgTaken:'最高总承伤',maxHit:'最高单次攻击',maxTaken:'最高单次受击',
   maxDmgPerTurn:'单回合最高伤害',maxCardsPerTurn:'单回合最多出牌',maxTurnsInBattle:'最长战斗回合',
   longestBattle:'最长战斗耗时',fastestBattle:'最快战斗耗时',highestGold:'金币峰值',
@@ -15285,7 +15382,12 @@ function stSec(title,inner){ return '<h3 class="st-h">'+esc(title)+'</h3>'+inner
 function stTable(cols,rows){
   if(!rows||!rows.length) return '<div class="st-empty">暂无数据</div>';
   var h='<div class="st-tr st-th">'+cols.map(function(c){return '<span>'+esc(c)+'</span>';}).join('')+'</div>';
-  var b=rows.map(function(r){return '<div class="st-tr">'+r.map(function(c){return '<span>'+c+'</span>';}).join('')+'</div>';}).join('');
+  var cell=function(c){
+    var cls='', val=c;
+    if(c&&typeof c==='object'){ val=c.v==null?'':c.v; cls=c.cls?(' class="'+esc(c.cls)+'"'):''; }
+    return '<span'+cls+'>'+val+'</span>';
+  };
+  var b=rows.map(function(r){return '<div class="st-tr">'+r.map(cell).join('')+'</div>';}).join('');
   return '<div class="st-tbl">'+h+b+'</div>';
 }
 /* 配装 / 调试台修改标记 */
@@ -15297,6 +15399,147 @@ function stLoadoutText(t){
 function stLoadoutBadge(t){
   if(!t || !t.loadout) return '<span style="color:#5f6b74">—</span>';
   return '<b style="display:inline-block;padding:1px 6px;border:1px solid #a8792e;border-radius:2px;background:#3a2c14;color:#e6b554;font-size:10px" title="本局通过配装 / 调试台修改过">'+stLoadoutText(t)+'</b>';
+}
+function stHistoryResult(r){
+  return r.result==='win'?'<b style="color:#7fc0a8">胜利</b>':r.result==='loss'?'<b style="color:#c9534f">失败</b>':'<b style="color:#8b969f">放弃</b>';
+}
+function stHistoryRuns(runs){
+  runs=runs||[];
+  var cols=['时间','角色','进阶','结果','幕-层','击杀','伤害','出牌','耗时','模式','种子','标记'];
+  if(!runs.length) return '<div class="st-empty">还没有已完成的对局。<br>完成一局后，全部对局都会保存在这里，不再按 40 局截断。</div>';
+  var head='<div class="st-tr st-th">'+cols.map(function(c){return '<span>'+esc(c)+'</span>';}).join('')+'</div>';
+  var body=runs.map(function(r,i){
+    var c=SPIRE_DATA.chars[r.char], id=r.id||('idx:'+i), sd=r.seed?String(r.seed):'';
+    var seed='<span class="st-seed-cell" data-label="种子" title="'+esc(sd||'随机')+'">'+esc(sd||'随机')+'</span>';
+    var cells=[stTime(r.start),esc(c?c.name:(r.char||'未知')),'A'+stN(r.asc),stHistoryResult(r),
+      stFmt(r.act||1)+'-'+stFmt(r.floor),stFmt(r.kills),stFmt(r.dmgDealt),stFmt(r.cardsPlayed),
+      stDur(r.duration),esc(r.cm||'—'),seed,stLoadoutBadge(r)];
+    return '<div class="st-tr st-history-row" data-act="stats-history" data-id="'+esc(id)+'" tabindex="0" role="button" title="查看对局详情">'+
+      cells.map(function(cell,j){ return j===10?cell:('<span data-label="'+esc(cols[j])+'">'+cell+'</span>'); }).join('')+'</div>';
+  }).join('');
+  return '<div class="st-tbl st-history">'+head+body+'</div>'+
+    '<div class="st-note st-history-hint">点击任意一局查看详情；手机端会按卡片显示，种子完整换行展示。</div>';
+}
+function stChipList(items,kind){
+  items=items||[];
+  if(!items.length) return '<div class="st-note">未保存名单</div>';
+  return '<div class="st-chip-list">'+items.map(function(x){
+    if(kind==='deck'){
+      if(typeof x==='string') return '<span class="st-chip">'+esc(x)+'</span>';
+      var n=x&&(x.n||x.name)||'?', u=x&&(x.u||x.ups||0);
+      return '<span class="st-chip">'+esc(n)+(u?' <b>+</b>':'')+'</span>';
+    }
+    var v=(x&&typeof x==='object')?(x.name||x.n||''):x;
+    return '<span class="st-chip">'+esc(v||'?')+'</span>';
+  }).join('')+'</div>';
+}
+function stMapFull(label,obj,color){
+  if(!obj||!Object.keys(obj).length) return '';
+  return stSec(label,stBars(obj,9999,color||'#7fc0a8'));
+}
+function stHistoryDetail(r){
+  var c=SPIRE_DATA.chars[r.char], d=Object.assign({},r,r.detail||{});
+  var seed=d.seed?String(d.seed):'随机';
+  var h='<div class="st-detail-bar"><button class="btn sm" data-act="stats-history-back">← 返回对局历史</button>'+
+    '<span class="st-detail-title">对局详情 · 全部信息</span></div>';
+  h+='<div class="st-note">'+esc(stTime(d.start))+' · '+esc(c?c.name:(d.char||'未知角色'))+' · A'+stN(d.asc)+' · '+stHistoryResult(d)+'</div>';
+  h+='<div class="st-detail-seed"><b>种子</b><span class="st-seed-cell">'+esc(seed)+'</span></div>';
+  h+=stSec('对局概览','<div class="st-detail-table">'+stTable(['项目','值','项目','值'],[
+    ['角色',esc(c?c.name:(d.char||'未知')),'进阶','A'+stN(d.asc)],
+    ['结果',stHistoryResult(d),'模式',esc(d.cm||'标准')],
+    ['开始',esc(stTime(d.start)),'结束',d.end?esc(stTime(d.end)):'—'],
+    ['幕-层',stFmt(d.act||1)+'-'+stFmt(d.floor),'循环',stFmt(d.loops)],
+    ['耗时',stDur(d.duration),'配装',stLoadoutBadge(d)],
+    ['记录ID',esc(d.id||r.id||'—'),'记录版本','v'+stFmt(d.v||r.v||1)],
+    ['记录类型',Array.isArray(r.detail&&r.detail.finalDeckList)?'完整快照':'旧版摘要','','']
+  ])+'</div>');
+  h+=stSec('最终状态','<div class="st-detail-table">'+stTable(['项目','值','项目','值'],[
+    ['最终生命',stFmt(d.finalHp)+'/'+stFmt(d.finalMaxHp),'最终金币',stFmt(d.finalGold)],
+    ['牌组张数',stFmt(d.finalDeck),'遗物数量',stFmt(d.finalRelics)],
+    ['药水数量',stFmt((d.finalPotionList||[]).length),'最低生命',stFmt(d.lowestHp)],
+    ['最高金币',stFmt(d.highestGold),'配装改动',stFmt(d.loadoutEdits)]
+  ])+'</div>');
+  h+=stSec('最终牌组'+(Array.isArray(d.finalDeckList)?'（'+d.finalDeckList.length+' 张）':''),stChipList(d.finalDeckList,'deck'));
+  h+=stSec('最终遗物'+(Array.isArray(d.finalRelicList)?'（'+d.finalRelicList.length+' 件）':''),stChipList(d.finalRelicList));
+  h+=stSec('最终药水'+(Array.isArray(d.finalPotionList)?'（'+d.finalPotionList.length+' 瓶）':''),stChipList(d.finalPotionList));
+  h+=stSec('战斗统计','<div class="st-detail-table">'+stTable(['项目','值','项目','值'],[
+    ['击杀',stFmt(d.kills),'战斗',stFmt(d.battles)],
+    ['战斗胜/负',stFmt(d.battleWins)+' / '+stFmt(d.battleLosses),'无伤战斗',stFmt(d.perfectBattles)],
+    ['总回合',stFmt(d.turns),'战斗回合合计',stFmt(d.turnsByBattle)],
+    ['单场最多回合',stFmt(d.maxTurnsInBattle),'单回合最多出牌',stFmt(d.maxCardsPerTurn)],
+    ['单回合最高伤害',stFmt(d.maxDmgPerTurn),'最快战斗',stDur(d.fastestBattle)],
+    ['最长战斗',stDur(d.longestBattle),'楼层',stFmt(d.floors)],
+    ['总伤害',stFmt(d.dmgDealt),'总承伤',stFmt(d.dmgTaken)],
+    ['格挡伤害',stFmt(d.dmgBlocked),'获得格挡',stFmt(d.blockGained)],
+    ['最大单次伤害',stFmt(d.maxHit)+((d.maxHitInfo||d.maxHitEnemy)?' <span style="color:#7f8b95">('+esc(d.maxHitInfo||d.maxHitEnemy)+')</span>':''),'最大单次承伤',stFmt(d.maxTaken)+((d.maxTakenInfo||d.maxTakenEnemy)?' <span style="color:#7f8b95">('+esc(d.maxTakenInfo||d.maxTakenEnemy)+')</span>':'')],
+    ['回合伤害',stFmt(d.damageByTurn),'','']
+  ])+'</div>');
+  h+=stSec('卡牌与能量','<div class="st-detail-table">'+stTable(['项目','值','项目','值'],[
+    ['总出牌',stFmt(d.cardsPlayed),'抽牌',stFmt(d.cardsDrawn)],
+    ['攻击牌',stFmt(d.attacksPlayed),'技能牌',stFmt(d.skillsPlayed)],
+    ['能力牌',stFmt(d.powersPlayed),'消耗',stFmt(d.cardsExhausted)],
+    ['弃牌',stFmt(d.cardsDiscarded),'添加',stFmt(d.cardsAdded)],
+    ['移除',stFmt(d.cardsRemoved),'升级',stFmt(d.cardsUpgraded)],
+    ['变化',stFmt(d.cardsTransformed),'附魔',stFmt(d.cardsEnchanted)],
+    ['复制',stFmt(d.cardsCloned),'消耗能量',stFmt(d.energySpent)],
+    ['获得能量',stFmt(d.energyGained),'获得增益',stFmt(d.buffsGained)],
+    ['施加负面',stFmt(d.debuffsApplied),'引导充能球',stFmt(d.orbsChanneled)],
+    ['激发充能球',stFmt(d.orbsEvoked),'','']
+  ])+'</div>');
+  h+=stSec('资源与成长','<div class="st-detail-table">'+stTable(['项目','值','项目','值'],[
+    ['累计金币',stFmt(d.goldGained),'花费金币',stFmt(d.goldSpent)],
+    ['战斗金币',stFmt(d.goldFromCombat),'治疗生命',stFmt(d.hpHealed)],
+    ['失去生命',stFmt(d.hpLost),'提升最大生命',stFmt(d.maxHpGained)],
+    ['失去最大生命',stFmt(d.maxHpLost),'获得药水',stFmt(d.potionsGained)],
+    ['使用药水',stFmt(d.potionsUsed),'丢弃药水',stFmt(d.potionsDiscarded)],
+    ['营火休息',stFmt(d.restCount),'营火锻造',stFmt(d.smithCount)],
+    ['商店',stFmt(d.shopVisits),'宝箱',stFmt(d.chestCount)],
+    ['楼层',stFmt(d.floor),'幕',stFmt(d.act)],
+    ['循环',stFmt(d.loops),'耗时',stDur(d.duration)]
+  ])+'</div>');
+  if(d.floorsByAct&&d.floorsByAct.length){
+    h+=stSec('每幕楼层','<div class="st-chip-list">'+d.floorsByAct.map(function(x,i){return '<span class="st-chip">第'+(i+1)+'幕 '+stFmt(x)+'</span>';}).join('')+'</div>');
+  }
+  var bl=d.battleLog||[];
+  if(bl.length){
+    h+=stSec('战斗记录（'+bl.length+' 场）','<div class="st-battle-list">'+bl.slice().reverse().map(function(x){
+      var tier=ST_NODE_LABEL[x.tier]||x.tier||'战斗', win=x.result==='win';
+      return '<div class="st-battle-item"><div class="st-bi-top"><b>'+esc(x.name||'未知敌人')+'</b><span class="st-bi-tier">'+esc(tier)+' · 第'+stFmt(x.act)+'幕第'+stFmt(x.floor)+'层</span><span class="st-bi-res" style="color:'+(win?'#7fc0a8':'#c9534f')+'">'+(win?'胜':'败')+'</span></div>'+
+        '<div class="st-bi-sub">回合 '+stFmt(x.turns)+' · 出牌 '+stFmt(x.cards)+' · 击杀 '+stFmt(x.killed)+' · 伤害 '+stFmt(x.dmg)+' · 承伤 '+stFmt(x.taken)+' · 格挡 '+stFmt(x.block)+' · 耗时 '+stDur(x.duration)+'</div></div>';
+    }).join('')+'</div>');
+  } else h+=stSec('战斗记录','<div class="st-note">没有逐场战斗记录。</div>');
+  h+=stMapFull('卡牌使用',d.cardPlays,'#7fc0a8');
+  h+=stMapFull('卡牌获得',d.cardAcquired,'#7fc0a8');
+  h+=stMapFull('卡牌升级',d.cardUpgraded,'#8fd0e8');
+  h+=stMapFull('卡牌附魔',d.cardEnchanted,'#8fd0e8');
+  h+=stMapFull('敌人击杀',d.enemiesKilled,'#c9534f');
+  h+=stMapFull('对敌伤害',d.enemyDmg,'#e08a5a');
+  h+=stMapFull('受敌伤害',d.enemyDmgTaken,'#c9534f');
+  h+=stMapFull('获得遗物',d.relicsGained,'#c9a227');
+  h+=stMapFull('失去遗物',d.relicsLost,'#8b969f');
+  h+=stMapFull('遗物触发',d.relicTriggers,'#c9a227');
+  h+=stMapFull('药水使用',d.potionUses,'#7fc5a8');
+  h+=stMapFull('遭遇事件',d.eventsSeen,'#b79ad8');
+  h+=stMapFull('事件选择',d.eventChoices,'#b79ad8');
+  h+=stMapFull('祝福',d.blessings,'#e8d18a');
+  h+=stMapFull('地图节点',d.nodes,'#8fd0e8');
+  h+=stMapFull('配装操作',d.loadoutActions,'#e6b554');
+  if(d.mods&&d.mods.length) h+=stSec('自定义规则','<div class="st-note">'+esc(Array.isArray(d.mods)?d.mods.join('、'):String(d.mods))+'</div>');
+  if(d.neow) h+=stSec('涅奥祝福','<div class="st-note">'+esc(d.neow)+'</div>');
+  if(d.ancients&&d.ancients.length) h+=stSec('先古祝福',stChipList(Array.isArray(d.ancients)?d.ancients:[d.ancients]));
+  if(d.notes&&d.notes.length){
+    var noteList=Array.isArray(d.notes)?d.notes:[d.notes];
+    h+=stSec('对局备注','<div class="st-detail-notes">'+noteList.map(function(x){return '<div>'+esc(x)+'</div>';}).join('')+'</div>');
+  }
+  if(!r.detail || !Array.isArray(r.detail.finalDeckList)) h+='<div class="st-note">这条记录来自旧版摘要：没有保存的名单字段会显示为空，其他已有统计仍完整展示。</div>';
+  return h;
+}
+function stHistoryFind(runs,id){
+  if(!id) return null;
+  var r=(runs||[]).find(function(x){return String(x.id||'')===String(id);});
+  if(r) return r;
+  if(String(id).indexOf('idx:')===0){ var i=+String(id).slice(4); if(isFinite(i)) return (runs||[])[i]||null; }
+  return null;
 }
 function stData(){
   if(statsScope==='run'){
@@ -15333,7 +15576,7 @@ function statsBody(){
       var ch=SPIRE_DATA.chars[t.char];
       html+=stSec('本局信息',stTable(['项目','值','项目','值'],[
         ['角色',esc(ch?ch.name:t.char),'进阶',esc(t.asc||0)],
-        ['种子',esc(t.seed||'随机'),'模式',esc(t.cm||'标准')],
+        ['种子',{v:esc(t.seed||'随机'),cls:'st-seed-cell'},'模式',esc(t.cm||'标准')],
         ['当前幕',esc(t.act||1),'当前楼层',esc(t.floor||0)],
         ['耗时',stDur(t.duration||(Date.now()-stN(t.start))),'结果',t.result?esc({win:'胜利',loss:'失败',abandon:'放弃'}[t.result]||t.result):'进行中'],
         ['生命',esc(t.finalHp||(E.run?E.run.hp:0)),'牌组',esc(t.finalDeck||(E.run?E.run.deck.length:0))],
@@ -15351,7 +15594,7 @@ function statsBody(){
       html+=stSec('角色战绩',stTable(['角色','局数','胜 / 负','胜率','击杀','伤害','出牌'],rows));
     }
     html+='<div class="st-note">统计范围：'+(isRun?'当前这一局（含战斗、卡牌、资源与事件明细）':'本机累计的全部对局')+
-      '。切换上方标签查看细分数据；「对局历史」保留最近 40 局。</div>';
+      '。切换上方标签查看细分数据；「对局历史」不设显示上限。</div>';
   }
   else if(statsTab==='battle'){
     html+='<div class="st-grid">'+
@@ -15460,16 +15703,12 @@ function statsBody(){
     html+='<div class="st-note">记录在本机持久化保存，重新开始游戏或刷新页面都不会丢失。「⚙ 配装」标记表示该局通过配装 / 调试台改动过，不计入纯净对局。</div>';
   }
   else if(statsTab==='history'){
-    var rr=(d.runs||[]).map(function(r){
-      var c=SPIRE_DATA.chars[r.char];
-      var res=r.result==='win'?'<b style="color:#7fc0a8">胜利</b>':r.result==='loss'?'<b style="color:#c9534f">失败</b>':'<b style="color:#8b969f">放弃</b>';
-      var sd=r.seed?String(r.seed):'';
-      var seedCell=sd?'<span class="mono" title="'+esc(sd)+'">'+esc(sd)+'</span>':'—';
-      return [stTime(r.start),esc(c?c.name:r.char),'A'+stN(r.asc),res,
-        stFmt(r.act)+'-'+stFmt(r.floor),stFmt(r.kills),stFmt(r.dmgDealt),stFmt(r.cardsPlayed),stDur(r.duration),esc(r.cm||'—'),
-        seedCell,stLoadoutBadge(r)];
-    });
-    html+=stSec('最近对局（最多 40 局）',stTable(['时间','角色','进阶','结果','幕-层','击杀','伤害','出牌','耗时','模式','种子','标记'],rr));
+    var runs=d.runs||[], histTitle='全部对局（'+runs.length+' 局）';
+    if(statsHistoryDetail){
+      var rec=stHistoryFind(runs,statsHistoryDetail);
+      if(rec) html+=stHistoryDetail(rec);
+      else { statsHistoryDetail=null; html+=stSec(histTitle,stHistoryRuns(runs)); }
+    } else html+=stSec(histTitle,stHistoryRuns(runs));
     html+='<div style="margin-top:16px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
       '<button class="btn sm" data-act="stats-scope" data-scope="run">查看当前对局</button>'+
       '<button class="btn sm" data-act="stats-reset">清空全部统计数据</button></div>';
@@ -15617,12 +15856,14 @@ function onClick(e){
   if(act==='map-close'||(act==='scrim'&&mapModalOpen)){ closeMapModal(); return; }
   if(mapModalOpen) closeMapModal();
   if(act==='toggle-bosstip'){ toggleBossPattern(); return; }
-  if(act==='stats-open'){ statsOpen=true; render(); return; }
+  if(act==='stats-open'){ statsOpen=true; statsHistoryDetail=null; render(); return; }
   if(act==='stats-close'){ statsOpen=false; render(); return; }
   if(act==='stats-noop'){ return; }
-  if(act==='stats-tab'){ statsTab=t.getAttribute('data-tab')||'overview'; render(); return; }
-  if(act==='stats-scope'){ statsScope=t.getAttribute('data-scope')||'global'; render(); return; }
-  if(act==='stats-reset'){ if(typeof confirm!=='function'||confirm('确定清空全部统计数据？此操作不可撤销。')){ STATS.resetAll(); statsScope='global'; statsTab='overview'; render(); } return; }
+  if(act==='stats-tab'){ statsTab=t.getAttribute('data-tab')||'overview'; statsHistoryDetail=null; render(); return; }
+  if(act==='stats-scope'){ statsScope=t.getAttribute('data-scope')||'global'; statsHistoryDetail=null; render(); return; }
+  if(act==='stats-history'){ statsHistoryDetail=t.getAttribute('data-id')||null; render(); return; }
+  if(act==='stats-history-back'){ statsHistoryDetail=null; render(); return; }
+  if(act==='stats-reset'){ if(typeof confirm!=='function'||confirm('确定清空全部统计数据？此操作不可撤销。')){ STATS.resetAll(); statsScope='global'; statsTab='overview'; statsHistoryDetail=null; render(); } return; }
   if(act==='scrim'){ if(cauldronActive) return; if(potionOfferPending) return; if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); return; } if(deckModalOpen){ closeModal(); render(); return; } if(statsOpen){ statsOpen=false; render(); return; } if(!E.picker&&E.S!=='reward'&&E.S!=='event'&&E.S!=='eventresult'&&E.S!=='chest'&&E.S!=='neow'&&E.S!=='ancient') closeModal(); return; }
   if(act==='close-modal'){ if(modalBackHtml){ closeModalBack(); return; } if(codexDetailOpen){ codexDetailOpen=false; closeModal(); render(); return; } if(deckModalOpen){ closeModal(); render(); return; } if(E.S==='neow'||E.S==='ancient'){ return; } if(E.S==='reward'){ closeModal(); rewardModal(); return; } if(E.S==='eventresult'){E.eventContinue();} else if(E.S==='event'){ if(E.run.eventResolved){ if(E.run.evBefore) E._internals.advanceFloorDone(); else E.eventContinue(); } else E.chooseEvent(0); } else closeModal(); render(); return; }
   if(act==='newrun'){ closeModal(); codexOpen=false; loOpen=false; E.newRun(t.getAttribute('data-char')); sel.card=null; sel.potion=null; render(); return; }
@@ -15895,6 +16136,7 @@ function onClick(e){
   if(act==='shop-card'){ E.buyCard(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-relic'){ E.buyRelic(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.buyPotion(+t.getAttribute('data-i')); render(); return; }
+  if(act==='shop-throw-foul'){ E.throwFoulPotion(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-remove'){ E.buyRemove(); render(); return; }
   if(act==='shop-leave'){ E.leaveShop(); render(); return; }
   if(act==='rest-heal'){ E.restHeal(); render(); return; }
@@ -15996,9 +16238,9 @@ function bind(){
 }
 return {render:render,bind:bind,toast:toast,sel:sel,flashRelic:flashRelic,bossAvatar:bossAvatar,monsterAvatar:monsterAvatar,needsTarget:needsTarget,cardHTML:cardHTML,
   cauldronOpen:cauldronOpen, cauldronPick:cauldronPick, cauldronDiscard:cauldronDiscard, cauldronPendingCancel:cauldronPendingCancel, cauldronFinish:cauldronFinish,
-  openStats:function(){ statsOpen=true; render(); },
+  openStats:function(){ statsHistoryDetail=null; statsOpen=true; render(); },
   closeStats:function(){ statsOpen=false; render(); },
-  setStatsView:function(tab,scope){ if(tab) statsTab=tab; if(scope) statsScope=scope; if(statsOpen) render(); }};
+  setStatsView:function(tab,scope){ if(tab && tab!==statsTab) statsHistoryDetail=null; if(scope && scope!==statsScope) statsHistoryDetail=null; if(tab) statsTab=tab; if(scope) statsScope=scope; if(statsOpen) render(); }};
 })();</script>
 <script id="s-fx">/* ================= 尖塔双代 · 动画系统 =================
    独立于渲染：在 body 挂载不受 render 影响的固定动画层，
