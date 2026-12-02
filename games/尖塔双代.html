@@ -609,8 +609,6 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .forge-chip b{color:#e2c47c;font-weight:600}
 .forge-chip{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .forge-empty{font-size:9.5px;color:#6f7b84}
-.forge-pending-row{margin-top:7px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.forge-pending-tip{font-size:9.5px;color:#b9a6e0}
 .forge-shop-act{text-align:center;display:flex;flex-direction:column;gap:3px;align-items:stretch}
 .forge-shop-act .price{margin-top:0}
 .forge-restock{font-size:8.5px;color:#77838c;letter-spacing:.03em}
@@ -1042,7 +1040,6 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   .forge-shop-act .price{font-size:9px;text-align:center}
   .forge-shop-act .btn{font-size:8.5px!important;padding:3px 2px!important;line-height:1.2}
   .forge-restock{font-size:7.5px;text-align:center;letter-spacing:0}
-  .forge-pending-btn{font-size:9px!important;padding:3px 7px!important}
   .forge-choice{max-height:78vh;padding:0}
   .forge-choice h2{font-size:17px}
   .forge-choice .forge-lead{font-size:10px;margin-bottom:6px}
@@ -15038,15 +15035,13 @@ function forgeShopCardHTML(f){
   var tier=f.tier||'白银';
   var price=shopPrice(250);
   var col=forgeTierColor(tier);
-  var n=Number(run&&run.attrForges||0);
-  var pending=n>0?'<div class="forge-pending-row"><span class="forge-pending-tip">储备锻造器 ×'+n+'</span><button class="btn sm forge-pending-btn" data-act="forge-open-next">立即锻造</button></div>':'';
   var forgeSum=forgeSummaryHTML();
   var sumHTML=(forgeSum && forgeSum.indexOf('forge-empty')<0)?'<div class="forge-summary">'+forgeSum+'</div>':'';
   return '<div class="forge-shop-wrap" style="--ftc:'+col+'">'+
     '<div class="forge-shop-art"><span style="font-family:var(--font-t);font-size:16px;color:'+col+'">锻</span></div>'+
     '<div class="forge-shop-body">'+
     '<div class="forge-shop-name">随机属性锻造器<span class="forge-tier" style="--ftc:'+col+'">'+tier+'</span></div>'+
-    '<div class="forge-shop-desc">购买后三选一永久属性，买完补货。</div>'+sumHTML+pending+'</div>'+
+    '<div class="forge-shop-desc">购买后三选一永久属性，买完补货。</div>'+sumHTML+'</div>'+
     '<div class="forge-shop-act"><div class="price">'+price+' 金</div><button class="btn primary sm" data-act="shop-forge" '+(run.gold<price?'disabled':'')+'>购买锻造器</button><div class="forge-restock">已购 '+(Number(run.forgeBought||0))+' 个</div></div>'+
     '</div>';
 }
@@ -15088,7 +15083,7 @@ function pickForge(i){
   if(window.__spireHexClose) window.__spireHexClose();
   render();
   toast('锻造完成：'+opt.n+' +'+opt.v+(opt.pct?'%':''));
-  setTimeout(function(){ if(run && Number(run.attrForges||0)>0) forgeOpenNext(); },80);
+  setTimeout(function(){ forgeAutoNext(); },80);
 }
 function forgeOpenNext(){
   if(!run) return false;
@@ -15097,11 +15092,24 @@ function forgeOpenNext(){
   if(n<=0) return false;
   run.attrForges=n-1;
   var _nextTier=(run.attrForgeQueue&&run.attrForgeQueue.length)?run.attrForgeQueue.shift():forgeTierRoll();
-  run.pendingForge=forgeMakePending(_nextTier||'白银','储备');
+  run.pendingForge=forgeMakePending(_nextTier||'白银','锻造器');
   save();
   return openForgeChoice();
 }
+/* 取消储备：获得锻造器后自动接续三选一，玩家不再手动“使用储备”。 */
+function forgeAutoNext(){
+  if(!run) return false;
+  if(typeof document!=='undefined'){
+    if(document.querySelector && document.querySelector('.forge-choice')) return false;
+    var _ov=document.getElementById('overlay');
+    if(_ov && _ov.querySelector('.scrim')) return false;
+  }
+  if(run.pendingForge) return openForgeChoice();
+  if(Number(run.attrForges||0)<=0) return false;
+  return forgeOpenNext();
+}
 window.__spireForgeOpenNext=forgeOpenNext;
+window.__spireForgeAuto=forgeAutoNext;
 window.__spireForgeOpenPending=openForgeChoice;
 
 return {
@@ -15114,7 +15122,7 @@ return {
   get lastResult(){return lastResult;},
   newRun:newRun, loadSave:loadSave, hasSave:hasSave, clearSave:clearSave, save:save, continueRun:continueRun,
   leaveShop:leaveShop, chooseEvent:chooseEvent, restHatch:restHatch, restEvolveBird:restEvolveBird, eventContinue:eventContinue, buyCard:buyCard, buyRelic:buyRelic, buyPotion:buyPotion,
-  buyForge:buyForge, pickForge:pickForge, forgeOpenNext:forgeOpenNext, forgeShopCardHTML:forgeShopCardHTML, forgeSummaryHTML:forgeSummaryHTML, forgeOpenChoice:openForgeChoice,
+  buyForge:buyForge, pickForge:pickForge, forgeOpenNext:forgeOpenNext, forgeAutoNext:forgeAutoNext, forgeShopCardHTML:forgeShopCardHTML, forgeSummaryHTML:forgeSummaryHTML, forgeOpenChoice:openForgeChoice,
   buyRemove:buyRemove, restGirya:restGirya, restPipe:restPipe, restShovel:restShovel, discardPotion:discardPotion, throwFoulPotion:throwFoulPotion,
   enterFloor:enterFloor, nodeOptions:nodeOptions, advanceAct:advanceAct,
   finishBattle:finishBattle,
@@ -17998,13 +18006,11 @@ function forgeStatsPlain(r){
 }
 function forgeRelicHTML(r,size,cls,button){
   if(!r) return '';
-  var bought=Number(r.forgeBought)||0, stored=Number(r.attrForges)||0, pend=r.pendingForge?1:0;
-  if(!bought && !stored && !pend && !forgeStatsAny(r)) return '';
+  var bought=Number(r.forgeBought)||0;
+  if(!bought && !forgeStatsAny(r)) return '';
   var desc=[];
-  if(bought) desc.push();
-  if(stored) desc.push('储备锻造器 ×'+stored);
-  if(pend) desc.push('有 1 个待选择');
-  var sp=forgeStatsPlain(r); if(sp) desc.push(''+sp);
+  if(bought) desc.push('本局已购买 '+bought+' 个');
+  var sp=forgeStatsPlain(r); if(sp) desc.push(sp);
   var tag=button?'button':'div';
   return '<'+tag+(button?' type="button"':'')+' class="'+cls+' forge-relic" data-act="forge-relic" data-tip="'+esc('属性锻造器|'+(desc.join('；')||'尚未获得属性锻造器')+'。')+'"><span class="forge-relic-glyph" style="font-size:'+Math.max(9,Number(size||22)-7)+'px">锻</span></'+tag+'>';
 }
@@ -18012,9 +18018,7 @@ function forgeRelicModal(){
   var r=E.run; if(!r) return;
   var sp=forgeStatsPlain(r)||'尚未锻造任何永久属性';
   var summary=(E.forgeSummaryHTML?E.forgeSummaryHTML():'');
-  var stored=Number(r.attrForges)||0;
-  var use=stored?'<div class="forge-pending-row"><span class="forge-pending-tip">储备锻造器 ×'+stored+'</span><button class="btn primary sm forge-pending-btn" data-act="forge-open-next">立即锻造</button></div>':'';
-  modal('<h2>属性锻造器</h2><p>本局已购买 <b>'+Number(r.forgeBought||0)+'</b> 个 · 储备 <b>'+stored+'</b> 个'+(r.pendingForge?' · 有 1 个待选择':'')+'</p>'+use+'<div class="ci-sec">永久属性</div><p>'+esc(sp)+'</p>'+(summary?'<div class="ci-sec">已锻造</div>'+summary:''));
+  modal('<h2>属性锻造器</h2><p>本局已购买 <b>'+Number(r.forgeBought||0)+'</b> 个</p>'+'<div class="ci-sec">永久属性</div><p>'+esc(sp)+'</p>'+(summary?'<div class="ci-sec">已锻造</div>'+summary:''));
 }
 function renderTop(){ closePotionCtx();
   var tb=$('topbar');
@@ -20632,8 +20636,11 @@ function render(){
     if(cauldronState.pending!=null) cauldronDiscardPrompt(); else cauldronRender();
   }
   if(potionOfferPending) potionOfferModal();
-  if(E.run && E.run.hexOn && E.S==='map' && !E.run.hexChoiceOpen && !E.picker && !loOpen && !statsOpen && !codexOpen && !potionOfferPending){
+  if(E.run && E.run.hexOn && E.S==='map' && !E.run.hexChoiceOpen && !E.picker && !loOpen && !statsOpen && !codexOpen && !potionOfferPending && !E.run.pendingForge && Number(E.run.attrForges||0)<=0){
     setTimeout(function(){ try{ if(E.S==='map') E.HEXR.offerIfNeeded(); }catch(e){} }, 30);
+  }
+  if(E.run && E.S==='map' && !E.picker && !loOpen && !statsOpen && !codexOpen && !potionOfferPending && (Number(E.run.attrForges||0)>0 || E.run.pendingForge)){
+    setTimeout(function(){ try{ if(E.S==='map' && E.forgeAutoNext) E.forgeAutoNext(); }catch(e){} }, 90);
   }
   renderToast();
 }
@@ -21804,7 +21811,7 @@ function onClick(e){
   if(act==='loadout'){ loOpen=true; loEnchUid=null; loChimUid=null; loadoutModal(); return; }
   if(act==='end-deck'){ endDeckModal(); return; }
   if(act==='lo-noop'){ return; }
-  if(act==='lo-close'){ loOpen=false; loEnchUid=null; loChimUid=null; closeModal(); render(); return; }
+  if(act==='lo-close'){ loOpen=false; loEnchUid=null; loChimUid=null; closeModal(); try{ if(E.forgeAutoNext) E.forgeAutoNext(); }catch(e){} render(); return; }
   if(act==='lo-tab'){ loEnchUid=null; loChimUid=null; loTab=t.getAttribute('data-tab'); loadoutModal(); return; }
   if(act==='lo-hex-side'){ loHexSide=t.getAttribute('data-side')==='e'?'e':'p'; loadoutModal(); return; }
   if(act==='lo-hex-enable'){
@@ -22150,7 +22157,6 @@ function onClick(e){
   if(act==='shop-relic'){ E.buyRelic(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.buyPotion(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-forge'){ E.buyForge(); return; }
-  if(act==='forge-open-next'){ E.forgeOpenNext(); return; }
   if(act==='forge-pick'){ E.pickForge(+t.getAttribute('data-i')); return; }
   if(act==='shop-throw-foul'){ E.throwFoulPotion(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-remove'){ E.buyRemove(); render(); return; }
