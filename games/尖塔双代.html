@@ -14808,7 +14808,7 @@ function pickerClick(i){
   }
   if(mode==='transform'){
     var inst=picker.cards[i].inst;
-    var di=run.deck.indexOf(inst); if(di>=0){ var nc=makeRewardCard(); if(picker.up) nc.ups=1; if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'instant'); run.deck[di]=nc; STATS.add('cardsTransformed',1); }
+    var di=run.deck.indexOf(inst); if(di>=0){ var _oldName=(cardDef(inst)||{}).name; var nc=makeRewardCard(); for(var _tt=0;_tt<20 && (cardDef(nc)||{}).name===_oldName;_tt++) nc=makeRewardCard(); if(picker.up) nc.ups=1; if(typeof CHIM!=='undefined'&&CHIM.autoApply) CHIM.autoApply(nc,'instant'); run.deck[di]=nc; STATS.add('cardsTransformed',1); }
     picker.n=(picker.n||1)-1;
     if(picker.n>0){ picker.cards.splice(i,1); render(); return; }
     closePicker(); return;
@@ -14855,10 +14855,11 @@ function closePicker(cancel){
   var _gainBefore=picker&&picker.gainBefore;
   var _gainSrc=picker&&picker.gainSrc;
   var after=picker&&picker.after;
+  var onCancel=picker&&picker.onCancel;
   var lockRest=picker&&picker.lockRest;
   picker=null;
   if(b) b.pickerOpen=false;
-  if(cancel){ save(); render(); return; }
+  if(cancel){ if(onCancel) onCancel(); else { save(); render(); } return; }
   if(after) after();
   else { save(); render(); }
   deckAnimAfterPicker(_deckBefore,_deckSrc);
@@ -15022,11 +15023,25 @@ function chooseEvent(i){
   STATS.map('eventChoices',(ev.title||'?')+'#'+i,1);
   var _deckBefore=deckSnapshot();
   var _deckPrev=deckAnimBegin('事件 · '+(ev.title||'事件'));
+  var _deckOnly=(opt.effects||[]).length>0 && opt.effects.every(function(e){
+    return e.k==='remove' || e.k==='transform' || e.k==='upgrade';
+  });
   try {
     applyOps(opt.effects, {event:ev}, true);
   } finally {
     deckAnimFinish(_deckPrev,_deckBefore);
   }
+  /* 全牌组已升级时，“成长”没有可选牌：不要弹空选牌框，回到事件让玩家改选其他选项 */
+  if(picker && _deckOnly && (picker.mode==='remove'||picker.mode==='transform'||picker.mode==='upgrade') &&
+     (!picker.cards || !picker.cards.length)){
+    picker=null; if(b) b.pickerOpen=false;
+    run.eventResolved=false; S='event'; toast('没有可选择的牌。'); save(); render(); return;
+  }
+  /* 事件选项弹出的选牌界面被取消时：纯牌组操作回到事件本身，其余按已选择处理并推进，避免事件卡死 */
+  if(picker && S!=='combat') picker.onCancel=function(){
+    if(_deckOnly){ run.eventResolved=false; S='event'; save(); render(); }
+    else advanceFloorDone();
+  };
   if(!picker && S!=='combat') advanceFloorDone();
 }
 function wongoBadgeCashback(paid){
@@ -16327,7 +16342,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'healPct': I.healHp(Math.floor(run().maxHp*v/100)); break;
       case 'hpPct': I.healHp(Math.floor(run().maxHp*v/100)); break;
       case 'drink': if(CMOD.rnd()<0.5){ I.healHp(20); } else { I.addCurse(); } break;
-      case 'remove': E.openPicker({mode:'remove',n:1,title:'移除一张牌',rarity:o.r||null,after:function(){E._internals.advanceFloorDone();}}); break;
+      case 'remove': E.openPicker({mode:'remove',n:1,title:'移除一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'removeCommon': E.openPicker({mode:'remove',n:1,title:'移除一张普通牌',rarity:'C',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'removeUncommon': E.openPicker({mode:'remove',n:1,title:'移除一张罕见牌',rarity:'U',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'removeRare': E.openPicker({mode:'remove',n:1,title:'移除一张稀有牌',rarity:'R',after:function(){E._internals.advanceFloorDone();}}); break;
@@ -17788,7 +17803,7 @@ function cardHTML(inst,opts){
   var typeLbl=d.quest?'任务':(d.status?'状态':(TYPE_LABEL[d.type]||'技能'));
   var siteText=(inst.ups>0 && d.siteDescUp) ? d.siteDescUp : (d.siteDesc||'');
   var flags=[];
-  if(d.exhaust||E.hasEx(inst)||cardSiteKeyword(siteText,'消耗')) flags.push('消耗'); if(d.ethereal||(inst&&inst.ethereal)||cardSiteKeyword(siteText,'虚无')) flags.push('虚无');
+  if(E.hasEx(inst)||cardSiteKeyword(siteText,'消耗')) flags.push('消耗'); if(d.ethereal||(inst&&inst.ethereal)||cardSiteKeyword(siteText,'虚无')) flags.push('虚无');
   if(d.retain||(inst&&inst.retain)||(d.name==='打捞'&&inst&&inst.ups>0)||(d.name==='苦难'&&inst&&inst.ups>0)||cardSiteKeyword(siteText,'保留')) flags.push('保留');
   if(d.innate||(inst&&inst.innate)||(d.innateUp&&inst.ups>0)||cardSiteKeyword(siteText,'固有')) flags.push('固有'); if(d.sly||(inst&&inst.sly)||cardSiteKeyword(siteText,'奇巧')) flags.push('奇巧');
   if(d.wah) flags.push('哇'); if(d.cho) flags.push('啾'); if(d.ki) flags.push('叽');
@@ -19835,7 +19850,7 @@ function cardInfoModal(inst, opts){
     try{ var t2=C.describe(cu); if(t2&&t2!==txt) upTxt=t2; }catch(e){}
   }
   var kws=[];
-  if(d.exhaust||E.hasEx(inst)) kws.push(['消耗','打出后从本场战斗中移除，本场不再出现。']);
+  if(E.hasEx(inst)) kws.push(['消耗','打出后从本场战斗中移除，本场不再出现。']);
   if(d.ethereal||inst.ethereal) kws.push(['虚无','回合结束时若仍在手中，此牌被消耗。']);
   if(d.retain||inst.retain||d.name==='打捞'&&inst.ups>0||d.name==='苦难'&&inst.ups>0) kws.push(['保留','回合结束时不会被弃置，留在手中。']);
   if(d.innate||inst.innate||(d.innateUp&&inst.ups>0)) kws.push(['固有','战斗开始时必定出现在起始手牌中。']);
