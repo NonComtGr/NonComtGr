@@ -5234,7 +5234,7 @@ function blankRun(meta){
   return {
     v:VERSION, id:String(t)+'-'+Math.floor(Math.random()*1000000),
     char:meta.char||'', asc:meta.asc||0, seed:meta.seed||'', cm:meta.cm||'',
-    mods:meta.mods||[], start:t, end:0, duration:0, result:'',
+    mods:meta.mods||[], start:t, end:0, duration:0, result:'', clockTracked:false,
     act:meta.act||1, floor:0, loops:0,
     kills:0, floors:0, turns:0, battles:0, battleWins:0, battleLosses:0,
     dmgDealt:0, dmgTaken:0, dmgBlocked:0, blockGained:0,
@@ -5381,6 +5381,10 @@ function attach(obj){
   obj.loadout = !!obj.loadout;
   obj.loadoutEdits = n(obj.loadoutEdits);
   if(!obj.loadoutActions || typeof obj.loadoutActions!=='object') obj.loadoutActions={};
+  /* 旧存档没有活动计时字段：以已记录的真实时长作为起点，之后只累计前台时间 */
+  if(obj.activeMs==null) obj.activeMs=Math.max(0,(n(obj.end)||now())-n(obj.start));
+  obj.activeSince=0;
+  obj.clockTracked=false;
   cur=obj; battle=null;
   return cur;
 }
@@ -5411,7 +5415,14 @@ function finishRun(result,snap){
   if(battle){ battleEnd('loss'); }
   cur.result=result||'loss';
   cur.end=now();
-  cur.duration=Math.max(0,n(cur.end)-n(cur.start));
+  if(cur.clockTracked){
+    var _clockMs=(n(cur.activeMs)||0)+(cur.activeSince?Math.max(0,cur.end-n(cur.activeSince)):0);
+    cur.activeMs=Math.max(0,_clockMs);
+    cur.activeSince=0;
+    cur.duration=cur.activeMs;
+  }else{
+    cur.duration=Math.max(0,n(cur.end)-n(cur.start));
+  }
   if(snap){
     cur.act=n(snap.act)||n(cur.act);
     cur.floor=n(snap.floor);
@@ -13988,9 +13999,15 @@ function returnSelfToHand(c){
 
 /* ---------- 胜负 ---------- */
 /* 击杀后先让战斗界面停留在场上播放阵亡残影，再进入奖励/胜利结算。 */
+function clearBattlePickerForFinish(){
+  if(picker) picker=null;
+  if(b){ b.pickerOpen=false; b._endAfterPick=false; }
+}
 function queueBattleFinish(){
   if(!b || b._finishTimer || b._finishDone) return;
   b.over=true; b.won=true;
+  b._finishPending=true;
+  clearBattlePickerForFinish();
   var token=b;
   var delay=1050; // 与 .fx-death 的 0.98s 动画对齐
   try{
@@ -14001,7 +14018,7 @@ function queueBattleFinish(){
     if(b!==token) return;
     b._finishTimer=null;
     if(!b || b._finishDone) return;
-    if(aliveEnemies().length){ b.over=false; b.won=false; return; }
+    if(aliveEnemies().length){ b._finishPending=false; b.over=false; b.won=false; return; }
     finishBattle();
   }, delay);
   // 末日/毒/荆棘等非攻击击杀不会走 damageEnemy 的 render，这里补一帧让死亡残影出现。
@@ -14061,6 +14078,8 @@ function finishBattle(){
   if(!b) return;
   if(b._finishDone) return;
   b._finishDone=true;
+  b._finishPending=false;
+  clearBattlePickerForFinish();
   if(b._finishTimer){ clearTimeout(b._finishTimer); b._finishTimer=null; }
   roomSnap=null;  b.over=true; b.won=true;
   if(typeof HEXR!=='undefined' && HEXR.onCombatEnd) HEXR.onCombatEnd();
@@ -14081,7 +14100,7 @@ function finishBattle(){
     victory();
     return;
   }
-  if(b.grimoire){ b.grimoire=false; openPicker({mode:'remove',n:1,title:'禁忌魔典：移除一张牌',after:function(){ if(S==='reward') render(); }}); }
+  if(b.grimoire){ b.grimoire=false; run.pendingGrimoire=true; }
   if(run.pendingEventReward){ var pr=run.pendingEventReward; run.pendingEventReward=null; if(pr==='potion'){ gainPotion(D.potions[randInt(0,D.potions.length-1)]); } else if(pr==='up2') upgradeRandomAny(2); else if(pr==='relic'){ var rr3=rollRelicSilent(); if(rr3) addRelic(rr3); } }
   var gold = randInt(10,20) + (b.tier==='elite'?randInt(25,35):0) + (b.tier==='boss'?Math.floor(randInt(95,105)*(ascOn(13)?0.75:1)):0);
   if(cmOn('midas')) gold=Math.floor(gold*3);
@@ -14215,7 +14234,10 @@ function finishBattle(){
   if(hasRelic('亮片')){
     applyGlitterReward((reward.cards||[]).concat(reward.cards2||[]));
   }
-  if(b.tier==='elite'){ reward.relic = rollRelicSilent(); if(hasRelic('黑星')) reward.relic2=rollRelicSilent(); }
+  if(b.tier==='elite'){
+    reward.relic=rollRelicSilent();
+    if(hasRelic('黑星')) reward.relic2=rollRelicSilent(null, reward.relic?[reward.relic.name]:null);
+  }
   if(b.tier==='boss'){
     reward.relics=[];
     var _bossRelicNames=[];
@@ -14640,6 +14662,10 @@ function openChest(){
   S='chest'; save(); render();
 }
 function openPicker(cfg){
+  /* 战斗已胜利时，战斗内的选牌不再阻塞结算；战后遗物选牌用 afterBattle 显式放行。 */
+  var _eb=b||(window.SPIRE_ENGINE&&window.SPIRE_ENGINE.b);
+  var _es=(window.SPIRE_ENGINE&&window.SPIRE_ENGINE.S);
+  if(_eb && (_eb._finishPending || (_eb._finishDone && _es==='combat')) && !cfg.afterBattle) return;
   var _prevPicker=picker;
   var _inheritedSrc=(_prevPicker&&_prevPicker.deckAnimSrc)||__deckAnimSrc||'';
   var _inheritedSnap=(_prevPicker&&_prevPicker.deckSnapBefore)||null;
@@ -14953,9 +14979,15 @@ function takeRewardCard(i){
   }
   render();
 }
-function takeRewardRelic(){
-  if(reward&&reward.relic){ addRelic(reward.relic); reward.relic=null; }
-  if(reward&&reward.relic2){ addRelic(reward.relic2); reward.relic2=null; }
+function takeRewardRelic(which){
+  if(!reward) return;
+  var key=null;
+  if(which==='relic'||which==='relic2') key=which;
+  else key=reward.relic?'relic':(reward.relic2?'relic2':null);
+  if(!key||!reward[key]) return;
+  var r=reward[key];
+  addRelic(r);
+  reward[key]=null;
   render();
 }
 function takeRewardBossRelic(i){
@@ -14969,7 +15001,12 @@ function takeRewardBossRelic(i){
 }
 function skipReward(){
   reward=null;
+  var _pg=!!(run&&run.pendingGrimoire);
+  if(_pg) run.pendingGrimoire=false;
   advanceFloorDone();
+  if(_pg) setTimeout(function(){
+    if(!picker && run && S!=='reward') openPicker({mode:'remove',n:1,title:'禁忌魔典：移除一张牌',after:function(){ save(); render(); }});
+  },0);
 }
 function driftReward(){
   if(!reward || reward.cardTaken || reward.driftUsed || !hasRelic('浮木')) return false;
@@ -17865,9 +17902,10 @@ function buffChips(buff){
     if(k==='doom') return; /* 末日只在血条下方显示，避免与内部字段 doom 重复 */
     var v=buff[k]; if(!v && k!=='atkDown') return;
     var name=STATUS_NAME[k]||k;
+    var noStack=(k==='bar'); /* 壁垒是开关型 buff，固定为 1，不显示层数 */
     var good=['str','dex','met','thn','reg','art','bar','plat','intang','focus','buffer','shivBuff','rit','fur','fasten','slippery'].indexOf(k)>=0;
     var isPoison=(k==='poi'||k==='poia');
-    out.push('<span class="chip '+(isPoison?'poison':(good?'good':'bad'))+'" data-tip="'+esc(name)+'|'+esc(STATUS_TIP[k]||'')+'">'+name+' '+v+'</span>');
+    out.push('<span class="chip '+(isPoison?'poison':(good?'good':'bad'))+'" data-tip="'+esc(name)+'|'+esc(STATUS_TIP[k]||'')+'">'+name+(noStack?'':' '+v)+'</span>');
   });
   return out.join('');
 }
@@ -18128,19 +18166,54 @@ function flashRelic(name){
 }
 /* ---------- 游戏时间 ---------- */
 var _runClockTimer=null;
+var _gameHasFocus = (typeof document==='undefined') ? true : (!document.hidden && (typeof document.hasFocus!=='function' || document.hasFocus()));
 function _pad2(v){ return v<10?'0'+v:''+v; }
 function runClockText(ms){
   var total=Math.max(0,Math.floor(ms/1000));
   var h=Math.floor(total/3600), m=Math.floor(total/60)%60, s=total%60;
   return (h>0?h+':':'')+_pad2(m)+':'+_pad2(s);
 }
+function _gameWindowActive(){
+  return !document.hidden && _gameHasFocus;
+}
+/* 只累计“游戏在前台”的时间：切标签页、最小化、切到其他窗口都会暂停 */
+function runClockSync(){
+  var r=E.run;
+  if(!r || !r.stats || !r.stats.start) return;
+  var st=r.stats;
+  if(st.end){
+    if(st.activeSince){
+      st.activeMs=(st.activeMs||0)+Math.max(0,Date.now()-st.activeSince);
+      st.activeSince=0;
+    }
+    return;
+  }
+  if(!st.clockTracked){
+    st.clockTracked=true;
+    if(st.activeMs==null) st.activeMs=Math.max(0,Date.now()-st.start);
+    st.activeSince=0;
+  }
+  if(_gameWindowActive()){
+    if(!st.activeSince) st.activeSince=Date.now();
+  }else if(st.activeSince){
+    st.activeMs=(st.activeMs||0)+Math.max(0,Date.now()-st.activeSince);
+    st.activeSince=0;
+  }
+}
 function runClockElapsed(){
   var r=E.run;
   if(!r || !r.stats || !r.stats.start) return 0;
-  var end=(r.over && r.stats.end)?r.stats.end:Date.now();
-  return Math.max(0, end-r.stats.start);
+  var st=r.stats;
+  if(st.clockTracked){
+    var ms=st.activeMs||0;
+    if(st.activeSince && !st.end) ms+=Math.max(0,Date.now()-st.activeSince);
+    return Math.max(0,ms);
+  }
+  var end=(r.over && st.end)?st.end:Date.now();
+  return Math.max(0, end-st.start);
 }
 function updateRunClock(){
+  runClockSync();
   var el=$('top-time-val');
   if(!el) return;
   el.textContent=runClockText(runClockElapsed());
@@ -18148,6 +18221,13 @@ function updateRunClock(){
 function ensureRunClock(){
   if(_runClockTimer) return;
   _runClockTimer=setInterval(updateRunClock,1000);
+  document.addEventListener('visibilitychange',function(){
+    _gameHasFocus = !document.hidden && (typeof document.hasFocus!=='function' || document.hasFocus());
+    updateRunClock();
+  });
+  window.addEventListener('focus',function(){ _gameHasFocus=true; updateRunClock(); });
+  window.addEventListener('blur',function(){ _gameHasFocus=false; updateRunClock(); });
+  window.addEventListener('pagehide',function(){ runClockSync(); });
 }
 /* 血条内的中毒/末日视觉层：绿色斜纹=下一次毒伤，紫色刻线=末日处决阈值 */
 function hpStatusLayers(hp,maxHp,poison,doom){
@@ -19253,33 +19333,135 @@ function iconHash(s){ var h=0; for(var i=0;i<s.length;i++){ h=(h*31+s.charCodeAt
 var RELIC_COUNTERS={
   '音叉':['skl',10,'技能牌'],
   '双截棍':['atk',10,'攻击牌'],
+  '双节棍':['atk',10,'攻击牌'],
   '钢笔尖':['atk',10,'攻击牌'],
   '铁棒':['any',4,'牌'],
   '墨水瓶':['any',10,'牌'],
   '锁镰':['atk',3,'攻击牌'],
-  '金纸':['exh',5,'消耗牌']
+  '苦无':['atk',3,'攻击牌'],
+  '精致折扇':['atk',3,'攻击牌'],
+  '手里剑':['atk',3,'攻击牌'],
+  '开信刀':['skl',3,'技能牌'],
+  '永燃法典':['skl',3,'技能牌'],
+  '金纸':['gold',5,'消耗牌'],
+  '星系尘埃':['exh',10,'消耗牌'],
+  '日晷':['shuffle',3,'洗牌'],
+  '开心小花':['turn',3,'回合'],
+  '摆动球':['turn',3,'回合'],
+  '花粉核心':['turn',4,'回合'],
+  '香炉':['turn',6,'回合'],
+  '历石':['turnFixed',7,'回合'],
+  '节拍器':['orbFixed',7,'充能球'],
+  '佩尔的士兵':['pellCd',2,'回合']
 };
 function relicCounterInfo(r){
-  if(r && r.name==='佩尔之翼'){
+  if(!r) return null;
+  if(r.name==='佩尔之翼'){
     var w=Math.max(0,Math.min(2,Number(E.run&&E.run.wingSac)||0));
     return {n:w,max:2,label:'献祭次数'};
   }
-  if(!r || E.S!=='combat' || !E.b) return null;
+  var run=E.run;
+  if(run){
+    if(r.name==='羽翼之靴'){
+      var wb=Math.max(0,Math.min(3,Number(run.wingBoots)||0));
+      return {n:wb,max:3,label:'剩余无视路线',tip:'剩余 '+wb+'/3 次无视路线。'};
+    }
+    if(r.name==='白银熔炉'){
+      var sv=Math.max(0,Math.min(3,Number(run.silver)||0));
+      return {n:sv,max:3,label:'剩余升级',tip:'剩余 '+sv+'/3 次卡牌奖励升级。'};
+    }
+    if(r.name==='石之剑'){
+      var sk=Math.max(0,Math.min(5,Number(run.swordKills)||0));
+      return {n:sk,max:5,label:'已击败精英',tip:'累计击败 '+sk+'/5 名精英后觉醒。'};
+    }
+    if(r.name==='旺购神秘券'){
+      var wbuy=((Number(run.wonBuy)||0)%5+5)%5;
+      return {n:wbuy,max:5,label:'战斗次数',tip:'再经历 '+(5-wbuy)+' 场战斗获得 3 件遗物。'};
+    }
+    if(r.name==='吃不完的糖'){
+      var sug=((Number(run.sugarBattles)||0)%2+2)%2;
+      return {n:sug,max:2,label:'战斗次数',tip:'再经历 '+(2-sug)+' 场战斗获得额外能力牌。'};
+    }
+    if(r.name==='钓鱼竿'){
+      var fish=((Number(run.fishing)||0)%3+3)%3;
+      return {n:fish,max:3,label:'普通战斗',tip:'再经历 '+(3-fish)+' 场普通战斗升级一张牌。'};
+    }
+    if(r.name==='小宝箱'){
+      var tiny=((Number(run.tinyCount)||0)%4+4)%4;
+      return {n:tiny,max:4,label:'房间数',tip:'再经过 '+(4-tiny)+' 个房间出现宝箱房。'};
+    }
+    if(r.name==='五轮书'){
+      var fb=((Number(run.fiveBook)||0)%5+5)%5;
+      return {n:fb,max:5,label:'新增卡牌',tip:'再添加 '+(5-fb)+' 张牌回复 20 点生命。'};
+    }
+    if(r.name==='佩尔之牙'){
+      var pt=(run.pellTeeth&&run.pellTeeth.length)||0;
+      return {n:pt,max:5,label:'剩余牙齿',tip:'剩余 '+pt+'/5 张牙，每场战斗结束返还 1 张。'};
+    }
+    if(r.name==='壶铃'){
+      var gir=Math.max(0,Math.min(3,Number(run.girya)||0));
+      return {n:gir,max:3,label:'已锻炼',tip:'已使用 '+gir+'/3 次休息锻炼。'};
+    }
+    if(r.name==='异鸟宝宝'){
+      if(run.birdEvolved) return null;
+      var bp=Math.max(0,Math.min(6,Number(run.birdPecks)||0));
+      return {n:bp,max:6,label:'异鸟扑击',tip:'已打出异鸟扑击 '+bp+'/6 次。'};
+    }
+    if(r.name==='谜之茧'){
+      var cx=Math.max(0,Math.min(2,Number(run.cocoonXp)||0));
+      return {n:cx,max:2,label:'经验',tip:'再获得 '+(2-cx)+' 点经验，将训练打击变化为扎穿。'};
+    }
+    if(r.name==='南瓜蜡烛'){
+      var cl=Math.max(0,Math.min(5,Number(run.candleLeft)||0));
+      return {n:cl,max:5,label:'剩余战斗',tip:'剩余 '+cl+'/5 场战斗后熄灭。'};
+    }
+    if(r.name==='御守'){
+      var om=Math.max(0,Math.min(2,Number(run.omamori)||0));
+      return {n:om,max:2,label:'剩余抵消',tip:'剩余 '+om+'/2 次抵消诅咒。'};
+    }
+    if(r.name==='套娃'){
+      var mat=Math.max(0,Math.min(2,Number(run.matryoshka)||0));
+      return {n:mat,max:2,label:'剩余次数',tip:'剩余 '+mat+'/2 次额外遗物。'};
+    }
+    if(r.name==='涅奥的悲恸'){
+      var lam=Math.max(0,Math.min(3,Number(run.lament)||0));
+      return {n:lam,max:3,label:'剩余战斗',tip:'剩余 '+lam+'/3 场战斗敌人生命为 1。'};
+    }
+    if(r.name==='皮草大衣'){
+      var fur=Math.max(0,Math.min(8,Number(run.furCoat)||0));
+      return {n:fur,max:8,label:'剩余战斗',tip:'剩余 '+fur+'/8 场战斗敌人生命为 1。'};
+    }
+    if(r.wax){
+      var wax=((Number(run.blessWins)||0)%3+3)%3;
+      return {n:wax,max:3,label:'战斗次数',tip:'再经历 '+(3-wax)+' 场战斗，最左侧蜡制遗物融化。'};
+    }
+  }
+  if(E.S!=='combat' || !E.b) return null;
   var spec=RELIC_COUNTERS[r.name]; if(!spec) return null;
-  var B=E.b, raw=0;
+  var B=E.b, raw=0, max=spec[1], n=0;
   if(spec[0]==='atk') raw=B.atkCount||0;
   else if(spec[0]==='skl') raw=B.sklCount||0;
-  else if(spec[0]==='exh') raw=B.goldPaper||0;
+  else if(spec[0]==='gold') raw=B.goldPaper||0;
+  else if(spec[0]==='exh') raw=B.exhTotal||0;
+  else if(spec[0]==='shuffle') raw=B.shuffleCount||0;
+  else if(spec[0]==='turn' || spec[0]==='turnFixed') raw=B.turn||0;
+  else if(spec[0]==='orbFixed') raw=B.orbsCreated||0;
+  else if(spec[0]==='pellCd') raw=B.pellSoldierCd||0;
   else raw=B.cardsPlayed||0;
-  var max=spec[1], n=((raw%max)+max)%max;
+  if(spec[0]==='turnFixed' || spec[0]==='orbFixed' || spec[0]==='pellCd') n=Math.max(0,Math.min(max,raw));
+  else n=((raw%max)+max)%max;
+  if(spec[0]==='turnFixed') return {n:n,max:max,label:spec[2],tip:'第 '+max+' 回合触发，当前 '+n+'/'+max+'。'};
+  if(spec[0]==='orbFixed') return {n:n,max:max,label:spec[2],tip:'本场已生成 '+n+'/'+max+' 个充能球。'};
+  if(spec[0]==='pellCd') return {n:n,max:max,label:spec[2],tip:n>0?'休眠剩余 '+n+' 回合。':'已就绪。'};
   return {n:n,max:max,label:spec[2]};
 }
 function relicCounterBadge(r){
   var c=relicCounterInfo(r); if(!c) return '';
-  return '<span class="relic-count'+(c.n===0?' zero':'')+'" aria-label="计数 '+c.n+'/'+c.max+'">'+c.n+'</span>';
+  return '<span class="relic-count'+(c.n===0?' zero':'')+'" aria-label="'+esc(c.label)+' '+c.n+'/'+c.max+'">'+c.n+'</span>';
 }
 function relicCounterTip(r){
   var c=relicCounterInfo(r); if(!c) return '';
+  if(c.tip) return ' '+c.tip;
   return ' 当前计数 '+c.n+'/'+c.max+'（'+c.label+'），触发后清零。';
 }
 function itemIcon(name,kind,size){
@@ -19896,7 +20078,7 @@ function enemyInfoModal(uid){
     if(k==='doom') return; /* 末日由下方 e.doom 统一显示，跳过内部重复字段 */
     var v=e.buff[k]; if(!v) return;
     var nm=STATUS_NAME[k]||k, tp=STATUS_TIP[k]||'';
-    buffs+='<div class="ei-buff"><b>'+esc(nm)+' '+v+'</b>'+(tp?'：'+esc(tp):'')+'</div>';
+    buffs+='<div class="ei-buff"><b>'+esc(nm)+(k==='bar'?'':' '+v)+'</b>'+(tp?'：'+esc(tp):'')+'</div>';
   });
   if(e.doom>0) buffs+='<div class="ei-buff"><b>末日 '+e.doom+'</b>：敌人回合结束时若末日≥剩余生命，直接处决。</div>';
   if(e.impaled){ var _ir2=Math.max(0,3-(e.impaleHits||0)); buffs+='<div class="ei-buff"><b>钉住 '+_ir2+'/3</b>：被箭矢钉住，还需命中 '+_ir2+' 次（或击杀）才能拔回箭矢。</div>'; }
@@ -19931,7 +20113,7 @@ function relicRewardHtml(r, opt){
   var RLAB={B:'基础',C:'普通',U:'罕见',R:'稀有',L:'首领',S:'特殊'};
   var rar=RLAB[r.rarity]||r.rarity||'';
   var color=(typeof RARITY_COLOR!=='undefined'&&RARITY_COLOR[r.rarity])||'#9aa7b0';
-  var attr='data-act="'+opt.act+'"'+(opt.i!=null?' data-i="'+opt.i+'"':'');
+  var attr='data-act="'+opt.act+'"'+(opt.i!=null?' data-i="'+opt.i+'"':'')+(opt.which?' data-which="'+opt.which+'"':'');
   return '<div class="rw-relic'+(opt.cls?' '+opt.cls:'')+'" '+attr+'>'+
     '<div class="rw-relic-icon">'+itemIcon(r.name,'rel',38)+'</div>'+
     '<div class="rw-relic-body"><div class="rw-relic-kicker">'+esc(opt.label||'遗物')+'</div>'+
@@ -19953,8 +20135,8 @@ function rewardModal(){
   if(rw.cards.length&&!rw.cardTaken&&E.HEXR&&E.HEXR.hasName('百炼成钢')) cardTools+='<button class="btn sm" data-act="reward-forge">百炼成钢：将本次卡牌奖励用于锻体</button>';
   if(cardTools) cardTools='<div style="text-align:center;margin-top:8px;display:flex;gap:8px;justify-content:center;flex-wrap:wrap">'+cardTools+'</div>';
   var cards2=rw.cards2&&rw.cards2.length?'<div class="rw-sub">转经轮：额外一组卡牌奖励</div><div class="reward-grid" data-reward-group="1">'+rw.cards2.map(function(c,i){return cardHTML(c,{reward:true,act:'reward-card2',i:i,info:true});}).join('')+'</div>':'';
-  var relicCard=rw.relic?relicRewardHtml(rw.relic,{act:'reward-relic',label:'战斗遗物',cta:'点击获得'}):'';
-  var relic2Card=rw.relic2?relicRewardHtml(rw.relic2,{act:'reward-relic',label:'黑星额外遗物',cta:'点击获得'}):'';
+  var relicCard=rw.relic?relicRewardHtml(rw.relic,{act:'reward-relic',which:'relic',label:'战斗遗物',cta:'点击获得'}):'';
+  var relic2Card=rw.relic2?relicRewardHtml(rw.relic2,{act:'reward-relic',which:'relic2',label:'黑星额外遗物',cta:'点击获得'}):'';
   var relicBox=(relicCard||relic2Card)?'<div class="rw-items">'+relicCard+relic2Card+'</div>':'';
   var potionCard=rw.potion?'<div class="rw-items"><div class="rw-relic" data-act="reward-potion">'+
     '<div class="rw-relic-icon">'+itemIcon(rw.potion.name,'pot',38)+'</div>'+
@@ -22340,7 +22522,7 @@ function onClick(e){
   if(act==='potion-discard'){ closePotionCtx(); E.discardPotion(+t.getAttribute('data-i')); render(); return; }
   if(act==='restart-room'){ sel.card=null; sel.potion=null; E.restartRoom(); render(); return; }
   if(act==='reward-card'){ E.takeRewardCard(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
-  if(act==='reward-relic'){ E.takeRewardRelic(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
+  if(act==='reward-relic'){ E.takeRewardRelic(t.getAttribute('data-which')||'relic'); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-boss-relic'){ E.takeRewardBossRelic(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='event-take-potion'){ if(E.potionGainBlocked()){ E.toast('添水/祖祖：无法获得药水。'); return; } if(E.potionSlotsFull()){ potionFullTip(e); return; } takeEventPotion(+t.getAttribute('data-i')); return; }
   if(act==='reward-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.takeRewardPotion(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
