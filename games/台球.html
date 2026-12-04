@@ -13,36 +13,37 @@
     overflow: hidden;
   }
   #app {
-    width: 100%; height: 100%;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
+    position: fixed; inset: 0;
   }
   canvas#c {
-    width: min(96vw, 960px, calc((100vh - 190px) * 16 / 9));
-    height: auto;
-    border-radius: 14px;
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    display: block;
     touch-action: none;
     cursor: crosshair;
-    box-shadow: 0 30px 80px rgba(0,0,0,.7), 0 0 0 1px rgba(255,255,255,.06);
-    display: block;
   }
   #controls {
+    position: fixed;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    width: max-content;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 8px;
-    padding: 10px 18px;
-    border-radius: 18px;
-    background: rgba(255,255,255,0.07);
-    border: 1px solid rgba(255,255,255,0.10);
-    backdrop-filter: blur(8px);
-    color: rgba(255,255,255,0.82);
-    font-size: 13px;
+    gap: 7px;
+    padding: 9px 16px;
+    border-radius: 16px;
+    background: linear-gradient(180deg, rgba(28,36,50,0.86), rgba(11,15,22,0.90));
+    border: 1px solid rgba(255,255,255,0.11);
+    box-shadow: 0 18px 40px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.07);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: rgba(255,255,255,0.84);
+    font-size: 12.5px;
     user-select: none;
-    max-width: 96vw;
+    max-width: calc(100vw - 20px);
+    z-index: 40;
   }
   .row {
     display: flex;
@@ -97,6 +98,7 @@
     border-color: #ffd08a;
   }
   .friction-label { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .friction-group { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
   #frictionSlider {
     -webkit-appearance: none;
     appearance: none;
@@ -158,100 +160,429 @@
     touch-action: none; display: block;
   }
   .sep-panel {
-    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-    padding: 6px 14px;
+    display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    padding: 8px 16px 8px 10px;
     background: rgba(255,255,255,0.05);
     border-radius: 999px;
     border: 1px solid rgba(255,255,255,0.12);
   }
   .sep-panel label {
-    display: flex; align-items: center; gap: 6px;
-    font-size: 12px; color: #aac8ff;
+    display: flex; align-items: center; gap: 7px;
+    font-size: 12.5px; color: #aac8ff;
   }
   .sep-panel input[type="range"] {
     -webkit-appearance: none; appearance: none;
-    width: 100px; height: 5px; border-radius: 3px;
+    width: 116px; height: 6px; border-radius: 3px;
     background: linear-gradient(90deg, #3ee07a, #f5cf30, #ef4444);
     outline: none; cursor: pointer;
   }
   .sep-panel input[type="range"]::-webkit-slider-thumb {
     -webkit-appearance: none; appearance: none;
-    width: 16px; height: 16px; border-radius: 50%;
+    width: 18px; height: 18px; border-radius: 50%;
     background: #fff; border: 2px solid #2b3140;
     box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: pointer;
   }
   .sep-panel input[type="range"]::-moz-range-thumb {
-    width: 16px; height: 16px; border-radius: 50%;
+    width: 18px; height: 18px; border-radius: 50%;
     background: #fff; border: 2px solid #2b3140;
     box-shadow: 0 2px 6px rgba(0,0,0,.5); cursor: pointer;
   }
   .sep-panel .val {
-    min-width: 28px; text-align: right;
+    min-width: 30px; text-align: right;
     font-variant-numeric: tabular-nums;
-    color: #9fe8b8; font-weight: 600; font-size: 12px;
+    color: #9fe8b8; font-weight: 600; font-size: 13px;
   }
+  /* ===== 右侧竖直力量条（参考天天台球） ===== */
+  #powerWrap {
+    position: fixed;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 9px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(24,31,43,0.78), rgba(9,13,19,0.86));
+    border: 1px solid rgba(255,255,255,0.12);
+    box-shadow: 0 14px 34px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.08);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    z-index: 45;
+    touch-action: none;
+    user-select: none;
+    transition: box-shadow .25s, opacity .25s, border-color .25s;
+  }
+  #powerWrap.disabled { opacity: 0.42; }
+  #powerWrap.active {
+    border-color: rgba(255,206,90,0.55);
+    box-shadow: 0 0 0 1px rgba(255,206,90,0.22), 0 0 30px rgba(255,168,50,0.32);
+  }
+  #powerLabel {
+    writing-mode: vertical-rl;
+    letter-spacing: 2px;
+    font-size: 11px;
+    font-weight: 600;
+    color: rgba(255,255,255,0.55);
+  }
+  #powerTrack {
+    position: relative;
+    width: 20px;
+    height: 240px;
+    margin-bottom: 15px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, rgba(46,62,82,0.40), rgba(0,0,0,0.55));
+    box-shadow: inset 0 2px 8px rgba(0,0,0,0.75), inset 0 0 0 1px rgba(255,255,255,0.06);
+  }
+  #powerClip {
+    position: absolute;
+    left: 2px; right: 2px; bottom: 2px;
+    height: 0%;
+    overflow: hidden;
+    border-radius: 999px;
+  }
+  #powerGrad {
+    position: absolute;
+    left: 0; right: 0; bottom: 0;
+    height: 240px;
+    border-radius: 999px;
+    background: linear-gradient(0deg, #25d97a 0%, #7fe23a 28%, #f5d63c 52%, #ffa22a 74%, #ff4b3a 100%);
+    box-shadow: 0 0 14px rgba(255,190,70,0.45);
+  }
+  .p-tick {
+    position: absolute;
+    left: 2px; right: 2px;
+    height: 1px;
+    background: rgba(255,255,255,0.16);
+    pointer-events: none;
+  }
+  #powerKnob {
+    position: absolute;
+    left: 50%; bottom: 0;
+    width: 24px; height: 24px;
+    margin-left: -12px; margin-bottom: -12px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 34% 28%, #ffffff 0%, #f2f5f9 35%, #c3ccd8 70%, #7f8a98 100%);
+    border: 1px solid rgba(255,255,255,0.92);
+    box-shadow: 0 5px 12px rgba(0,0,0,0.6), 0 0 0 3px rgba(0,0,0,0.18);
+    pointer-events: none;
+  }
+  #powerPct {
+    font-size: 11px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255,255,255,0.72);
+    letter-spacing: 0.5px;
+  }
+
+  /* 蓄力循环速度 */
+  #cycleSpeedBtn {
+    margin-top: -2px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,255,255,0.16);
+    background: rgba(255,255,255,0.07);
+    color: rgba(255,255,255,0.70);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.35;
+    letter-spacing: 0.3px;
+    cursor: pointer;
+    font-variant-numeric: tabular-nums;
+    transition: background .15s, color .15s, transform .1s;
+  }
+  #cycleSpeedBtn:hover { background: rgba(255,255,255,0.13); color: #fff; }
+  #cycleSpeedBtn:active { transform: scale(0.95); }
+  #powerWrap.maxed {
+    border-color: rgba(255,120,80,0.75);
+    box-shadow: 0 0 0 1px rgba(255,120,80,0.32), 0 0 34px rgba(255,90,40,0.42);
+  }
+
+  /* ===== 击球点（控制面板内，分离线长度左侧） ===== */
+  #spinPad {
+    position: relative;
+    flex: 0 0 auto;
+    width: 64px; height: 64px;
+    margin: 0 2px 0 0;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(circle at 36% 30%, rgba(255,255,255,0.14), rgba(8,12,18,0.55) 70%);
+    border: 1px solid rgba(255,255,255,0.20);
+    box-shadow: 0 6px 14px rgba(0,0,0,0.40), inset 0 1px 0 rgba(255,255,255,0.08);
+    touch-action: none;
+  }
+  #cueSpot {
+    width: 56px; height: 56px;
+    display: block;
+    border-radius: 50%;
+    touch-action: none;
+    cursor: pointer;
+  }
+
+  /* ===== 移动端菜单按钮 / 遮罩 ===== */
+  #menuBtn {
+    position: fixed;
+    left: calc(12px + env(safe-area-inset-left));
+    bottom: calc(12px + env(safe-area-inset-bottom));
+    width: 46px; height: 46px;
+    border-radius: 15px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    line-height: 1;
+    color: #fff;
+    background: linear-gradient(180deg, rgba(34,44,60,0.9), rgba(14,19,27,0.92));
+    border: 1px solid rgba(255,255,255,0.14);
+    box-shadow: 0 10px 24px rgba(0,0,0,0.5);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    z-index: 60;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #menuBtn:active { transform: scale(0.94); }
+  body.is-touch #menuBtn { display: flex; }
+
+  #backdrop {
+    position: fixed; inset: 0;
+    z-index: 70;
+    background: rgba(3,6,10,0.6);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .25s;
+  }
+  body.ui-open #backdrop { opacity: 1; pointer-events: auto; }
+
+  #panelHead { display: none; }
+  body.is-touch #panelHead {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    width: 100%;
+    padding: 0 2px 9px;
+    border-bottom: 1px solid rgba(255,255,255,0.08);
+  }
+  #panelHead .ph-title {
+    font-size: 14px; font-weight: 700; letter-spacing: 1px; color: #ffd98a;
+  }
+  .ph-btns { display: flex; gap: 8px; }
+  #panelHead button { padding: 6px 12px; }
+  #closeDrawer {
+    background: linear-gradient(180deg, #3ee07a, #1fb85e);
+    color: #04240f;
+    border-color: rgba(255,255,255,0.2);
+  }
+
+  /* 手机端：控制面板变成底部抽屉 */
+  body.is-touch #controls {
+    left: 0; right: 0; bottom: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 86vh;
+    overflow-y: auto;
+    transform: translateY(calc(100% + 24px));
+    border-radius: 20px 20px 0 0;
+    padding: 20px 14px calc(16px + env(safe-area-inset-bottom));
+    gap: 10px;
+    transition: transform .3s cubic-bezier(.22,.9,.3,1);
+    z-index: 80;
+    -webkit-overflow-scrolling: touch;
+  }
+  body.is-touch #controls::before {
+    content: '';
+    position: absolute;
+    top: 7px; left: 50%;
+    transform: translateX(-50%);
+    width: 42px; height: 4px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.22);
+  }
+  body.is-touch.ui-open #controls { transform: translateY(0); }
+  body.is-touch #controls .row { width: 100%; gap: 10px 12px; }
+  body.is-touch #controls button { padding: 8px 14px; font-size: 13px; }
+  body.is-touch .seg button { padding: 8px 12px; }
+  body.is-touch #controls .friction-label { font-size: 13px; }
+
+  /* ===== 竖屏提示（手机只允许横屏） ===== */
+  #rotateOverlay {
+    position: fixed; inset: 0;
+    z-index: 200;
+    display: none;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    text-align: center;
+    padding: 24px;
+    color: #fff;
+    background: radial-gradient(circle at 50% 32%, #1c2637 0%, #080b10 72%);
+  }
+  @media (pointer: coarse) and (orientation: portrait) {
+    #rotateOverlay { display: flex; }
+  }
+  body.portrait-lock #rotateOverlay { display: flex; }
+  .rotate-phone {
+    width: 62px; height: 104px;
+    border-radius: 16px;
+    border: 3px solid rgba(255,255,255,0.8);
+    position: relative;
+    margin-bottom: 6px;
+    animation: phoneTilt 2.6s ease-in-out infinite;
+  }
+  .rotate-phone i {
+    position: absolute;
+    left: 50%; bottom: 6px;
+    transform: translateX(-50%);
+    width: 20px; height: 3px;
+    border-radius: 2px;
+    background: rgba(255,255,255,0.5);
+  }
+  @keyframes phoneTilt {
+    0%, 18% { transform: rotate(0deg); }
+    52%, 100% { transform: rotate(-90deg); }
+  }
+  #rotateOverlay h2 { font-size: 20px; letter-spacing: 2px; font-weight: 700; }
+  #rotateOverlay p { font-size: 13px; color: rgba(255,255,255,0.6); line-height: 1.7; }
+  #rotateFull {
+    margin-top: 8px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    border: 1px solid rgba(255,206,90,0.5);
+    color: #1a1200;
+    background: linear-gradient(180deg, #ffd971, #f5b52c);
+    font-weight: 700;
+    font-size: 13px;
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  /* ===== 提示条 ===== */
+  #hint {
+    position: fixed;
+    left: 50%;
+    top: calc(12px + env(safe-area-inset-top));
+    transform: translateX(-50%);
+    padding: 7px 16px;
+    border-radius: 999px;
+    background: rgba(6,10,16,0.82);
+    border: 1px solid rgba(255,255,255,0.16);
+    color: rgba(255,255,255,0.88);
+    font-size: 12.5px;
+    white-space: nowrap;
+    z-index: 65;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity .45s;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+  #hint.show { opacity: 1; }
 </style>
 </head>
 <body>
 <div id="app">
   <canvas id="c"></canvas>
-  <div id="controls">
-    <div class="row">
-      <div class="seg" id="modeSwitch">
-        <button data-mode="eight" class="active">8 球</button>
-        <button data-mode="nine">9 球</button>
-        <button data-mode="snooker">斯诺克</button>
-        <button data-mode="crazy">55 球</button>
-        <button data-mode="polygon">正多边形</button>
-      </div>
-      <button id="restartBtn">↻ 重新开始</button>
-      <button id="resetScoreBtn">比分清零</button>
+</div>
+
+<!-- ===== 右侧竖直力量条（天天台球风格） ===== -->
+<div id="powerWrap" title="按住蓄力循环，松手击球">
+  <span id="powerLabel">力量</span>
+  <div id="powerTrack">
+    <div id="powerClip"><div id="powerGrad"></div></div>
+    <i class="p-tick" style="bottom:25%"></i>
+    <i class="p-tick" style="bottom:50%"></i>
+    <i class="p-tick" style="bottom:75%"></i>
+    <div id="powerKnob"></div>
+  </div>
+  <span id="powerPct">0%</span>
+  <button id="cycleSpeedBtn" title="蓄力循环速度（点击切换）">1.0×</button>
+</div>
+
+<!-- ===== 移动端设置入口 ===== -->
+<button id="menuBtn" aria-label="设置">⚙</button>
+<div id="backdrop"></div>
+
+<div id="controls">
+  <div id="panelHead">
+    <span class="ph-title">台球设置</span>
+    <div class="ph-btns">
+      <button id="fsBtn">全屏横屏</button>
+      <button id="closeDrawer">完成</button>
+    </div>
+  </div>
+  <div class="row">
+    <div class="seg" id="modeSwitch">
+      <button data-mode="eight" class="active">8 球</button>
+      <button data-mode="nine">9 球</button>
+      <button data-mode="snooker">斯诺克</button>
+      <button data-mode="crazy">55 球</button>
+      <button data-mode="polygon">正多边形</button>
+    </div>
+    <button id="restartBtn">↻ 重新开始</button>
+    <button id="resetScoreBtn">比分清零</button>
+    <span class="friction-group">
       <label class="friction-label">
         摩擦力
         <input type="range" id="frictionSlider" min="0" max="900" step="10" value="60">
       </label>
       <span id="frictionValue">60</span>
-      <label class="friction-label" id="sidesWrap" style="display:none">
-        边数
-        <select id="sidesSelect">
-          <option value="3">3</option><option value="4">4</option>
-          <option value="5">5</option><option value="6" selected>6</option>
-          <option value="7">7</option><option value="8">8</option>
-          <option value="9">9</option><option value="10">10</option>
-          <option value="11">11</option><option value="12">12</option>
-        </select>
-      </label>
-      <label class="friction-label">
-        AI 对手
-        <select id="aiLevelSelect">
-          <option value="0">关闭</option>
-          <option value="1">Lv1 · 新手</option>
-          <option value="2">Lv2 · 初级</option>
-          <option value="3">Lv3 · 中级</option>
-          <option value="4">Lv4 · 高级</option>
-          <option value="5">Lv5 · 大师</option>
-        </select>
-      </label>
-    </div>
-    <div class="row">
-      <div class="spot-wrap">
+    </span>
+    <label class="friction-label" id="sidesWrap" style="display:none">
+      边数
+      <select id="sidesSelect">
+        <option value="3">3</option><option value="4">4</option>
+        <option value="5">5</option><option value="6" selected>6</option>
+        <option value="7">7</option><option value="8">8</option>
+        <option value="9">9</option><option value="10">10</option>
+        <option value="11">11</option><option value="12">12</option>
+      </select>
+    </label>
+    <label class="friction-label">
+      AI 对手
+      <select id="aiLevelSelect">
+        <option value="0">关闭（练习）</option>
+        <option value="1">Lv1 · 新手</option>
+        <option value="2">Lv2 · 初级</option>
+        <option value="3">Lv3 · 中级</option>
+        <option value="4">Lv4 · 高级</option>
+        <option value="5">Lv5 · 大师</option>
+      </select>
+    </label>
+  </div>
+  <div class="row">
+    <div class="sep-panel" id="sepPanel">
+      <div id="spinPad" title="击球点">
         <canvas id="cueSpot"></canvas>
-        <span>击球点</span>
       </div>
-      <div class="sep-panel" id="sepPanel">
-        <label>
-          分离线长度
-          <input type="range" id="sepLengthSlider" min="20" max="240" step="5" value="135">
-          <span class="val" id="sepLengthVal">135</span>
-        </label>
-        <label>
-          分离线透明度
-          <input type="range" id="sepAlphaSlider" min="0" max="100" step="1" value="90">
-          <span class="val" id="sepAlphaVal">90</span>
-        </label>
-      </div>
+      <label>
+        分离线长度
+        <input type="range" id="sepLengthSlider" min="20" max="240" step="5" value="135">
+        <span class="val" id="sepLengthVal">135</span>
+      </label>
+      <label>
+        分离线透明度
+        <input type="range" id="sepAlphaSlider" min="0" max="100" step="1" value="90">
+        <span class="val" id="sepAlphaVal">90</span>
+      </label>
     </div>
   </div>
+</div>
+
+<div id="hint"></div>
+
+<!-- ===== 竖屏遮罩：手机只能横屏玩 ===== -->
+<div id="rotateOverlay">
+  <div class="rotate-phone"><i></i></div>
+  <h2>请横屏游玩</h2>
+  <p>把手机横过来即可继续<br>竖屏下不响应操作</p>
+  <button id="rotateFull">全屏横屏模式</button>
 </div>
 <script>
 (() => {
@@ -260,14 +591,23 @@
   // ============================================================
   //  基础配置
   // ============================================================
-  const W = 960, H = 540;
+  const W = 960, H = 540;                 // 逻辑分辨率：物理与绘制都基于这套坐标
   const canvas = document.getElementById('c');
   const ctx = canvas.getContext('2d');
-  const DPR = Math.min(window.devicePixelRatio || 1, 2);
+  let DPR = 1;
 
-  canvas.width = W * DPR;
-  canvas.height = H * DPR;
-  ctx.scale(DPR, DPR);
+  // ★ 屏幕适配：把 960×540 的逻辑场景等比铺进任意窗口（contain + 居中）
+  const view = { scale: 1, ox: 0, oy: 0, w: W, h: H, rect: { left: 0, top: 0, width: W, height: H } };
+
+  function isTouchMode() { return document.body.classList.contains('is-touch'); }
+
+  function detectTouchMode() {
+    const forced = /[?&]mobile=1\b/.test(location.search);
+    let touch = false;
+    try { touch = window.matchMedia('(pointer: coarse)').matches; } catch (e) { touch = false; }
+    if (!touch) touch = forced;
+    document.body.classList.toggle('is-touch', touch);
+  }
 
   let TABLE = { left: 70, top: 70, right: 890, bottom: 470 };
   let TW = TABLE.right - TABLE.left;
@@ -290,6 +630,8 @@
   const SUBSTEPS = 10;
   const DT = 1 / 60;
   const CHARGE_TIME = 900;
+  const CHARGE_HOLD = 350;
+  const CHARGE_FALL = 700;
 
   const G_PX = 4116;
   const MU_CUSHION = 0.20;
@@ -450,9 +792,9 @@
     null,
     { name: '新手', angleErr: 0.170, noise: 2.20, powerErr: 0.45, think: 1100, aimPause: 420 },
     { name: '初级', angleErr: 0.100, noise: 1.20, powerErr: 0.30, think: 950,  aimPause: 400 },
-    { name: '中级', angleErr: 0.050, noise: 0.55, powerErr: 0.18, think: 800,  aimPause: 380 },
-    { name: '高级', angleErr: 0.012, noise: 0.05, powerErr: 0.05, think: 650,  aimPause: 340 },
-    { name: '大师', angleErr: 0.000, noise: 0.00, powerErr: 0.00, think: 350,  aimPause: 300, sim: true }
+    { name: '中级', angleErr: 0.050, noise: 0.55, powerErr: 0.18, think: 800,  aimPause: 380, sim: 'light' },
+    { name: '高级', angleErr: 0.012, noise: 0.05, powerErr: 0.05, think: 650,  aimPause: 340, sim: 'light' },
+    { name: '大师', angleErr: 0.000, noise: 0.00, powerErr: 0.00, think: 350,  aimPause: 300, sim: 'full' }
   ];
 
   let aiLevel = 0;
@@ -505,11 +847,7 @@
   // ============================================================
   const cueSpotCanvas = document.getElementById('cueSpot');
   const cueSpotCtx = cueSpotCanvas.getContext('2d');
-  const CUE_SPOT_SIZE = 60;
-
-  cueSpotCanvas.width = CUE_SPOT_SIZE * DPR;
-  cueSpotCanvas.height = CUE_SPOT_SIZE * DPR;
-  cueSpotCtx.scale(DPR, DPR);
+  const CUE_SPOT_SIZE = 96;   // 绘制分辨率，CSS 尺寸由样式控制，保证高 DPI 清晰
 
   let cueHitX = 0;
   let cueHitY = 0;
@@ -628,7 +966,12 @@
   let charging = false;
   let power = 0;
   let chargeStart = 0;
+  let chargeSpeed = 1;
+  let fpCanvasCharge = false;
   let particles = [];
+  const slowPos = new Map();
+  let slowCheckT = 0;
+  let shotMoveTime = 0;
   let mouse = { x: 0, y: 0 };
   let soundOn = true;
   let lastClickTime = 0;
@@ -647,42 +990,204 @@
   let simFirstContact = null;
 
   // ============================================================
-  //  音效
+  //  音效（拟真台球：球撞球 / 撞库 / 落袋 / 出杆 / 滚球）
   // ============================================================
+  let masterGain = null, verbNode = null, verbSend = null, noiseBuf = null;
+  let rollGain = null, rollSrc = null;
+  let lastHitSfx = 0;
+
   function ensureAudio() {
     if (!audioCtx) {
-      try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
-      catch (e) { audioCtx = null; }
+      try {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;
+        audioCtx = new AC();
+        const sr = audioCtx.sampleRate;
+
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = 0.85;
+        const comp = audioCtx.createDynamicsCompressor();
+        comp.threshold.value = -8;
+        comp.knee.value = 8;
+        comp.ratio.value = 4;
+        comp.attack.value = 0.002;
+        comp.release.value = 0.15;
+        masterGain.connect(comp);
+        comp.connect(audioCtx.destination);
+
+        // 小球厅的短混响：程序生成指数衰减脉冲
+        const irLen = Math.floor(sr * 0.4);
+        const ir = audioCtx.createBuffer(2, irLen, sr);
+        for (let ch = 0; ch < 2; ch++) {
+          const d = ir.getChannelData(ch);
+          for (let i = 0; i < irLen; i++) {
+            const k = i / irLen;
+            d[i] = (Math.random() * 2 - 1) * Math.pow(1 - k, 3.6);
+          }
+        }
+        verbNode = audioCtx.createConvolver();
+        verbNode.buffer = ir;
+        verbSend = audioCtx.createGain();
+        verbSend.gain.value = 0.05;
+        verbNode.connect(verbSend);
+        verbSend.connect(masterGain);
+
+        // 白噪声底（碰撞、摩擦、落袋共用）
+        const nLen = Math.floor(sr * 1.2);
+        noiseBuf = audioCtx.createBuffer(1, nLen, sr);
+        const nd = noiseBuf.getChannelData(0);
+        for (let i = 0; i < nLen; i++) nd[i] = Math.random() * 2 - 1;
+
+        // 球在台布上的滚动底噪已移除：合成白噪声听起来像背景杂音
+      } catch (e) {
+        audioCtx = null;
+      }
     }
     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
   }
 
-  function beep(freq, dur, vol, type = 'sine') {
-    if (SIM_MODE) return;
-    if (!soundOn) return;
-    ensureAudio();
-    if (!audioCtx) return;
-    const t = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = type;
-    osc.frequency.setValueAtTime(freq, t);
-    gain.gain.setValueAtTime(Math.max(vol, 0.0001), t);
-    gain.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    osc.connect(gain);
-    gain.connect(audioCtx.destination);
-    osc.start(t);
-    osc.stop(t + dur + 0.02);
+  // 单次声音的输出节点：声像 + 混响发送，播完自动断开
+  function sfxOut(pan, life) {
+    const p = audioCtx.createStereoPanner ? audioCtx.createStereoPanner() : null;
+    const tail = audioCtx.createGain();
+    if (p) {
+      p.pan.value = Math.max(-0.9, Math.min(0.9, pan || 0));
+      p.connect(tail);
+    }
+    tail.connect(masterGain);
+    const send = audioCtx.createGain();
+    send.gain.value = 0.30;
+    tail.connect(send);
+    send.connect(verbNode);
+    setTimeout(() => {
+      try {
+        if (p) p.disconnect();
+        tail.disconnect();
+        send.disconnect();
+      } catch (e) {}
+    }, (life + 1.6) * 1000);
+    return p || tail;
   }
 
-  function clickSound(impact) {
-    if (SIM_MODE) return;
-    const now = performance.now();
-    if (now - lastClickTime < 25) return;
-    lastClickTime = now;
-    const vol = Math.min(0.18, impact / 14000);
-    beep(280 + Math.random() * 260, 0.05, vol, 'triangle');
+  function toneSfx(f0, f1, dur, vol, type, pan, attack) {
+    const t = audioCtx.currentTime;
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type || 'sine';
+    o.frequency.setValueAtTime(Math.max(20, f0), t);
+    if (f1 && f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(Math.max(0.0002, vol), t + (attack || 0.002));
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g);
+    g.connect(sfxOut(pan, dur));
+    o.start(t);
+    o.stop(t + dur + 0.03);
   }
+
+  function noiseSfx(dur, vol, ftype, freq, Q, pan, rate) {
+    const t = audioCtx.currentTime;
+    const s = audioCtx.createBufferSource();
+    s.buffer = noiseBuf;
+    s.playbackRate.value = rate || 1;
+    const f = audioCtx.createBiquadFilter();
+    f.type = ftype || 'bandpass';
+    f.frequency.value = freq;
+    f.Q.value = Q || 1;
+    const g = audioCtx.createGain();
+    g.gain.setValueAtTime(Math.max(0.0002, vol), t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    s.connect(f);
+    f.connect(g);
+    g.connect(sfxOut(pan, dur));
+    s.start(t, Math.random() * 0.7, dur + 0.04);
+  }
+
+  // 界面提示音：收敛为短促木质轻响
+  function beep(freq, dur, vol, type = 'sine') {
+    if (SIM_MODE || !soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    toneSfx(freq, freq * 0.985, Math.max(0.04, dur), Math.min(0.11, vol), type === 'square' ? 'triangle' : type, 0, 0.004);
+  }
+
+  // 球撞球：高频脆响 + 树脂球体共鸣 + 低频闷点
+  function sfxBallHit(impact, x) {
+    if (SIM_MODE || !soundOn) return;
+    const now = performance.now();
+    if (now - lastHitSfx < 20) return;
+    lastHitSfx = now;
+    ensureAudio();
+    if (!audioCtx) return;
+    const v = Math.min(1, impact / 820);
+    const pan = (x - getTableCenter().x) / (TW * 0.62);
+    const rate = 0.92 + Math.random() * 0.2;
+    noiseSfx(0.026 + v * 0.03, 0.03 + v * 0.10, 'bandpass', (2500 + Math.random() * 1500) * rate, 1.5, pan, rate);
+    const ring = (1600 + Math.random() * 700) * rate;
+    toneSfx(ring, ring * 0.84, 0.035 + v * 0.03, 0.02 + v * 0.085, 'sine', pan, 0.001);
+    toneSfx(240, 185, 0.05, 0.012 + v * 0.05, 'sine', pan, 0.0015);
+  }
+
+  // 出杆：皮头击球的“嗒”
+  function sfxCueHit(power) {
+    if (SIM_MODE || !soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const v = Math.min(1, Math.max(0.18, power));
+    noiseSfx(0.032, 0.012 + v * 0.035, 'lowpass', 1900 + v * 1100, 0.8, 0, 1);
+    toneSfx(330 + v * 70, 145, 0.08 + v * 0.03, 0.035 + v * 0.10, 'sine', 0, 0.002);
+    toneSfx(1200, 940, 0.02, 0.01 + v * 0.018, 'triangle', 0, 0.001);
+  }
+
+  // 撞库：低沉短促的“咚”
+  function sfxRail(speed, x) {
+    if (SIM_MODE || !soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const v = Math.min(1, speed / 700);
+    const pan = (x - getTableCenter().x) / (TW * 0.62);
+    noiseSfx(0.075, 0.012 + v * 0.055, 'lowpass', 620 + v * 260, 0.9, pan, 0.9 + Math.random() * 0.2);
+    toneSfx(168, 118, 0.09, 0.012 + v * 0.045, 'sine', pan, 0.002);
+  }
+
+  // 落袋：闷响 + 袋内两下碰撞
+  function sfxPocket(x, speed, isCue) {
+    if (SIM_MODE || !soundOn) return;
+    ensureAudio();
+    if (!audioCtx) return;
+    const pan = (x - getTableCenter().x) / (TW * 0.62);
+    const v = Math.min(1, (speed || 300) / 620);
+    toneSfx(isCue ? 150 : 178, 70, 0.16, 0.09 + v * 0.06, 'sine', pan, 0.003);
+    noiseSfx(0.14, 0.045 + v * 0.04, 'lowpass', 430, 0.7, pan, 0.85);
+    setTimeout(() => { if (audioCtx && soundOn) noiseSfx(0.035, 0.032, 'bandpass', 1250, 1.1, pan, 1); }, 45);
+    setTimeout(() => { if (audioCtx && soundOn) noiseSfx(0.05, 0.018, 'lowpass', 760, 0.8, pan, 1); }, 100);
+  }
+
+  // 滚球底噪：随桌面球速平滑增减
+  function updateRollSound() {
+    if (!rollGain || !audioCtx) return;
+    let target = 0;
+    if (soundOn && !SIM_MODE) {
+      let sum = 0;
+      for (const b of balls) {
+        if (b.potted) continue;
+        const sp = Math.hypot(b.vx, b.vy);
+        if (sp > 6) sum += Math.min(sp, 1200);
+      }
+      target = Math.min(0.042, sum * 0.000026);
+    }
+    rollGain.gain.setTargetAtTime(target, audioCtx.currentTime, 0.08);
+  }
+
+  function clickSound(impact, x) {
+    sfxBallHit(impact, x);
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && rollGain && audioCtx) {
+      rollGain.gain.setTargetAtTime(0, audioCtx.currentTime, 0.04);
+    }
+  });
 
   // ============================================================
   //  球对象
@@ -891,6 +1396,7 @@
     startCuePlacement();
     scoreP = _savedScoreP;
     scoreA = _savedScoreA;
+    if (typeof requestResize === 'function') requestResize();  // 面板高度可能变化，重新适配
   }
 
   function setupEightBall() {
@@ -1327,7 +1833,7 @@
       a.wz += (5 / 2) * P / R;
       b.wz += (5 / 2) * P / R;
     }
-    if (Math.abs(rvn) > 50) clickSound(Math.abs(rvn));
+    if (Math.abs(rvn) > 50) clickSound(Math.abs(rvn), (a.x + b.x) / 2);
   }
 
   function collideWalls(b) {
@@ -1371,7 +1877,7 @@
         const dv = -Math.sign(vct) * dvMag;
         b.vx += dv * tx; b.vy += dv * ty;
         b.wz -= (5 / 2) * dv / R;
-        if (Math.hypot(b.vx, b.vy) > 40) beep(150, 0.06, 0.06, 'sine');
+        if (Math.hypot(b.vx, b.vy) > 40) sfxRail(-vn, b.x);
       }
     }
   }
@@ -1402,7 +1908,7 @@
         const dv = -Math.sign(vct) * dvMag;
         b.vx += dv * tx; b.vy += dv * ty;
         b.wz -= (5 / 2) * dv / R;
-        if (-vn > 40) beep(150, 0.06, 0.06, 'sine');
+        if (-vn > 40) sfxRail(-vn, b.x);
       }
     }
   }
@@ -1454,6 +1960,7 @@
 
   function potBall(b) {
     if (b.potted) return;
+    const potSpeed = Math.hypot(b.vx, b.vy);
     b.potted = true;
     b.vx = 0; b.vy = 0;
     b.wx = 0; b.wy = 0; b.wz = 0;
@@ -1461,26 +1968,17 @@
     spawnParticles(b.x, b.y, b.color || '#fff');
     if (b.type === 'cue') {
       cuePottedThisShot = true;
-      beep(110, 0.22, 0.14, 'sine');
+      sfxPocket(b.x, potSpeed, true);
       return;
     }
     shotPotted++;
     pottedCount++;
     shotPottedBalls.push(b);
+    sfxPocket(b.x, potSpeed, false);
     if (mode === 'snooker') {
-      if (b.type === 'red') {
-        beep(540 + Math.random() * 100, 0.10, 0.12, 'sine');
-        setTimeout(() => beep(760, 0.10, 0.07, 'sine'), 60);
-      } else {
-        beep(640 + Math.random() * 100, 0.10, 0.12, 'sine');
-        setTimeout(() => beep(900, 0.12, 0.07, 'sine'), 60);
-      }
       if (b.type === 'color') {
         if (snookerTarget === 'red' || snookerTarget === 'color') pendingRespawns.push(b);
       }
-    } else {
-      beep(520 + Math.random() * 120, 0.10, 0.12, 'sine');
-      setTimeout(() => beep(760, 0.12, 0.07, 'sine'), 60);
     }
     if (aiLevel === 0) {
       let pts = 1;
@@ -1551,7 +2049,7 @@
   // ============================================================
   function resolveShot() {
     if (aiLevel === 0) {
-      if (cuePottedThisShot) ballInHandMode = 'kitchen';
+      if (cuePottedThisShot) { ballInHandMode = 'kitchen'; pendingBallInHand = true; }
       shotPotted = 0; cuePottedThisShot = false;
       shotFirstContact = null; shotPottedBalls = []; shotTargetBall = null;
       return;
@@ -1613,7 +2111,8 @@
       return;
     }
 
-    if (!groupsAssigned) {
+    // ★ 开球进球不分组：开球后球台保持「开放」，下一杆合法进球才定组
+    if (!groupsAssigned && !shotIsBreak && !foul) {
       const firstPotted = potted.find(b => b.num !== 8);
       if (firstPotted) {
         groupsAssigned = true;
@@ -1628,6 +2127,8 @@
     if (!foul && groupsAssigned) {
       const groupNow = isPlayer ? playerGroup : aiGroup;
       if (potted.some(b => b.type === groupNow && b.num !== 8)) keepTurn = true;
+    } else if (!foul && shotIsBreak && potted.some(b => b.num !== 8)) {
+      keepTurn = true;   // 开球有进球：继续击球，但仍不分球
     }
 
     if (foul) {
@@ -1828,7 +2329,8 @@
         opts.push({
           ballIdx: ti, target: t, pocket: p,
           angle: Math.atan2(cgy, cgx),
-          cosCut, cgl, dl, score: s
+          cosCut, cgl, dl, score: s,
+          cutDeg: Math.acos(Math.min(1, Math.max(-1, cosCut))) * 180 / Math.PI
         });
       }
     }
@@ -1837,19 +2339,30 @@
     return opts.slice(0, limit);
   }
 
+  //  ★★★ 走位质量：核心目标是「下一颗球的角度尽量小」
+  //  s 为负 = 走位后几乎无球可打；s 越大 = 下一颗球越直、越好打
   function positionQuality(cueX, cueY, ballsArr, isLegalTarget) {
     if (!isInsideTable(cueX, cueY, R + 1)) return -100;
 
-    const opts = getPottingOptions(cueX, cueY, ballsArr, isLegalTarget, 8);
-    if (opts.length === 0) return 0;
+    const opts = getPottingOptions(cueX, cueY, ballsArr, isLegalTarget, 10);
+    if (opts.length === 0) return -2.4;   // 打完这颗后没球可打，重罚
+
+    const play = [];
+    const targetBalls = new Set();
+    for (const o of opts) {
+      // 角度越接近直线越好：cos^3 让 40° 以上的切球迅速掉分
+      const cutCos = (typeof o.cosCut === 'number') ? o.cosCut : 0;
+      const straight = Math.pow(cutCos, 3.0);
+      // 母球离目标球近一点，下一杆更好控制
+      const shortCue = 1 - Math.min(1, o.cgl / 640);
+      play.push(o.score * 0.45 + straight * 3.1 + shortCue * 0.35);
+      targetBalls.add(o.ballIdx);
+    }
+    play.sort((a, b) => b - a);
 
     let s = 0;
-    for (let i = 0; i < opts.length; i++) {
-      s += opts[i].score * Math.pow(0.65, i);
-    }
-
-    const uniqueBalls = new Set(opts.map(o => o.ballIdx)).size;
-    s += uniqueBalls * 0.35;
+    for (let i = 0; i < play.length; i++) s += play[i] * Math.pow(0.5, i);
+    s += targetBalls.size * 0.25;   // 有多条路可打，容错更高
 
     const b = table.bounds;
     const mg = 2.8 * R;
@@ -1861,7 +2374,42 @@
       if (d < R * 4) { s -= 1.5; break; }
     }
 
-    return s;
+    return isFinite(s) ? s : -1;
+  }
+
+  //  模拟结果（这颗球已打完）之后，自己下一杆的合法目标
+  function makeIsLegalTargetAfter(ballsArr, pottedList) {
+    pottedList = pottedList || [];
+    if (mode === 'eight') {
+      if (!groupsAssigned) return (t) => t.type !== 'cue' && t.num !== 8;
+      const left = ballsArr.filter(b => !b.potted && b.type === aiGroup && b.num !== 8).length;
+      if (left === 0) return (t) => t.num === 8;
+      return (t) => t.type === aiGroup && t.num !== 8;
+    }
+    if (mode === 'snooker') {
+      const pottedRed = pottedList.some(b => b.type === 'red');
+      const pottedColor = pottedList.some(b => b.type === 'color');
+      const redsLeft = ballsArr.some(b => !b.potted && b.type === 'red');
+      if (pottedRed) return (t) => t.type === 'color';
+      if (pottedColor) return redsLeft ? (t) => t.type === 'red' : (t) => t.type === 'color';
+      if (snookerTarget === 'red') return (t) => t.type === 'red';
+      if (snookerTarget === 'color') return (t) => t.type === 'color';
+      return (t) => t.type === 'color' && t.points === snookerTarget;
+    }
+    if (mode === 'nine') {
+      let low = null;
+      for (const b of ballsArr) {
+        if (b.potted || b.type === 'cue') continue;
+        if (!low || b.num < low.num) low = b;
+      }
+      return low ? (t) => t.num === low.num : () => false;
+    }
+    return () => true;
+  }
+
+  function positionQualityAfter(result, isLegalTarget) {
+    const legal = makeIsLegalTargetAfter(result.balls, result.potted);
+    return positionQuality(result.cueBall.x, result.cueBall.y, result.balls, legal);
   }
 
   function generateCandidatesFromState(ballsArr, cueBallState, isLegalTarget) {
@@ -1995,8 +2543,10 @@
   // ============================================================
   //  ★★★ 主搜索（异步分帧 + 连续优化）
   // ============================================================
-  async function aiSearchBest(candidates, isLegalTarget, startTurn) {
-    const startTime = performance.now();
+  //  走位权重：进球基础分约 1300，走位分最高约 ±2500，让“下一颗角度小”真正影响选杆
+  const POS_W = 600;
+
+  async function aiSearchBest(candidates, isLegalTarget, startTurn, light) {
     const nBalls = balls.filter(b => !b.potted).length;
 
     let topN, powerLevels, spins;
@@ -2009,30 +2559,45 @@
       powerLevels = [0.20, 0.35, 0.55, 0.78];
       spins = [{ x: 0, y: 0 }, { x: 0, y: -0.5 }];
     } else if (nBalls > 10) {
-      topN = 3;
+      topN = 4;
       powerLevels = [0.18, 0.28, 0.42, 0.60, 0.82];
       spins = [{ x: 0, y: 0 }, { x: 0, y: -0.5 }, { x: 0, y: 0.5 }];
     } else {
-      topN = 3;
+      topN = 5;
       powerLevels = [0.15, 0.22, 0.32, 0.45, 0.60, 0.78, 0.92];
       spins = [{ x: 0, y: 0 }, { x: 0, y: -0.6 }, { x: 0, y: 0.6 }];
     }
-    topN = Math.min(topN, candidates.length);
+    if (light) {
+      topN = Math.min(topN, 3);
+      powerLevels = powerLevels.filter((p, i) => i % 2 === 0);
+    }
+
+    // 路线多样化：同一颗球最多取两个袋口，这样能比较「不同球 / 不同袋口」打完之后的停位
+    const routes = [];
+    const perBall = new Map();
+    for (const c of candidates) {
+      const used = perBall.get(c.ballIdx) || 0;
+      if (used >= 2) continue;
+      perBall.set(c.ballIdx, used + 1);
+      routes.push(c);
+      if (routes.length >= topN) break;
+    }
+    if (routes.length === 0) return null;
 
     const layer = [];
     let lastYield = performance.now();
 
-    for (let ci = 0; ci < topN; ci++) {
-      const c = candidates[ci];
+    for (const c of routes) {
       for (const pw of powerLevels) {
         for (const sp of spins) {
           if (turn !== startTurn) return null;
           const r = simulateShot(c.angle, pw, sp.x, sp.y);
           if (!r) continue;
           const sc = evaluateSimulation(r, c.ballIdx, isLegalTarget);
+          if (!isFinite(sc)) continue;
           layer.push({
             result: r, angle: c.angle, power: pw,
-            spinX: sp.x, spinY: sp.y, score: sc,
+            spinX: sp.x, spinY: sp.y, score: sc, pot: (sc >= 500 && sc < 1e5),
             ballIdx: c.ballIdx, cgl: c.cgl
           });
           if (performance.now() - lastYield > 12) {
@@ -2045,24 +2610,27 @@
 
     if (layer.length === 0) return null;
 
+    // 走位分：按模拟后的局面重新判定合法目标，再看「下一颗球的切角」正不正。
+    // 这里只加在「确实能进球」的节点上，且不影响它算不算进球（pot 单独标记，
+    // 否则走位分太低会把本来能进的球判成没球可打）
     for (const node of layer) {
-      if (node.score >= 500 && node.score < 1e5) {
-        const pq = positionQuality(node.result.cueBall.x, node.result.cueBall.y,
-                                    node.result.balls, isLegalTarget);
-        node.score += pq * 350;
-      }
+      if (!node.pot) continue;
+      const pq = positionQualityAfter(node.result, isLegalTarget);
+      if (!isFinite(pq)) continue;
+      node.score += pq * POS_W;
     }
 
     layer.sort((a, b) => b.score - a.score);
 
     const best = layer[0];
+    if (!isFinite(best.score)) return null;
 
-    if (best.score > 1e5) {
+    if (best.pot && best.score > 1e5) {
       return { angle: best.angle, power: best.power, spinX: best.spinX, spinY: best.spinY };
     }
 
-    if (best.score >= 500) {
-      const opt = await localOptimize(best, isLegalTarget, best.ballIdx, startTurn);
+    if (best.pot) {
+      const opt = await localOptimize(best, isLegalTarget, best.ballIdx, startTurn, light);
       if (opt) return opt;
       return { angle: best.angle, power: best.power, spinX: best.spinX, spinY: best.spinY };
     }
@@ -2070,31 +2638,39 @@
     return null;
   }
 
-  async function localOptimize(best, isLegalTarget, ballIdx, startTurn) {
+  async function localOptimize(best, isLegalTarget, ballIdx, startTurn, light) {
     let angle = best.angle, power = best.power;
+    let spinX = best.spinX, spinY = best.spinY;
     let score = best.score;
     let lastYield = performance.now();
 
-    for (let iter = 0; iter < 4; iter++) {
-      let improved = false;
-      const neighbors = [
-        [0.008, 0], [-0.008, 0], [0, 0.04], [0, -0.04],
-        [0.006, 0.025], [-0.006, 0.025]
-      ];
+    // 邻域里同时微调角度、力量、杆法高低（跟杆/缩杆是控制下一颗角度的主要手段）
+    const neighbors = [
+      [0.010, 0, 0, 0], [-0.010, 0, 0, 0],
+      [0, 0.045, 0, 0], [0, -0.045, 0, 0],
+      [0, 0, 0, 0.22], [0, 0, 0, -0.22]
+    ];
 
-      for (const [da, dp] of neighbors) {
+    for (let iter = 0; iter < 3; iter++) {
+      let improved = false;
+
+      for (const [da, dp, dsx, dsy] of neighbors) {
         if (turn !== startTurn) return null;
         const na = angle + da;
         const npw = Math.max(0.05, Math.min(1, power + dp));
-        const r = simulateShot(na, npw, best.spinX, best.spinY);
+        const nsx = spinX + dsx;
+        const nsy = Math.max(-1, Math.min(1, spinY + dsy));
+        const r = simulateShot(na, npw, nsx, nsy);
         if (!r) continue;
         let sc = evaluateSimulation(r, ballIdx, isLegalTarget);
-        if (sc >= 500 && sc < 1e5) {
-          const pq = positionQuality(r.cueBall.x, r.cueBall.y, r.balls, isLegalTarget);
-          sc += pq * 350;
-        }
+        if (!isFinite(sc)) continue;
+        if (!(sc >= 500 && sc < 1e5)) continue;
+        const pq = positionQualityAfter(r, isLegalTarget);
+        if (!isFinite(pq)) continue;
+        sc += pq * POS_W;
+        if (!isFinite(sc)) continue;
         if (sc > score + 20) {
-          angle = na; power = npw; score = sc;
+          angle = na; power = npw; spinX = nsx; spinY = nsy; score = sc;
           improved = true;
         }
         if (performance.now() - lastYield > 12) {
@@ -2105,7 +2681,7 @@
       if (!improved) break;
     }
 
-    return { angle, power, spinX: best.spinX, spinY: best.spinY };
+    return { angle, power, spinX, spinY };
   }
 
   // ============================================================
@@ -2275,6 +2851,11 @@
     const cfg = AI_LEVELS[aiLevel];
     if (!cfg) return null;
 
+    // 开球：正常开球，别开局就缩杆打安全球
+    if (isBreakShot && (mode === 'eight' || mode === 'nine')) {
+      return aiFallbackShot(cfg, makeIsLegalTarget());
+    }
+
     const startTurn = turn;
     const isLegalTarget = makeIsLegalTarget();
     const candidates = generateCandidatesFromState(balls, cueBall, isLegalTarget);
@@ -2287,19 +2868,38 @@
       return aiFallbackShot(cfg, isLegalTarget);
     }
 
-    if (aiLevel >= 5 && cfg.sim) {
-      const choice = await aiSearchBest(candidates, isLegalTarget, startTurn);
+    if (cfg.sim) {
+      const choice = await aiSearchBest(candidates, isLegalTarget, startTurn, cfg.sim === 'light');
       if (turn !== startTurn) return null;
-      if (choice) return choice;
-      const def = aiDefensiveShot(isLegalTarget);
-      if (def) return def;
-      return aiFallbackShot(cfg, isLegalTarget);
+      if (choice) {
+        // 保留各等级自身的准度，只让「选哪颗球、走什么位」变聪明
+        if (cfg.angleErr > 0) {
+          choice.angle += (Math.random() + Math.random() - 1) * cfg.angleErr;
+        }
+        if (cfg.powerErr > 0) {
+          choice.power = Math.max(0.12, Math.min(0.98,
+            choice.power * (1 + (Math.random() - 0.5) * cfg.powerErr * 2)));
+        }
+        return choice;
+      }
+      if (aiLevel >= 5 && candidates[0].cosCut < 0.40) {
+        // 唯一能进的路线角度太薄（>66°），硬打容易漏球送机会，改打安全球
+        const def = aiDefensiveShot(isLegalTarget);
+        if (def) return def;
+      }
+      // 搜索没找到理想杆：与其乱碰，不如按最好的进球路线正经打一杆
+      const pick = candidates[0];
+      const fbErr = (Math.random() + Math.random() - 1) * (cfg.angleErr || 0.02);
+      const need = pick.cgl * 0.6 + pick.dl * 0.5;
+      let fbPw = 0.16 + need / 1200;
+      fbPw *= (1 + (Math.random() - 0.5) * (cfg.powerErr || 0) * 2);
+      fbPw = Math.max(0.14, Math.min(0.92, fbPw));
+      return { angle: pick.angle + fbErr, power: fbPw, spinX: 0, spinY: 0 };
     }
-
-    const pick = candidates[0];
     const err = (Math.random() + Math.random() - 1) * cfg.angleErr;
-    const angle = pick.angle + err;
-    const need = pick.cgl * 0.6 + pick.dl * 0.5;
+    const pick0 = candidates[0];
+    const angle = pick0.angle + err;
+    const need = pick0.cgl * 0.6 + pick0.dl * 0.5;
     let pw = 0.16 + need / 1200;
     pw *= (1 + (Math.random() - 0.5) * cfg.powerErr * 2);
     pw = Math.max(0.14, Math.min(0.92, pw));
@@ -2401,10 +3001,45 @@
   // ============================================================
   function getMouse(e) {
     const rect = canvas.getBoundingClientRect();
-    return {
-      x: (e.clientX - rect.left) * (W / rect.width),
-      y: (e.clientY - rect.top) * (H / rect.height)
-    };
+    const sx = (e.clientX - rect.left - view.ox) / view.scale;
+    const sy = (e.clientY - rect.top - view.oy) / view.scale;
+    if (cam3.on) {
+      const p = screenToTable(sx, sy, 0);
+      if (p) return p;
+    }
+    return { x: sx, y: sy };
+  }
+
+  function pointInScene(clientX, clientY) {
+    const rect = canvas.getBoundingClientRect();
+    const x = clientX - rect.left, y = clientY - rect.top;
+    return x >= view.ox - 2 && x <= view.ox + view.rect.width + 2 &&
+           y >= view.oy - 2 && y <= view.oy + view.rect.height + 2;
+  }
+
+  // 粗略判断世界坐标是否落在球台附近（挡住 HUD / 墙面的误点）
+  function pointNearTable(x, y) {
+    if (!table) return false;
+    if (table.isPolygon) {
+      const p = table.polygon;
+      return Math.hypot(x - p.cx, y - p.cy) < p.rad + 140;
+    }
+    const b = table.bounds;
+    return x > b.left - 140 && x < b.right + 140 && y > b.top - 140 && y < b.bottom + 140;
+  }
+
+  // 第一人称点球瞄准：按屏幕距离选最近的球，避免按球的画面位置反投影到球后面的台布
+  function pickBallAtScreen(sx, sy) {
+    let best = null, bestD = Infinity;
+    for (const b of balls) {
+      if (b.potted || b.type === 'cue') continue;
+      const q = projectPoint(b.x, b.y, R);
+      if (!q) continue;
+      const d = Math.hypot(sx - q.x, sy - q.y);
+      const rad = Math.max(8, q.s * R * 1.25);
+      if (d <= rad && d < bestD) { bestD = d; best = b; }
+    }
+    return best;
   }
 
   function canShoot() {
@@ -2413,14 +3048,93 @@
 
   function cancelCharge() {
     if (!charging) return false;
-    charging = false; power = 0;
+    charging = false; power = 0; chargingMode = 'auto';
+    fpCanvasCharge = false;
     beep(240, 0.06, 0.07, 'sine');
     return true;
   }
 
+  let aimPointerId = null;
+  let fpLeftDrag = null;
+
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // 触屏：按住球台只负责瞄准（力量交给右侧力量条）；鼠标：保留按住蓄力
   canvas.addEventListener('pointermove', (e) => {
+    // 第一人称：左键拖动直接瞄准（按下瞬间点球仍可快速对准）
+    if (fpLeftDrag && e.pointerId === fpLeftDrag.id && e.pointerType === 'mouse') {
+      const dx = e.clientX - fpLeftDrag.x;
+      const dy = e.clientY - fpLeftDrag.y;
+      if (!fpLeftDrag.moved && Math.hypot(dx, dy) > 4) {
+        fpLeftDrag.moved = true;
+        if (charging) {
+          charging = false; power = 0; fpCanvasCharge = false;
+          syncPowerBar();
+        }
+      }
+      if (fpLeftDrag.moved) {
+        fpLeftDrag.x = e.clientX;
+        fpLeftDrag.y = e.clientY;
+        if (!cam3.frozen && isPlayerTurn() && !placingCue) {
+          aimAngle += dx * 0.005;
+          cam3.fpYaw = aimAngle;
+          cam3.fpPitch = camClamp(cam3.fpPitch + dy * 0.0035, FP_PITCH_MIN, FP_PITCH_MAX);
+        }
+        return;
+      }
+    }
+    // 3D：第一人称拖动转向；放置模式拖动旋转镜头
+    if (camDrag && e.pointerId === camDrag.id) {
+      const dx = e.clientX - camDrag.x, dy = e.clientY - camDrag.y;
+      camDrag.x = e.clientX;
+      camDrag.y = e.clientY;
+      if (e.pointerType === 'touch' && touchPts.has(e.pointerId)) {
+        touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      }
+      if (cam3.mode === 'fp') {
+        if (!cam3.frozen && isPlayerTurn() && !placingCue) {
+          aimAngle += dx * 0.005;
+          cam3.fpYaw = aimAngle;
+          cam3.fpPitch = camClamp(cam3.fpPitch + dy * 0.0035, FP_PITCH_MIN, FP_PITCH_MAX);
+        }
+      } else {
+        cam3.yaw -= dx * 0.006;
+        cam3.pitch = camClamp(cam3.pitch - dy * 0.0045, PLACE_PITCH_MIN, PLACE_PITCH_MAX);
+      }
+      return;
+    }
+    // 3D：双指手势（第一人称缩放视野；放置模式旋转/缩放）
+    if (cam3.on && e.pointerType === 'touch') {
+      if (touchPts.has(e.pointerId)) touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (camGesture && touchPts.size >= 2) {
+        const arr = [...touchPts.values()];
+        const mx = (arr[0].x + arr[1].x) / 2, my = (arr[0].y + arr[1].y) / 2;
+        const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+        if (cam3.mode === 'fp') {
+          if (camGesture.dist > 20) {
+            cam3.fpFov = camClamp(cam3.fpFov * (camGesture.dist / Math.max(20, d)), FP_FOV_MIN, FP_FOV_MAX);
+          }
+          camGesture.dist = d;
+          camGesture.mx = mx;
+          camGesture.my = my;
+          return;
+        }
+        cam3.yaw -= (mx - camGesture.mx) * 0.006;
+        cam3.pitch = camClamp(cam3.pitch - (my - camGesture.my) * 0.0045, PLACE_PITCH_MIN, PLACE_PITCH_MAX);
+        if (camGesture.dist > 20) {
+          cam3.autoFit = false;
+          cam3.dist = camClamp(cam3.dist * (camGesture.dist / Math.max(20, d)), PLACE_DIST_MIN, PLACE_DIST_MAX);
+        }
+        camGesture.mx = mx;
+        camGesture.my = my;
+        camGesture.dist = d;
+        return;
+      }
+      if (touchBlock) return;
+    }
+    if (cam3.on && cam3.mode === 'fp') return;   // 第一人称不做屏幕点瞄准
+    if (e.pointerType === 'touch' && aimPointerId !== null && e.pointerId !== aimPointerId) return;
+    if (!pointInScene(e.clientX, e.clientY)) return;
     mouse = getMouse(e);
     if (placingCue) {
       if (!isPlayerTurn()) return;
@@ -2428,17 +3142,51 @@
       return;
     }
     if (!isPlayerTurn()) return;
-    if (!charging && canShoot()) {
+    if (charging && chargingMode === 'auto') return;
+    if (canShoot()) {
       const d = Math.hypot(mouse.x - cueBall.x, mouse.y - cueBall.y);
       if (d > R * 0.8) aimAngle = Math.atan2(mouse.y - cueBall.y, mouse.x - cueBall.x);
     }
   });
 
-    canvas.addEventListener('pointerdown', (e) => {
-    if (e.button === 2) { e.preventDefault(); return; }
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button === 2) {
+      e.preventDefault();
+      if (cam3.on && e.pointerType === 'mouse') startCamDrag(e);
+      return;
+    }
+    if (cam3.on && e.pointerType === 'mouse' && (e.altKey || e.button === 1)) {
+      e.preventDefault();
+      startCamDrag(e);
+      return;
+    }
+    // 3D 触屏：第二根手指落下 → 双指手势，取消单指转向/蓄力
+    if (cam3.on && e.pointerType === 'touch') {
+      touchPts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (touchPts.size >= 2) {
+        const arr = [...touchPts.values()];
+        camGesture = {
+          dist: Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y),
+          mx: (arr[0].x + arr[1].x) / 2,
+          my: (arr[0].y + arr[1].y) / 2
+        };
+        camDrag = null;
+        aimPointerId = null;
+        charging = false; chargingMode = 'auto'; power = 0;
+        syncPowerBar();
+        touchBlock = true;
+        e.preventDefault();
+        return;
+      }
+      if (touchBlock) { e.preventDefault(); return; }
+    }
     e.preventDefault();
     ensureAudio();
+    if (!pointInScene(e.clientX, e.clientY)) return;
     mouse = getMouse(e);
+    if (e.pointerType === 'touch') {
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    }
     if (placingCue) {                       // ← 放置母球优先处理
       if (turn !== 'player') return;
       updateCuePlacementPreview(mouse.x, mouse.y);
@@ -2446,13 +3194,77 @@
     }
     if (!isPlayerTurn()) return;
     if (!canShoot()) return;
+
+    if (cam3.on && cam3.mode === 'fp') {
+      if (camDrag) return;
+      if (e.pointerType === 'touch') {
+        // 触屏：单指拖动转向，力量交给右侧力量条
+        startCamDrag(e);
+        return;
+      }
+      // 鼠标：点球优先按球心瞄准；否则按台面反投影对准。
+      // 没点中球台时只进入拖动瞄准，不蓄力、不误出杆。
+      const rect = canvas.getBoundingClientRect();
+      const sx = (e.clientX - rect.left - view.ox) / view.scale;
+      const sy = (e.clientY - rect.top - view.oy) / view.scale;
+      fpLeftDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      let aimed = false;
+      const picked = pickBallAtScreen(sx, sy);
+      if (picked) {
+        aimAngle = Math.atan2(picked.y - cueBall.y, picked.x - cueBall.x);
+        cam3.fpYaw = aimAngle;
+        aimed = true;
+      } else {
+        const tp = screenToTable(sx, sy, 0);
+        if (tp && pointNearTable(tp.x, tp.y)) {
+          const d = Math.hypot(tp.x - cueBall.x, tp.y - cueBall.y);
+          if (d > R * 1.2) {
+            aimAngle = Math.atan2(tp.y - cueBall.y, tp.x - cueBall.x);
+            cam3.fpYaw = aimAngle;
+            aimed = true;
+          }
+        }
+      }
+      if (!aimed) return;
+      hideHint();
+      fpCanvasCharge = true;
+      charging = true; chargingMode = 'auto';
+      power = 0;
+      chargeStart = performance.now();
+      return;
+    }
+
     const d = Math.hypot(mouse.x - cueBall.x, mouse.y - cueBall.y);
     if (d > R * 0.8) aimAngle = Math.atan2(mouse.y - cueBall.y, mouse.x - cueBall.x);
-    charging = true; power = 0;
+    hideHint();
+    if (e.pointerType === 'touch') {       // 触屏：只瞄准，蓄力交给力量条
+      aimPointerId = e.pointerId;
+      return;
+    }
+    fpCanvasCharge = false;
+    charging = true; chargingMode = 'auto';
+    power = 0;
     chargeStart = performance.now();
   });
 
   window.addEventListener('pointerup', (e) => {
+    endCamDrag(e);
+    if (fpLeftDrag && e.pointerId === fpLeftDrag.id) {
+      const moved = fpLeftDrag.moved;
+      fpLeftDrag = null;
+      if (moved) {
+        charging = false; power = 0; fpCanvasCharge = false;
+        syncPowerBar();
+        return;
+      }
+    }
+    if (cam3.on && e.pointerType === 'touch') {
+      touchPts.delete(e.pointerId);
+      if (touchPts.size < 2) camGesture = null;
+      if (touchPts.size === 0) touchBlock = false;
+    }
+    if (aimPointerId !== null && e.pointerId === aimPointerId) aimPointerId = null;
     if (e.button === 2) return;
     if (placingCue) {
       if (!isPlayerTurn()) return;
@@ -2460,12 +3272,22 @@
         cueBall.vx = 0; cueBall.vy = 0;
         cueBall.wx = 0; cueBall.wy = 0; cueBall.wz = 0;
         placingCue = false;
+        hideHint();
         beep(520, 0.08, 0.10, 'sine');
       }
       return;
     }
-    if (!charging) return;
+    if (!charging || chargingMode !== 'auto') return;
+    const wasFpCanvas = fpCanvasCharge;
+    const held = performance.now() - chargeStart;
     charging = false;
+    fpCanvasCharge = false;
+    if (wasFpCanvas && held < 220) {
+      // 第一人称鼠标点击只用来瞄准：快速点一下不误出杆
+      power = 0;
+      syncPowerBar();
+      return;
+    }
     if (power > 0.04 && canShoot() && isPlayerTurn()) {
       shoot(power);
       shotInProgress = true;
@@ -2473,18 +3295,42 @@
     power = 0;
   });
 
-  window.addEventListener('pointercancel', () => {
+  window.addEventListener('pointercancel', (e) => {
+    endCamDrag(e);
+    fpLeftDrag = null;
+    if (cam3.on && e.pointerType === 'touch') {
+      touchPts.delete(e.pointerId);
+      if (touchPts.size < 2) camGesture = null;
+      if (touchPts.size === 0) touchBlock = false;
+    }
+    if (aimPointerId !== null && e.pointerId === aimPointerId) aimPointerId = null;
     if (placingCue) return;
-    charging = false; power = 0;
+    charging = false; power = 0; chargingMode = 'auto';
+    fpCanvasCharge = false;
   });
 
   window.addEventListener('keydown', (e) => {
     if (e.key === 'r' || e.key === 'R') newGame();
     if (e.key === 'm' || e.key === 'M') soundOn = !soundOn;
     if (e.key === 'Escape') cancelCharge();
+    if (cam3.on && cam3.mode === 'fp' && !placingCue && isPlayerTurn() && canShoot()) {
+      const tag = (e.target && e.target.tagName) || '';
+      if (!/INPUT|BUTTON|SELECT|TEXTAREA/.test(tag)) {
+        const fine = e.shiftKey ? 0.25 : 1;
+        let used = true;
+        if (e.key === 'ArrowLeft') aimAngle -= 0.014 * fine;
+        else if (e.key === 'ArrowRight') aimAngle += 0.014 * fine;
+        else if (e.key === 'ArrowUp') cam3.fpPitch = camClamp(cam3.fpPitch - 0.009 * fine, FP_PITCH_MIN, FP_PITCH_MAX);
+        else if (e.key === 'ArrowDown') cam3.fpPitch = camClamp(cam3.fpPitch + 0.009 * fine, FP_PITCH_MIN, FP_PITCH_MAX);
+        else used = false;
+        if (used) { cam3.fpYaw = aimAngle; e.preventDefault(); }
+      }
+    }
   });
 
   function shoot(p) {
+    hideHint();
+    shotMoveTime = 0;
     shotIsBreak = isBreakShot;
     isBreakShot = false;
     shotFirstContact = null;
@@ -2505,8 +3351,18 @@
     cueHitX = 0; cueHitY = 0;
     drawCueSpotSelector();
     shots++;
-    beep(170, 0.09, 0.16, 'square');
-    setTimeout(() => beep(110, 0.14, 0.10, 'sine'), 30);
+    sfxCueHit(p);
+
+    // 第一人称：出杆后把视点固定在击球位置，看球滚动
+    if (cam3.on && cam3.mode === 'fp') {
+      updateCamera();
+      cam3.frozen = true;
+      cam3.frozenEye.x = cam3.pos.x;
+      cam3.frozenEye.y = cam3.pos.y;
+      cam3.frozenEye.z = cam3.pos.z;
+      cam3.frozenYaw = cam3.fpYaw;
+      cam3.frozenPitch = cam3.fpPitch;
+    }
   }
 
   // ============================================================
@@ -2817,32 +3673,35 @@
     ctx.restore();
   }
 
-  function drawStripeBand(color, M, k) {
+  function drawStripeBand(color, M, k, step) {
+    // step：采样步长（逻辑像素），越小条纹边缘越平滑
+    const st = step || 1;
     const ax = M[0], ay = M[3], az = M[6];
     const threshold = k * R;
-    ctx.fillStyle = color;
-    const Rceil = Math.ceil(R);
-    for (let Y = -Rceil; Y < Rceil; Y++) {
-      const Yc = Y + 0.5;
-      const halfW = Math.sqrt(Math.max(0, R * R - Yc * Yc));
-      if (halfW < 0.5) continue;
-      const step = 1;
+    ctx.beginPath();
+    for (let Y = -R; Y < R; Y += st) {
+      const Yc = Y + st / 2;
+      const zz = R * R - Yc * Yc;
+      if (zz <= 0) continue;
+      const halfW = Math.sqrt(zz);
+      if (halfW < st * 0.5) continue;
       let start = null;
-      const segments = [];
-      for (let X = -halfW; X <= halfW + step * 0.5; X += step) {
-        const Xc = Math.min(X, halfW);
+      for (let X = -halfW; X <= halfW + st * 0.5; X += st) {
+        const Xc = X > halfW ? halfW : X;
         const z2 = R * R - Xc * Xc - Yc * Yc;
         const Z = z2 > 0 ? Math.sqrt(z2) : 0;
         const val = Xc * ax + Yc * ay + Z * az;
         const inside = Math.abs(val) < threshold;
         if (inside && start === null) start = Xc;
-        else if (!inside && start !== null) { segments.push([start, Xc]); start = null; }
+        else if (!inside && start !== null) {
+          ctx.rect(start, Y - st * 0.12, Math.max(st * 0.6, Xc - start), st * 1.24);
+          start = null;
+        }
       }
-      if (start !== null) segments.push([start, halfW]);
-      for (const [x0, x1] of segments) {
-        ctx.fillRect(x0, Y, Math.max(0.5, x1 - x0), 1);
-      }
+      if (start !== null) ctx.rect(start, Y - st * 0.12, Math.max(st * 0.6, halfW - start), st * 1.24);
     }
+    ctx.fillStyle = color;
+    ctx.fill();
   }
 
   function drawBallNumber(num, M) {
@@ -2885,12 +3744,14 @@
     ctx.fill();
   }
 
-  function drawBall(b) {
+  function drawBall(b, withShadow = true) {
     const x = b.x, y = b.y;
-    ctx.beginPath();
-    ctx.ellipse(x + 2.5, y + 3.5, R * 0.95, R * 0.85, 0, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,0.30)';
-    ctx.fill();
+    if (withShadow) {
+      ctx.beginPath();
+      ctx.ellipse(x + 2.5, y + 3.5, R * 0.95, R * 0.85, 0, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(0,0,0,0.30)';
+      ctx.fill();
+    }
     const M = quatToMatrix(b);
     ctx.save();
     ctx.translate(x, y);
@@ -2903,7 +3764,7 @@
     } else if (b.type === 'stripe') {
       ctx.fillStyle = '#f7f6f0';
       ctx.fillRect(-R, -R, 2 * R, 2 * R);
-      drawStripeBand(b.color, M, 0.6);
+      drawStripeBand(b.color, M, 0.6, 0.34);   // 细分采样，条纹边缘更平滑
     } else {
       ctx.fillStyle = b.color;
       ctx.fillRect(-R, -R, 2 * R, 2 * R);
@@ -3061,7 +3922,7 @@
     ctx.restore();
   }
 
-  // ★★★ 目标球图标行（位于蓄力条左侧）
+  // ★★★ 目标球图标行
   function drawTargetIcons() {
     if (aiLevel === 0) return;
     if (!table || !cueBall) return;
@@ -3073,18 +3934,19 @@
     const allActive = balls.filter(b => !b.potted && b.type !== 'cue');
     if (allActive.length > 0 && targets.length >= allActive.length) return;
 
-    const ICON_R = 10;
-    const GAP = 6;
+    const k = hudK();
+    const ICON_R = 10 * k;
+    const GAP = 6 * k;
     const MAX_SHOW = 7;
     const shown = targets.slice(0, MAX_SHOW);
     const more = targets.length - shown.length;
 
-    const bw = 280, bh = 16;
+    const bw = 280, bh = 16 * k;
     const bx = (W - bw) / 2;
-    const by = H - 30;
+    const by = H - 30 * k;
     const cyc = by + bh / 2;
 
-    const rightEdge = bx - 20;
+    const rightEdge = bx - 20 * k;
 
     // 组装条目
     const items = [];
@@ -3101,7 +3963,7 @@
 
     // 背景胶囊
     ctx.save();
-    roundRect(leftEdge - 10, cyc - ICON_R - 5, totalW + 20, ICON_R * 2 + 10, 999);
+    roundRect(leftEdge - 10 * k, cyc - ICON_R - 5 * k, totalW + 20 * k, ICON_R * 2 + 10 * k, 999);
     ctx.fillStyle = 'rgba(0,0,0,0.32)';
     ctx.fill();
     ctx.strokeStyle = 'rgba(255,255,255,0.10)';
@@ -3113,7 +3975,7 @@
     for (const it of items) {
       if (it.type === 'more') {
         ctx.save();
-        ctx.font = 'bold 12px system-ui, sans-serif';
+        ctx.font = `bold ${Math.round(12 * k)}px system-ui, sans-serif`;
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillStyle = 'rgba(255,255,255,0.70)';
@@ -3144,13 +4006,14 @@
     } else if (mode === 'snooker') {
       hint = valid ? '松开放置母球（D 区）' : 'D 区位置重叠';
     }
-    ctx.font = 'bold 13px system-ui, sans-serif';
+    const k = hudK();
+    ctx.font = `bold ${Math.round(13 * k)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = valid ? 'rgba(180,255,200,0.95)' : 'rgba(255,150,150,0.95)';
     ctx.shadowColor = 'rgba(0,0,0,0.8)';
     ctx.shadowBlur = 6;
-    ctx.fillText(hint, x, y - R - 18);
+    ctx.fillText(hint, x, y - R - 18 * k);
     ctx.restore();
   }
 
@@ -3169,8 +4032,40 @@
     return { t, px, py, wall: w };
   }
 
-  function drawAim() {
-    if (placingCue || clearPending || cueBall.potted || !allStopped()) return;
+  // ★ 瞄准时预测第一颗接触球：若先碰它会犯规，返回提示文案
+  function previewFoulReason(first) {
+    if (aiLevel === 0) return null;   // 练习模式：任意球都可击打，不判犯规
+    if (!first || first.type === 'cue') return null;
+    if (mode === 'eight') {
+      const isPlayer = (turn === 'player');
+      const myGroup = isPlayer ? playerGroup : aiGroup;
+      if (!groupsAssigned) return (first.num === 8) ? '犯规 · 不能先碰 8 号球' : null;
+      const left = balls.filter(b => !b.potted && b.type === myGroup && b.num !== 8).length;
+      if (left > 0) {
+        if (first.num === 8) return '犯规 · 己方球未清，不能先碰 8 号';
+        if (first.type !== myGroup) return myGroup === 'solid' ? '犯规 · 必须先碰全色球' : '犯规 · 必须先碰花色球';
+        return null;
+      }
+      return (first.num === 8) ? null : '犯规 · 必须先碰 8 号球';
+    }
+    if (mode === 'nine') {
+      const t = lowestNineBall();
+      return (t && first !== t) ? `犯规 · 必须先碰 ${t.num} 号球` : null;
+    }
+    if (mode === 'snooker') {
+      const t = snookerTarget;
+      if (t === 'red') return first.type === 'red' ? null : '犯规 · 必须先碰红球';
+      if (t === 'color') return first.type === 'color' ? null : '犯规 · 必须先碰彩球';
+      if (typeof t === 'number') {
+        return (first.type === 'color' && first.points === t) ? null
+          : `犯规 · 必须先碰 ${SNOOKER_COLOR_NAMES[t] || (t + ' 分彩球')}`;
+      }
+    }
+    return null;
+  }
+
+  function computeAimInfo() {
+    if (placingCue || clearPending || cueBall.potted || !allStopped()) return null;
     const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
     let dist = 3000;
     let hitBall = null, hitWall = null;
@@ -3195,11 +4090,20 @@
     const ex = cueBall.x + dx * dist;
     const ey = cueBall.y + dy * dist;
     const isAI = !isPlayerTurn();
+    const foulMsg = (!isAI && hitBall) ? previewFoulReason(hitBall) : null;
+    return { dx, dy, dist, hitBall, hitWall, ex, ey, isAI, foulMsg };
+  }
+
+  function drawAim() {
+    const info = computeAimInfo();
+    if (!info) return;
+    const { dx, dy, hitBall, hitWall, ex, ey, isAI, foulMsg } = info;
     ctx.save();
     ctx.setLineDash([9, 9]);
     ctx.lineDashOffset = -(performance.now() / 45) % 18;
-    ctx.strokeStyle = charging ? 'rgba(255,235,130,0.92)' :
-      (isAI ? 'rgba(150,215,255,0.80)' : 'rgba(255,255,255,0.68)');
+    ctx.strokeStyle = foulMsg ? 'rgba(255,96,96,0.95)' :
+      (charging ? 'rgba(255,235,130,0.92)' :
+        (isAI ? 'rgba(150,215,255,0.80)' : 'rgba(255,255,255,0.68)'));
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.moveTo(cueBall.x + dx * R, cueBall.y + dy * R);
@@ -3211,10 +4115,18 @@
       ctx.beginPath();
       ctx.arc(ex, ey, R, 0, Math.PI * 2);
       ctx.setLineDash([5, 5]);
-      ctx.strokeStyle = 'rgba(255,255,255,0.90)';
+      ctx.strokeStyle = foulMsg ? 'rgba(255,90,90,0.95)' : 'rgba(255,255,255,0.90)';
       ctx.lineWidth = 2;
       ctx.stroke();
       ctx.setLineDash([]);
+      if (foulMsg) {
+        // 目标球外圈红环：这一杆先碰它会犯规
+        ctx.beginPath();
+        ctx.arc(hitBall.x, hitBall.y, R + 5, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,80,80,0.88)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
       let nx = hitBall.x - ex, ny = hitBall.y - ey;
       const nl = Math.hypot(nx, ny) || 1;
       nx /= nl; ny /= nl;
@@ -3283,6 +4195,31 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
     }
+
+    // 犯规提示气泡（跟随预测的第一颗接触球）
+    if (foulMsg && hitBall) {
+      const K = hudK();
+      const fs = Math.round(14 * K);
+      const ph = Math.round(fs * 1.9), padX = Math.round(10 * K);
+      ctx.save();
+      ctx.font = `700 ${fs}px system-ui, -apple-system, "PingFang SC", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const tw = ctx.measureText(foulMsg).width;
+      let lx = hitBall.x;
+      let ly = hitBall.y - R - 16 * K - ph;
+      lx = Math.max(tw / 2 + padX + 6, Math.min(W - tw / 2 - padX - 6, lx));
+      ly = Math.max(6, Math.min(H - ph - 6, ly));
+      roundRect(lx - tw / 2 - padX, ly, tw + padX * 2, ph, ph / 2);
+      ctx.fillStyle = 'rgba(196,32,44,0.94)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,150,150,0.55)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = '#fff';
+      ctx.fillText(foulMsg, lx, ly + ph / 2 + 0.5);
+      ctx.restore();
+    }
   }
 
   function drawCueStick() {
@@ -3329,6 +4266,7 @@
 
   // ★★★ 该击打的球提示文案
   function shotTargetLabel(who) {
+    if (aiLevel === 0) return { text: '练习模式 · 任意球', color: '#9fe8b8' };
     if (mode === 'eight') {
       if (!groupsAssigned) return { text: '目标：任意非 8 号球', color: '#ffd76a' };
       const grp = (who === 'player') ? playerGroup : aiGroup;
@@ -3355,61 +4293,79 @@
     return null;
   }
 
+  function hudK() {
+    // 手机小屏时把 HUD 放大，保证物理字号可读
+    return Math.min(1.5, Math.max(1, 0.96 / (view.scale || 1)));
+  }
+
   function drawHUD() {
-    const hx = 18, hy = 22;
+    const K = hudK();
+    const hx = 18 * K, hy = 22 * K;
     ctx.save();
     ctx.textAlign = 'left';
     ctx.textBaseline = 'middle';
     ctx.shadowColor = 'rgba(0,0,0,0.7)';
     ctx.shadowBlur = 8;
-    ctx.font = 'bold 16px system-ui, sans-serif';
+    ctx.font = `bold ${Math.round(16 * K)}px system-ui, sans-serif`;
     ctx.fillStyle = 'rgba(255,255,255,0.82)';
     ctx.fillText(`杆数  ${shots}`, hx, hy);
 
     if (mode === 'eight') {
       const left = 15 - pottedCount;
       ctx.fillStyle = left > 0 ? 'rgba(255,255,255,0.82)' : '#7dffa8';
-      ctx.fillText(`剩余  ${Math.max(0, left)} / 15`, hx, hy + 24);
+      ctx.fillText(`剩余  ${Math.max(0, left)} / 15`, hx, hy + 24 * K);
     } else if (mode === 'nine') {
       const left = balls.filter(b => b.type !== 'cue' && !b.potted).length;
       ctx.fillStyle = left > 0 ? 'rgba(255,255,255,0.82)' : '#7dffa8';
-      ctx.fillText(`剩余  ${left} / 9`, hx, hy + 24);
-      const t = lowestNineBall();
-      ctx.fillStyle = '#ffd76a';
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.fillText(`目标  ${t ? (t.num + ' 号球') : '—'}`, hx, hy + 46);
+      ctx.fillText(`剩余  ${left} / 9`, hx, hy + 24 * K);
+      if (aiLevel > 0) {
+        const t = lowestNineBall();
+        ctx.fillStyle = '#ffd76a';
+        ctx.font = `bold ${Math.round(14 * K)}px system-ui, sans-serif`;
+        ctx.fillText(`目标  ${t ? (t.num + ' 号球') : '—'}`, hx, hy + 46 * K);
+      }
     } else if (mode === 'crazy' || mode === 'polygon') {
       const left = totalBalls - pottedCount;
       ctx.fillStyle = left > 0 ? 'rgba(255,255,255,0.82)' : '#7dffa8';
-      ctx.fillText(`剩余  ${Math.max(0, left)} / ${totalBalls}`, hx, hy + 24);
+      ctx.fillText(`剩余  ${Math.max(0, left)} / ${totalBalls}`, hx, hy + 24 * K);
       if (mode === 'polygon') {
         ctx.fillStyle = 'rgba(255,255,255,0.55)';
-        ctx.font = 'bold 13px system-ui, sans-serif';
-        ctx.fillText(`正 ${table.polygon.sides} 边形`, hx, hy + 46);
+        ctx.font = `bold ${Math.round(13 * K)}px system-ui, sans-serif`;
+        ctx.fillText(`正 ${table.polygon.sides} 边形`, hx, hy + 46 * K);
       }
     } else {
       const redsLeft = balls.filter(b => b.type === 'red' && !b.potted).length;
       ctx.fillStyle = 'rgba(255,255,255,0.82)';
-      ctx.fillText(`红球  ${redsLeft}`, hx, hy + 24);
-      let tName;
-      if (snookerTarget === 'red') tName = '红球';
-      else if (snookerTarget === 'color') tName = '任意彩球';
-      else tName = SNOOKER_COLOR_NAMES[snookerTarget] || '—';
-      ctx.fillStyle = '#ffd76a';
-      ctx.font = 'bold 14px system-ui, sans-serif';
-      ctx.fillText(`目标  ${tName}`, hx, hy + 46);
+      ctx.fillText(`红球  ${redsLeft}`, hx, hy + 24 * K);
+      if (aiLevel > 0) {
+        let tName;
+        if (snookerTarget === 'red') tName = '红球';
+        else if (snookerTarget === 'color') tName = '任意彩球';
+        else tName = SNOOKER_COLOR_NAMES[snookerTarget] || '—';
+        ctx.fillStyle = '#ffd76a';
+        ctx.font = `bold ${Math.round(14 * K)}px system-ui, sans-serif`;
+        ctx.fillText(`目标  ${tName}`, hx, hy + 46 * K);
+      }
+    }
+
+    // ★ 练习模式（AI 关闭）：任意球都可击打
+    if (aiLevel === 0) {
+      ctx.fillStyle = '#9fe8b8';
+      ctx.font = `bold ${Math.round(13 * K)}px system-ui, sans-serif`;
+      const py = hy + (mode === 'polygon' ? 68 : 46) * K;
+      ctx.fillText('练习模式 · 任意球', hx, py);
     }
 
     if (aiLevel > 0) {
-      const rx = W - 18;
+      const rx = W - 18 * K;
       ctx.textAlign = 'right';
 
       // ★ 累计比分
-      ctx.font = 'bold 17px system-ui, sans-serif';
+      ctx.font = `bold ${Math.round(17 * K)}px system-ui, sans-serif`;
       ctx.fillStyle = turn === 'player' ? '#8dffb0' : 'rgba(255,255,255,0.52)';
-      ctx.fillText(`你 ${scoreP}`, rx - 96, hy);
+      ctx.fillText(`你 ${scoreP}`, rx - 96 * K, hy);
       ctx.fillStyle = 'rgba(255,255,255,0.28)';
-      ctx.fillText(':', rx - 62, hy);
+      ctx.fillText(':', rx - 62 * K, hy);
       ctx.fillStyle = turn === 'ai' ? '#8fd8ff' : 'rgba(255,255,255,0.52)';
       ctx.fillText(`AI ${scoreA}`, rx, hy);
 
@@ -3422,41 +4378,23 @@
           : (placingCue ? `AI Lv${aiLevel} 放置母球…` : `AI Lv${aiLevel} 出杆`);
       } else {
         col = 'rgba(150,255,190,0.95)';
-        txt = placingCue ? '放置母球 · 点击拖动 · 松开确认' : '你的回合 · 按住蓄力';
+        txt = placingCue
+          ? (isTouchMode() ? '拖动放置母球 · 松开确认' : '放置母球 · 点击拖动 · 松开确认')
+          : (isTouchMode() ? '你的回合 · 拖力量条蓄力' : '你的回合 · 按住蓄力');
       }
-      ctx.font = 'bold 12px system-ui, sans-serif';
+      ctx.font = `bold ${Math.round(12 * K)}px system-ui, sans-serif`;
       ctx.fillStyle = col;
-      ctx.fillText(txt, rx, hy + 22);
+      ctx.fillText(txt, rx, hy + 22 * K);
 
       // ★ 该击打的球
       const ti = shotTargetLabel(turn === 'player' ? 'player' : 'ai');
       if (ti) {
-        ctx.font = 'bold 13px system-ui, sans-serif';
+        ctx.font = `bold ${Math.round(13 * K)}px system-ui, sans-serif`;
         ctx.fillStyle = ti.color;
-        ctx.fillText(ti.text, rx, hy + 44);
+        ctx.fillText(ti.text, rx, hy + 44 * K);
       }
     }
     ctx.restore();
-
-    if (charging) {
-      const bw = 280, bh = 16;
-      const bx = (W - bw) / 2, by = H - 30;
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,0.6)';
-      ctx.shadowBlur = 12;
-      roundRect(bx, by, bw, bh, 8);
-      ctx.fillStyle = 'rgba(0,0,0,0.55)';
-      ctx.fill();
-      const fillW = Math.max(1, (bw - 4) * power);
-      const g = ctx.createLinearGradient(bx, 0, bx + bw, 0);
-      g.addColorStop(0, '#3ee07a');
-      g.addColorStop(0.5, '#f5cf30');
-      g.addColorStop(1, '#ef4444');
-      roundRect(bx + 2, by + 2, fillW, bh - 4, 6);
-      ctx.fillStyle = g;
-      ctx.fill();
-      ctx.restore();
-    }
   }
 
   function drawClearMessage() {
@@ -3520,15 +4458,1020 @@
     ctx.restore();
   }
 
+  // ============================================================
+  //  3D 视图：第一人称（站在母球后方，沿瞄准方向看）
+  //  放置母球时自动切到俯视镜头；物理仍是 2D 俯视
+  // ============================================================
+  const FP_DEFAULTS = {
+    back: 150,        // 视点退到母球后方多远
+    height: 100,      // 视点距台布高度
+    side: 16,         // 稍微偏右，形成过肩视角
+    pitch: 0.30,      // 默认俯角
+    fov: 62 * Math.PI / 180
+  };
+  const FP_PITCH_MIN = -0.06, FP_PITCH_MAX = 0.98;
+  const FP_FOV_MIN = 42 * Math.PI / 180, FP_FOV_MAX = 80 * Math.PI / 180;
+  const PLACE_DEFAULTS = { yaw: 0, pitch: 0.95, dist: 1060 };
+  const PLACE_PITCH_MIN = 0.28, PLACE_PITCH_MAX = 1.40;
+  const PLACE_DIST_MIN = 680, PLACE_DIST_MAX = 2400;
+
+  const cam3 = {
+    on: false,
+    mode: 'fp',              // fp：第一人称；place：放置母球俯视
+    autoFit: true,
+    // 放置俯视镜头
+    yaw: PLACE_DEFAULTS.yaw,
+    pitch: PLACE_DEFAULTS.pitch,
+    dist: PLACE_DEFAULTS.dist,
+    // 第一人称
+    fpYaw: 0,
+    fpPitch: FP_DEFAULTS.pitch,
+    fpFov: FP_DEFAULTS.fov,
+    fpEye: { x: 0, y: 0, z: FP_DEFAULTS.height },
+    fpAnchor: { x: 0, y: 0 },
+    frozen: false,
+    frozenEye: { x: 0, y: 0, z: 0 },
+    frozenYaw: 0,
+    frozenPitch: FP_DEFAULTS.pitch,
+    // 通用投影
+    fov: FP_DEFAULTS.fov,
+    focal: 700,
+    pos: { x: 0, y: 0, z: 0 },
+    fwd: { x: 0, y: 0, z: 0 },
+    right: { x: 1, y: 0, z: 0 },
+    up: { x: 0, y: 0, z: 1 }
+  };
+
+  function camClamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function shortestAngle(a, b) {
+    return ((a - b + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+  }
+
+  // 由偏航/俯仰直接构造相机基（左手系：x 右、y 下、z 上）
+  function setCamBasis(yaw, pitch) {
+    const cp = Math.cos(pitch), sp = Math.sin(pitch);
+    const cy = Math.cos(yaw), sy = Math.sin(yaw);
+    cam3.fwd.x = cy * cp; cam3.fwd.y = sy * cp; cam3.fwd.z = -sp;
+    cam3.right.x = -sy; cam3.right.y = cy; cam3.right.z = 0;
+    cam3.up.x = sp * cy; cam3.up.y = sp * sy; cam3.up.z = cp;
+  }
+
+  function syncCamMode() {
+    const want = placingCue ? 'place' : 'fp';
+    if (cam3.mode === want) return;
+    cam3.mode = want;
+    if (want === 'place') {
+      cam3.autoFit = true;
+    } else {
+      if (cueBall) {
+        cam3.fpAnchor.x = cueBall.x;
+        cam3.fpAnchor.y = cueBall.y;
+      }
+      cam3.fpYaw = aimAngle;
+      cam3.frozen = false;
+    }
+  }
+
+  function updatePlaceCamera() {
+    const c = getTableCenter();
+    const cp = Math.cos(cam3.pitch), sp = Math.sin(cam3.pitch);
+    const cy = Math.cos(cam3.yaw), sy = Math.sin(cam3.yaw);
+    cam3.pos.x = c.x + cam3.dist * cp * sy;
+    cam3.pos.y = c.y + cam3.dist * cp * cy;
+    cam3.pos.z = cam3.dist * sp;
+
+    let fx = c.x - cam3.pos.x, fy = c.y - cam3.pos.y, fz = -cam3.pos.z;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+    cam3.fwd.x = fx; cam3.fwd.y = fy; cam3.fwd.z = fz;
+
+    let rx = -fy, ry = fx;
+    const rl = Math.hypot(rx, ry) || 1;
+    cam3.right.x = rx / rl; cam3.right.y = ry / rl; cam3.right.z = 0;
+    cam3.up.x = -fz * cam3.right.y;
+    cam3.up.y = fz * cam3.right.x;
+    cam3.up.z = fx * cam3.right.y - fy * cam3.right.x;
+  }
+
+  function updateFpCamera() {
+    if (cam3.frozen) {
+      if (!placingCue && allStopped() && !shotInProgress) {
+        // 球都停了：回到新的母球后方
+        cam3.frozen = false;
+        if (cueBall && !cueBall.potted) {
+          cam3.fpAnchor.x = cueBall.x;
+          cam3.fpAnchor.y = cueBall.y;
+        }
+        cam3.fpYaw = aimAngle;
+      } else {
+        cam3.pos.x = cam3.frozenEye.x;
+        cam3.pos.y = cam3.frozenEye.y;
+        cam3.pos.z = cam3.frozenEye.z;
+        setCamBasis(cam3.frozenYaw, cam3.frozenPitch);
+        return;
+      }
+    }
+
+    const moving = !allStopped() || shotInProgress;
+    if (!moving) {
+      if (cueBall && !cueBall.potted) {
+        cam3.fpAnchor.x += (cueBall.x - cam3.fpAnchor.x) * 0.28;
+        cam3.fpAnchor.y += (cueBall.y - cam3.fpAnchor.y) * 0.28;
+      }
+      const diff = shortestAngle(aimAngle, cam3.fpYaw);
+      const k = camDrag ? 1 : 0.24;
+      cam3.fpYaw += diff * k;
+    }
+
+    const cy = Math.cos(cam3.fpYaw), sy = Math.sin(cam3.fpYaw);
+    cam3.fpEye.x = cam3.fpAnchor.x - cy * FP_DEFAULTS.back - sy * FP_DEFAULTS.side;
+    cam3.fpEye.y = cam3.fpAnchor.y - sy * FP_DEFAULTS.back + cy * FP_DEFAULTS.side;
+    cam3.fpEye.z = FP_DEFAULTS.height;
+    cam3.pos.x = cam3.fpEye.x;
+    cam3.pos.y = cam3.fpEye.y;
+    cam3.pos.z = cam3.fpEye.z;
+
+    setCamBasis(cam3.fpYaw, cam3.fpPitch);
+  }
+
+  function updateCamera() {
+    if (!table || !cueBall) return;
+    syncCamMode();
+    if (cam3.mode === 'place') updatePlaceCamera();
+    else updateFpCamera();
+    cam3.fov = cam3.mode === 'place' ? 42 * Math.PI / 180 : cam3.fpFov;
+    cam3.focal = (H / 2) / Math.tan(cam3.fov / 2);
+  }
+
+  function resetCamera() {
+    cam3.mode = placingCue ? 'place' : 'fp';
+    cam3.yaw = PLACE_DEFAULTS.yaw;
+    cam3.pitch = PLACE_DEFAULTS.pitch;
+    cam3.dist = PLACE_DEFAULTS.dist;
+    cam3.autoFit = true;
+    cam3.fpPitch = FP_DEFAULTS.pitch;
+    cam3.fpFov = FP_DEFAULTS.fov;
+    cam3.fpYaw = aimAngle;
+    cam3.frozen = false;
+    if (cueBall && !cueBall.potted) {
+      cam3.fpAnchor.x = cueBall.x;
+      cam3.fpAnchor.y = cueBall.y;
+    }
+    updateCamera();
+  }
+
+  // 根据当前朝向自动把整张球台收进画面（放置母球时的俯视镜头）
+  function fitCameraToTable() {
+    const scaleR = R / 12;
+    const outer = outlinePts(60 * scaleR);
+    const targetW = W - 90, targetH = H - 90;
+    let d = table.isPolygon ? 560 : PLACE_DEFAULTS.dist;
+    for (let iter = 0; iter < 4; iter++) {
+      cam3.dist = d;
+      updateCamera();
+      let minX = 1e9, maxX = -1e9, minY = 1e9, maxY = -1e9, any = false;
+      for (const p of outer) {
+        for (const z of [-46 * scaleR, 30 * scaleR]) {
+          const q = projectPoint(p.x, p.y, z);
+          if (!q) continue;
+          any = true;
+          if (q.x < minX) minX = q.x;
+          if (q.x > maxX) maxX = q.x;
+          if (q.y < minY) minY = q.y;
+          if (q.y > maxY) maxY = q.y;
+        }
+      }
+      if (!any) break;
+      const k = Math.max((maxX - minX) / targetW, (maxY - minY) / targetH);
+      if (k < 1.01) break;
+      d *= k;
+    }
+    cam3.dist = camClamp(d, PLACE_DIST_MIN, PLACE_DIST_MAX);
+  }
+
+  function projectPoint(x, y, z) {
+    const dx = x - cam3.pos.x, dy = y - cam3.pos.y, dz = z - cam3.pos.z;
+    const cz = dx * cam3.fwd.x + dy * cam3.fwd.y + dz * cam3.fwd.z;
+    if (cz < 40) return null;
+    const cx = dx * cam3.right.x + dy * cam3.right.y + dz * cam3.right.z;
+    const cy = dx * cam3.up.x + dy * cam3.up.y + dz * cam3.up.z;
+    const f = cam3.focal;
+    return { x: W / 2 + cx / cz * f, y: H / 2 - cy / cz * f, z: cz, s: f / cz };
+  }
+
+  // 屏幕（960×540 逻辑坐标）→ 台面高度 z 的平面
+  function screenToTable(sx, sy, zPlane) {
+    const f = cam3.focal;
+    const px = (sx - W / 2) / f;
+    const py = -(sy - H / 2) / f;
+    const rx = cam3.fwd.x + cam3.right.x * px + cam3.up.x * py;
+    const ry = cam3.fwd.y + cam3.right.y * px + cam3.up.y * py;
+    const rz = cam3.fwd.z + cam3.right.z * px + cam3.up.z * py;
+    if (Math.abs(rz) < 1e-4) return null;
+    const t = ((zPlane || 0) - cam3.pos.z) / rz;
+    if (t <= 0) return null;
+    return { x: cam3.pos.x + rx * t, y: cam3.pos.y + ry * t };
+  }
+
+  // ---- 近平面裁剪：第一人称镜头紧贴台面，大块台布会跨过相机 ----
+  const CAM_NEAR = 30;
+  let lastClipCut = false;
+  function toCamPoint(x, y, z) {
+    const dx = x - cam3.pos.x, dy = y - cam3.pos.y, dz = z - cam3.pos.z;
+    return {
+      x: dx * cam3.right.x + dy * cam3.right.y + dz * cam3.right.z,
+      y: dx * cam3.up.x + dy * cam3.up.y + dz * cam3.up.z,
+      z: dx * cam3.fwd.x + dy * cam3.fwd.y + dz * cam3.fwd.z
+    };
+  }
+  function clipNearPoly(camPts) {
+    const out = [];
+    const n = camPts.length;
+    lastClipCut = false;
+    if (!n) return out;
+    for (let i = 0; i < n; i++) {
+      const a = camPts[i], b = camPts[(i + 1) % n];
+      const ain = a.z >= CAM_NEAR, bin = b.z >= CAM_NEAR;
+      if (!ain) lastClipCut = true;
+      if (ain) out.push(a);
+      if (ain !== bin) {
+        lastClipCut = true;
+        const t = (CAM_NEAR - a.z) / (b.z - a.z);
+        out.push({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t, z: CAM_NEAR });
+      }
+    }
+    return out;
+  }
+  function camPolyToScreen(camPts) {
+    return camPts.map(c => ({
+      x: W / 2 + c.x / c.z * cam3.focal,
+      y: H / 2 - c.y / c.z * cam3.focal
+    }));
+  }
+
+  function circlePts(cx, cy, rad, n) {
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      out.push({ x: cx + Math.cos(a) * rad, y: cy + Math.sin(a) * rad });
+    }
+    return out;
+  }
+
+  function addPolyPath3D(pts, z) {
+    const camPts = clipNearPoly(pts.map(p => toCamPoint(p.x, p.y, z)));
+    if (camPts.length < 2) return false;
+    const scr = camPolyToScreen(camPts);
+    ctx.moveTo(scr[0].x, scr[0].y);
+    for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i].x, scr[i].y);
+    ctx.closePath();
+    return true;
+  }
+
+  function fillPoly3D(pts, z, style) {
+    ctx.beginPath();
+    if (!addPolyPath3D(pts, z)) return;
+    ctx.fillStyle = style;
+    ctx.fill();
+  }
+
+  function fillRing3D(outer, inner, z, style) {
+    ctx.beginPath();
+    addPolyPath3D(outer, z);
+    addPolyPath3D(inner.slice().reverse(), z);
+    ctx.fillStyle = style;
+    ctx.fill('evenodd');
+  }
+
+  function strokePoly3D(pts, z, style, width, close) {
+    const camPts = clipNearPoly(pts.map(p => toCamPoint(p.x, p.y, z)));
+    const hadCut = lastClipCut;
+    if (camPts.length < 2) return;
+    const scr = camPolyToScreen(camPts);
+    ctx.beginPath();
+    ctx.moveTo(scr[0].x, scr[0].y);
+    for (let i = 1; i < scr.length; i++) ctx.lineTo(scr[i].x, scr[i].y);
+    // 近平面裁出来的切边不是球台轮廓，不能闭合描边，否则会横贯台布一条线
+    if (close && !hadCut) ctx.closePath();
+    ctx.strokeStyle = style;
+    ctx.lineWidth = width || 1.5;
+    ctx.stroke();
+  }
+
+  // 矩形/正多边形球台的轮廓，expand 为向外扩的距离
+  function outlinePts(expand) {
+    const pts = [];
+    if (table.isPolygon) {
+      const p = table.polygon;
+      const rad = p.rad + expand;
+      for (let i = 0; i < p.sides; i++) {
+        const a = p.angles[i];
+        pts.push({ x: p.cx + Math.cos(a) * rad, y: p.cy + Math.sin(a) * rad });
+      }
+    } else {
+      const b = table.bounds;
+      pts.push(
+        { x: b.left - expand, y: b.top - expand },
+        { x: b.right + expand, y: b.top - expand },
+        { x: b.right + expand, y: b.bottom + expand },
+        { x: b.left - expand, y: b.bottom + expand }
+      );
+    }
+    return pts;
+  }
+
+  function drawSideQuads3D(pts, zTop, zBottom, topColor, bottomColor) {
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      const camPts = clipNearPoly([
+        toCamPoint(a.x, a.y, zTop),
+        toCamPoint(b.x, b.y, zTop),
+        toCamPoint(b.x, b.y, zBottom),
+        toCamPoint(a.x, a.y, zBottom)
+      ]);
+      if (camPts.length < 3) continue;
+      const scr = camPolyToScreen(camPts);
+      let minY = 1e9, maxY = -1e9;
+      for (const q of scr) {
+        if (q.y < minY) minY = q.y;
+        if (q.y > maxY) maxY = q.y;
+      }
+      const g = ctx.createLinearGradient(0, minY, 0, maxY);
+      g.addColorStop(0, topColor);
+      g.addColorStop(1, bottomColor);
+      ctx.beginPath();
+      ctx.moveTo(scr[0].x, scr[0].y);
+      for (let j = 1; j < scr.length; j++) ctx.lineTo(scr[j].x, scr[j].y);
+      ctx.closePath();
+      ctx.fillStyle = g;
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  }
+
+  function drawTable3D() {
+    const scaleR = R / 12;
+    const RAIL_W = 34 * scaleR;
+    const WOOD_W = 26 * scaleR;
+    const RAIL_H = 30 * scaleR;
+    const WOOD_H = 26 * scaleR;
+    const c = getTableCenter();
+    const play = outlinePts(0);
+    const railOut = outlinePts(RAIL_W);
+    const woodOut = outlinePts(RAIL_W + WOOD_W);
+    const cc = projectPoint(c.x, c.y, 0) || { x: W / 2, y: H * 0.62, s: 1 };
+
+    // 环境光池
+    const glow = ctx.createRadialGradient(cc.x, cc.y, 30, cc.x, cc.y, 480);
+    glow.addColorStop(0, 'rgba(90,190,140,0.18)');
+    glow.addColorStop(0.5, 'rgba(60,120,95,0.06)');
+    glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+
+    // 木框立面与顶面
+    drawSideQuads3D(woodOut, WOOD_H, -46, '#2a1e14', '#070504');
+    const wg = ctx.createRadialGradient(cc.x, cc.y - 40, 60, cc.x, cc.y, 640);
+    wg.addColorStop(0, '#3d2b1c');
+    wg.addColorStop(0.55, '#1e140d');
+    wg.addColorStop(1, '#080605');
+    fillRing3D(woodOut, railOut, WOOD_H, wg);
+
+    // 台布
+    const fg = ctx.createRadialGradient(cc.x - 40, cc.y - 60, 20, cc.x, cc.y, 440);
+    fg.addColorStop(0, '#27ad62');
+    fg.addColorStop(0.55, '#1b8c4c');
+    fg.addColorStop(1, '#0b5c2d');
+    fillPoly3D(play, 0, fg);
+
+    // 库边主体（外圈深绿）
+    const rg = ctx.createRadialGradient(cc.x, cc.y, 170, cc.x, cc.y, 580);
+    rg.addColorStop(0, '#1d8a4d');
+    rg.addColorStop(0.55, '#126334');
+    rg.addColorStop(1, '#0a3d20');
+    fillRing3D(railOut, play, RAIL_H, rg);
+
+    // 库边鼻线（内圈稍高，做出胶边的层次）
+    const noseOut = outlinePts(14 * scaleR);
+    const ng = ctx.createRadialGradient(cc.x, cc.y, 240, cc.x, cc.y, 560);
+    ng.addColorStop(0, '#34a865');
+    ng.addColorStop(0.7, '#1c7a43');
+    ng.addColorStop(1, '#0f542c');
+    fillRing3D(noseOut, play, RAIL_H + 1.2, ng);
+
+    strokePoly3D(play, RAIL_H + 1.2, 'rgba(190,255,220,0.16)', 1, true);
+    strokePoly3D(railOut, RAIL_H, 'rgba(0,0,0,0.45)', 1.6, true);
+    strokePoly3D(noseOut, RAIL_H + 1.2, 'rgba(0,0,0,0.18)', 1, true);
+    strokePoly3D(woodOut, WOOD_H, 'rgba(255,215,160,0.16)', 1.2, true);
+
+    // 第一人称近平面裁剪时，库边环可能溢出到台布上；最后再盖一层台布
+    fillPoly3D(play, 0, fg);
+    strokePoly3D(play, 0.4, 'rgba(0,0,0,0.22)', 1.4, true);
+
+    // 库边投在台布上的柔和阴影，让胶边有抬起的高度感
+    ctx.save();
+    ctx.beginPath();
+    let shStarted = false;
+    for (const p of play) {
+      const q = projectPoint(p.x, p.y, 0.7);
+      if (!q) continue;
+      if (!shStarted) { ctx.moveTo(q.x, q.y); shStarted = true; }
+      else ctx.lineTo(q.x, q.y);
+    }
+    if (shStarted) {
+      ctx.closePath();
+      ctx.strokeStyle = 'rgba(0,0,0,0.20)';
+      ctx.lineWidth = 6;
+      ctx.shadowColor = 'rgba(0,0,0,0.45)';
+      ctx.shadowBlur = 10;
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    drawPockets3D();
+    drawMarkings3D();
+  }
+
+  function drawPockets3D() {
+    for (const p of table.pockets) {
+      const cfg = pocketCfg(p);
+      const isMid = p.type === 'mid';
+      const hq = projectPoint(p.x, p.y, 2);
+      if (!hq) continue;
+      // 第一人称下贴近相机的袋口会投影成巨大的黑块，直接剔除
+      if (cam3.mode === 'fp') {
+        const cp = toCamPoint(p.x, p.y, 1.4);
+        if (cp.z < 130 || hq.s * cfg.outerR > 95) continue;
+      }
+      const outer = circlePts(p.x, p.y, cfg.outerR, 24);
+      const rim = circlePts(p.x, p.y, cfg.outerR * 0.82, 24);
+      const hole = circlePts(p.x, p.y, Math.max(5, cfg.innerR * (isMid ? 0.95 : 1.05)), 20);
+      fillPoly3D(outer, 1.4, '#07090c');
+      fillPoly3D(rim, 1.6, '#1d2126');
+      const hg = ctx.createRadialGradient(hq.x - 2, hq.y - 2, 1, hq.x, hq.y, Math.max(5, cfg.innerR * hq.s));
+      hg.addColorStop(0, '#000000');
+      hg.addColorStop(0.7, '#000000');
+      hg.addColorStop(1, '#171a1f');
+      fillPoly3D(hole, 1.8, hg);
+      strokePoly3D(outer, 1.4, 'rgba(255,255,255,0.06)', 1.2, true);
+    }
+  }
+
+  function drawMarkings3D() {
+    const line3 = (x1, y1, x2, y2, alpha) => {
+      const a = projectPoint(x1, y1, 0.6), b = projectPoint(x2, y2, 0.6);
+      if (!a || !b) return;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    };
+    const dot3 = (x, y) => {
+      const q = projectPoint(x, y, 0.7);
+      if (!q) return;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, Math.max(1.2, 3 * q.s), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.fill();
+    };
+    if (mode === 'snooker') {
+      line3(BALK_X, TABLE.top, BALK_X, TABLE.bottom, 0.10);
+      const arc = [];
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI / 2 + (i / 24) * Math.PI;
+        arc.push({ x: BALK_X + Math.cos(a) * D_RADIUS, y: CY + Math.sin(a) * D_RADIUS });
+      }
+      strokePoly3D(arc, 0.6, 'rgba(255,255,255,0.10)', 1.6, false);
+      dot3(BALK_X, CY - D_RADIUS);
+      dot3(BALK_X, CY);
+      dot3(BALK_X, CY + D_RADIUS);
+      dot3(SPOT.centerX, CY);
+      dot3(SPOT.pinkX, CY);
+      dot3(SPOT.blackX, CY);
+    } else if (mode === 'eight' || mode === 'nine') {
+      const footX = TABLE.left + TW * 0.75;
+      line3(HEAD_X, TABLE.top, HEAD_X, TABLE.bottom, 0.09);
+      dot3(HEAD_X, CY);
+      dot3(footX, CY);
+    }
+  }
+
+  function drawShadows3D() {
+    for (const b of balls) {
+      if (b.potted) continue;
+      fillPoly3D(circlePts(b.x + 3, b.y + 4, R * 1.12, 12), 0.32, 'rgba(0,0,0,0.16)');
+      fillPoly3D(circlePts(b.x + 2, b.y + 3, R * 0.9, 12), 0.36, 'rgba(0,0,0,0.26)');
+    }
+  }
+
+  function drawBalls3D() {
+    const list = [];
+    for (const b of balls) {
+      if (b.potted) continue;
+      const q = projectPoint(b.x, b.y, R);
+      if (!q) continue;
+      list.push({ b, q });
+    }
+    // 远的先画，近的后画
+    list.sort((a, c) => c.q.z - a.q.z);
+    for (const it of list) {
+      const b = it.b, q = it.q;
+      ctx.save();
+      if (placingCue && b === cueBall) ctx.globalAlpha = 0.7;
+      ctx.translate(q.x, q.y);
+      ctx.scale(q.s, q.s);
+      ctx.translate(-b.x, -b.y);
+      drawBall(b, false);
+      ctx.restore();
+    }
+  }
+
+  function drawPlacementZone3D() {
+    if (!placingCue) return;
+    const fillCol = 'rgba(120,255,160,0.07)';
+    if (mode === 'snooker') {
+      const pts = [{ x: BALK_X, y: CY }];
+      for (let i = 0; i <= 24; i++) {
+        const a = Math.PI / 2 + (i / 24) * Math.PI;
+        pts.push({ x: BALK_X + Math.cos(a) * D_RADIUS, y: CY + Math.sin(a) * D_RADIUS });
+      }
+      fillPoly3D(pts, 0.5, 'rgba(120,255,160,0.10)');
+      strokePoly3D(pts.slice(1), 0.5, 'rgba(120,255,160,0.55)', 2, false);
+    } else if ((mode === 'eight' || mode === 'nine') && ballInHandMode === 'kitchen') {
+      fillPoly3D([
+        { x: TABLE.left, y: TABLE.top },
+        { x: HEAD_X, y: TABLE.top },
+        { x: HEAD_X, y: TABLE.bottom },
+        { x: TABLE.left, y: TABLE.bottom }
+      ], 0.5, fillCol);
+      const a = projectPoint(HEAD_X, TABLE.top, 0.5);
+      const b = projectPoint(HEAD_X, TABLE.bottom, 0.5);
+      if (a && b) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = 'rgba(120,255,160,0.45)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        ctx.restore();
+      }
+    } else {
+      fillPoly3D(outlinePts(0), 0.5, 'rgba(120,255,160,0.05)');
+    }
+  }
+
+  function drawPlacementRing3D() {
+    const { x, y, valid } = placementPreview;
+    const ring = circlePts(x, y, R + 6, 24);
+    ctx.beginPath();
+    let started = false;
+    for (const p of ring) {
+      const q = projectPoint(p.x, p.y, 1.2);
+      if (!q) continue;
+      if (!started) { ctx.moveTo(q.x, q.y); started = true; }
+      else ctx.lineTo(q.x, q.y);
+    }
+    if (started) {
+      ctx.closePath();
+      ctx.strokeStyle = valid ? 'rgba(120,255,160,0.9)' : 'rgba(255,90,90,0.9)';
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([5, 5]);
+      ctx.lineDashOffset = -(performance.now() / 60) % 10;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    const q = projectPoint(x, y - R - 12, 2);
+    if (q) {
+      const k = hudK();
+      let hint = valid ? '松开放置母球' : '位置重叠';
+      if (mode === 'eight' || mode === 'nine') {
+        if (ballInHandMode === 'kitchen') hint = valid ? '松开放置母球（线后）' : '线后位置重叠';
+        else hint = valid ? '松开放置母球（自由球）' : '位置重叠';
+      } else if (mode === 'snooker') {
+        hint = valid ? '松开放置母球（D 区）' : 'D 区位置重叠';
+      }
+      ctx.save();
+      ctx.font = `bold ${Math.round(13 * k)}px system-ui, sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = valid ? 'rgba(180,255,200,0.95)' : 'rgba(255,150,150,0.95)';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 6;
+      ctx.fillText(hint, q.x, q.y);
+      ctx.restore();
+    }
+  }
+
+  function drawArrowScreen(tip, from, color, size) {
+    const ang = Math.atan2(tip.y - from.y, tip.x - from.x);
+    const s = size || 9, w = s * 0.55;
+    ctx.beginPath();
+    ctx.moveTo(tip.x, tip.y);
+    ctx.lineTo(tip.x - Math.cos(ang - 0.42) * s, tip.y - Math.sin(ang - 0.42) * s);
+    ctx.lineTo(tip.x - Math.cos(ang + 0.42) * s, tip.y - Math.sin(ang + 0.42) * s);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+
+  function drawAim3D() {
+    const info = computeAimInfo();
+    if (!info) return null;
+    const { dx, dy, hitBall, hitWall, ex, ey, isAI, foulMsg } = info;
+    const gp = projectPoint(ex, ey, R);
+
+    // 瞄准线
+    const a = projectPoint(cueBall.x + dx * R, cueBall.y + dy * R, 1);
+    const b = projectPoint(ex, ey, 1);
+    if (a && b) {
+      ctx.save();
+      ctx.setLineDash([9, 9]);
+      ctx.lineDashOffset = -(performance.now() / 45) % 18;
+      ctx.strokeStyle = foulMsg ? 'rgba(255,96,96,0.95)' :
+        (charging ? 'rgba(255,235,130,0.92)' :
+          (isAI ? 'rgba(150,215,255,0.80)' : 'rgba(255,255,255,0.68)'));
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+      ctx.lineTo(b.x, b.y);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 幽灵球
+    if (gp) {
+      ctx.beginPath();
+      ctx.arc(gp.x, gp.y, R * gp.s, 0, Math.PI * 2);
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = foulMsg ? 'rgba(255,90,90,0.95)' : 'rgba(255,255,255,0.90)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    if (hitBall) {
+      const hp = projectPoint(hitBall.x, hitBall.y, R);
+      if (hp && foulMsg) {
+        ctx.beginPath();
+        ctx.arc(hp.x, hp.y, (R + 5) * hp.s, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(255,80,80,0.88)';
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+      }
+      let nx = hitBall.x - ex, ny = hitBall.y - ey;
+      const nl = Math.hypot(nx, ny) || 1;
+      nx /= nl; ny /= nl;
+      const s1 = projectPoint(hitBall.x + nx * R, hitBall.y + ny * R, 1);
+      const s2 = projectPoint(hitBall.x + nx * (R + sepLength), hitBall.y + ny * (R + sepLength), 1);
+      if (s1 && s2) {
+        ctx.beginPath();
+        ctx.moveTo(s1.x, s1.y);
+        ctx.lineTo(s2.x, s2.y);
+        ctx.strokeStyle = `rgba(120,255,160,${sepAlpha})`;
+        ctx.lineWidth = 2.5;
+        ctx.stroke();
+        drawArrowScreen(s2, s1, `rgba(120,255,160,${sepAlpha})`, 9);
+      }
+
+      // 母球分离线
+      let tx = -ny, ty = nx;
+      const tProj = dx * tx + dy * ty;
+      if (tProj < 0) { tx = -tx; ty = -ty; }
+      const cutMag = Math.abs(tProj);
+      if (cutMag > 0.05) {
+        const cueLen = Math.max(26, sepLength * cutMag);
+        const c1 = projectPoint(ex, ey, 1);
+        const c2 = projectPoint(ex + tx * cueLen, ey + ty * cueLen, 1);
+        if (c1 && c2) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(c1.x, c1.y);
+          ctx.lineTo(c2.x, c2.y);
+          ctx.strokeStyle = `rgba(140,205,255,${sepAlpha})`;
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([7, 6]);
+          ctx.lineDashOffset = -(performance.now() / 50) % 13;
+          ctx.stroke();
+          ctx.restore();
+          drawArrowScreen(c2, c1, `rgba(140,205,255,${sepAlpha})`, 9);
+        }
+      }
+    } else if (hitWall) {
+      const nx = hitWall.wall.nx, ny = hitWall.wall.ny;
+      const dot = dx * nx + dy * ny;
+      const rdx = dx - 2 * dot * nx, rdy = dy - 2 * dot * ny;
+      const bl = sepLength * 1.1;
+      const p1 = projectPoint(ex, ey, 1);
+      const p2 = projectPoint(ex + rdx * bl, ey + rdy * bl, 1);
+      if (p1 && p2) {
+        ctx.beginPath();
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+        ctx.strokeStyle = `rgba(255,255,255,${sepAlpha * 0.45})`;
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 8]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+    } else if (gp) {
+      ctx.beginPath();
+      ctx.arc(gp.x, gp.y, R * gp.s, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+    }
+    return info;
+  }
+
+  function drawFoulBubble3D(info) {
+    if (!info || !info.foulMsg || !info.hitBall) return;
+    const hp = projectPoint(info.hitBall.x, info.hitBall.y, R);
+    if (!hp) return;
+    const K = hudK();
+    const fs = Math.round(14 * K);
+    const ph = Math.round(fs * 1.9), padX = Math.round(10 * K);
+    ctx.save();
+    ctx.font = `700 ${fs}px system-ui, -apple-system, "PingFang SC", sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(info.foulMsg).width;
+    let lx = hp.x;
+    let ly = hp.y - R * hp.s - 14 * K - ph;
+    lx = Math.max(tw / 2 + padX + 6, Math.min(W - tw / 2 - padX - 6, lx));
+    ly = Math.max(6, Math.min(H - ph - 6, ly));
+    roundRect(lx - tw / 2 - padX, ly, tw + padX * 2, ph, ph / 2);
+    ctx.fillStyle = 'rgba(196,32,44,0.94)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,150,150,0.55)';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = '#fff';
+    ctx.fillText(info.foulMsg, lx, ly + ph / 2 + 0.5);
+    ctx.restore();
+  }
+
+  function drawCueStick3D() {
+    if (placingCue || clearPending || cueBall.potted || !allStopped()) return;
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const pullBack = R + 14 + power * 85;
+    const sx = cueBall.x - dx * pullBack, sy = cueBall.y - dy * pullBack;
+    const ex = sx - dx * 235, ey = sy - dy * 235;
+    const H0 = 15;
+    const a = projectPoint(sx, sy, H0), b = projectPoint(ex, ey, H0);
+    if (!a || !b) return;
+
+    // 球杆在台布上的影子
+    const sa = projectPoint(sx, sy, 0.8), sb = projectPoint(ex, ey, 0.8);
+    if (sa && sb) {
+      ctx.beginPath();
+      ctx.moveTo(sa.x, sa.y);
+      ctx.lineTo(sb.x, sb.y);
+      ctx.strokeStyle = 'rgba(0,0,0,0.22)';
+      ctx.lineWidth = Math.max(3, 7 * (sa.s + sb.s) / 2);
+      ctx.lineCap = 'round';
+      ctx.stroke();
+    }
+
+    const ang = Math.atan2(b.y - a.y, b.x - a.x);
+    const sAvg = (a.s + b.s) / 2;
+    const w1 = Math.max(3, 5.4 * sAvg), w2 = Math.max(1.3, 2.2 * sAvg);
+    const nx = -Math.sin(ang), ny = Math.cos(ang);
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx * w1, a.y + ny * w1);
+    ctx.lineTo(b.x + nx * w2, b.y + ny * w2);
+    ctx.lineTo(b.x - nx * w2, b.y - ny * w2);
+    ctx.lineTo(a.x - nx * w1, a.y - ny * w1);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(a.x, a.y, b.x, b.y);
+    g.addColorStop(0, '#f6ecd8');
+    g.addColorStop(0.12, '#d9bd8c');
+    g.addColorStop(0.6, '#8b5a2b');
+    g.addColorStop(1, '#3d2412');
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 蓝色皮头
+    const tipLen = Math.max(4, Math.min(11, Math.hypot(a.x - b.x, a.y - b.y) * 0.06));
+    ctx.beginPath();
+    ctx.moveTo(a.x + nx * w1, a.y + ny * w1);
+    ctx.lineTo(a.x + Math.cos(ang) * tipLen + nx * w1 * 0.92, a.y + Math.sin(ang) * tipLen + ny * w1 * 0.92);
+    ctx.lineTo(a.x + Math.cos(ang) * tipLen - nx * w1 * 0.92, a.y + Math.sin(ang) * tipLen - ny * w1 * 0.92);
+    ctx.lineTo(a.x - nx * w1, a.y - ny * w1);
+    ctx.closePath();
+    ctx.fillStyle = '#2f6fb8';
+    ctx.fill();
+  }
+
+  function drawParticles3D() {
+    for (const p of particles) {
+      const q = projectPoint(p.x, p.y, 6);
+      if (!q) continue;
+      ctx.globalAlpha = Math.max(0, p.life) * 0.9;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(q.x, q.y, Math.max(0.5, p.size * p.life * q.s), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // 第一人称的球房背景：暗墙 + 台面上方的柔光
+  function drawRoom3D() {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#0a0f15');
+    g.addColorStop(0.52, '#0b1117');
+    g.addColorStop(1, '#040608');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+
+    const c = getTableCenter();
+    const q = projectPoint(c.x, c.y, 0);
+    if (q) {
+      const rg = ctx.createRadialGradient(q.x, q.y - H * 0.24, 20, q.x, q.y - H * 0.24, H * 0.95);
+      rg.addColorStop(0, 'rgba(120,160,190,0.10)');
+      rg.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = rg;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function drawVignette3D() {
+    const g = ctx.createRadialGradient(W / 2, H * 0.52, H * 0.34, W / 2, H * 0.52, H * 0.98);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(1, 'rgba(0,0,0,0.36)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, H);
+  }
+
+  // 第一人称球杆：从画面下方伸向母球，按力度后拉
+  function drawCueShadowFp() {
+    if (placingCue || clearPending || cueBall.potted || !allStopped()) return;
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const pull = R + 8 + power * 4;
+    const a = projectPoint(cueBall.x - dx * pull, cueBall.y - dy * pull, 0.8);
+    const b = projectPoint(cueBall.x - dx * (pull + 120), cueBall.y - dy * (pull + 120), 0.8);
+    if (!a || !b) return;
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = Math.max(4, 11 * (a.s + b.s) / 2);
+    ctx.lineCap = 'round';
+    ctx.stroke();
+  }
+
+  function drawCueStickFp() {
+    if (placingCue || clearPending || cueBall.potted || !allStopped()) return;
+    const dx = Math.cos(aimAngle), dy = Math.sin(aimAngle);
+    const tipW = { x: cueBall.x - dx * (R + 6), y: cueBall.y - dy * (R + 6) };
+    let tip = projectPoint(tipW.x, tipW.y, 13);
+    if (!tip) return;
+
+    // 杆身向画面下方延伸。力度大时杆尾会贴到相机近平面，
+    // 因此拿不到杆尾投影时，用“目标 → 母球”的屏幕方向兜底。
+    const backW = { x: tipW.x - dx * 92, y: tipW.y - dy * 92 };
+    const back = projectPoint(backW.x, backW.y, 13);
+    let vx, vy, butt;
+    if (back) {
+      vx = back.x - tip.x;
+      vy = back.y - tip.y;
+      const vl = Math.hypot(vx, vy) || 1;
+      vx /= vl; vy /= vl;
+      butt = { x: back.x + vx * 300, y: back.y + vy * 300 };
+    } else {
+      const ballS = projectPoint(cueBall.x, cueBall.y, R);
+      const aheadS = projectPoint(cueBall.x + dx * 240, cueBall.y + dy * 240, R);
+      if (ballS && aheadS) {
+        vx = ballS.x - aheadS.x;
+        vy = ballS.y - aheadS.y;
+      } else {
+        vx = 0; vy = 1;
+      }
+      const vl = Math.hypot(vx, vy) || 1;
+      vx /= vl; vy /= vl;
+      butt = { x: tip.x + vx * 420, y: tip.y + vy * 420 };
+    }
+    if (!isFinite(vx) || !isFinite(vy)) { vx = 0; vy = 1; }
+
+    // 蓄力时球杆在屏幕空间向后拉，杆尾不会撞进近平面导致整根消失
+    const pullScreen = power * 14;
+    tip = { x: tip.x + vx * pullScreen, y: tip.y + vy * pullScreen };
+    butt = { x: butt.x + vx * pullScreen, y: butt.y + vy * pullScreen };
+
+    const nx = -vy, ny = vx;
+    const cueBallS = projectPoint(cueBall.x, cueBall.y, R);
+    const cueRpx = cueBallS ? cueBallS.s * R : 14;
+    const wTip = Math.max(2.6, cueRpx * 0.13), wButt = Math.max(9, cueRpx * 0.42);
+
+    ctx.beginPath();
+    ctx.moveTo(tip.x + nx * wTip, tip.y + ny * wTip);
+    ctx.lineTo(butt.x + nx * wButt, butt.y + ny * wButt);
+    ctx.lineTo(butt.x - nx * wButt, butt.y - ny * wButt);
+    ctx.lineTo(tip.x - nx * wTip, tip.y - ny * wTip);
+    ctx.closePath();
+    const g = ctx.createLinearGradient(tip.x, tip.y, butt.x, butt.y);
+    g.addColorStop(0, '#f7edda');
+    g.addColorStop(0.14, '#dcc08d');
+    g.addColorStop(0.55, '#8a5a2c');
+    g.addColorStop(1, '#2e1a0c');
+    ctx.fillStyle = g;
+    ctx.fill();
+
+    // 蓝色皮头（球杆最前端一小段）
+    const capLen = Math.max(5, cueRpx * 0.22);
+    const cx0 = tip.x - vx * capLen, cy0 = tip.y - vy * capLen;
+    ctx.beginPath();
+    ctx.moveTo(tip.x + nx * wTip, tip.y + ny * wTip);
+    ctx.lineTo(cx0 + nx * wTip, cy0 + ny * wTip);
+    ctx.lineTo(cx0 - nx * wTip, cy0 - ny * wTip);
+    ctx.lineTo(tip.x - nx * wTip, tip.y - ny * wTip);
+    ctx.closePath();
+    ctx.fillStyle = '#2f6fb8';
+    ctx.fill();
+
+    // 杆身高光
+    ctx.beginPath();
+    ctx.moveTo(tip.x + nx * wTip * 0.35, tip.y + ny * wTip * 0.35);
+    ctx.lineTo(butt.x + nx * wButt * 0.35, butt.y + ny * wButt * 0.35);
+    ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  function drawScene3D() {
+    if (cam3.mode === 'place' && cam3.autoFit) fitCameraToTable();
+    updateCamera();
+    if (cam3.mode === 'place') {
+      drawTable3D();
+      drawPlacementZone3D();
+      drawShadows3D();
+      const aim = drawAim3D();
+      drawBalls3D();
+      if (placingCue) drawPlacementRing3D();
+      if (aim) drawFoulBubble3D(aim);
+      drawCueStick3D();
+      drawParticles3D();
+      return;
+    }
+    drawRoom3D();
+    drawTable3D();
+    drawShadows3D();
+    drawCueShadowFp();
+    const aim = drawAim3D();
+    drawBalls3D();
+    if (aim) drawFoulBubble3D(aim);
+    drawCueStickFp();
+    drawParticles3D();
+    drawVignette3D();
+  }
+
+  // ---- 3D 镜头交互 ----
+  let camDrag = null;
+  const touchPts = new Map();
+  let camGesture = null;
+  let touchBlock = false;
+
+  function startCamDrag(e) {
+    camDrag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+    canvas.style.cursor = 'grabbing';
+  }
+
+  function endCamDrag(e) {
+    if (!camDrag || e.pointerId !== camDrag.id) return;
+    camDrag = null;
+    canvas.style.cursor = 'crosshair';
+  }
+
+  canvas.addEventListener('wheel', (e) => {
+    if (!cam3.on) return;
+    e.preventDefault();
+    const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+    if (cam3.mode === 'fp') {
+      cam3.fpFov = camClamp(cam3.fpFov * Math.exp(dy * 0.0012), FP_FOV_MIN, FP_FOV_MAX);
+    } else {
+      cam3.autoFit = false;
+      cam3.dist = camClamp(cam3.dist * Math.exp(dy * 0.0012), PLACE_DIST_MIN, PLACE_DIST_MAX);
+    }
+  }, { passive: false });
+
   function render() {
-    ctx.clearRect(0, 0, W, H);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(DPR * view.scale, 0, 0, DPR * view.scale, DPR * view.ox, DPR * view.oy);
     drawTable();
     drawPlacementZone();
     drawAim();
     drawCueStick();
     drawBalls();
-    drawTargetIcons();   // ★ 原 drawTargetHints()（黄圈）已替换为蓄力条左侧的图标
     drawParticles();
+    drawTargetIcons();   // ★ 原 drawTargetHints()（黄圈）已替换为蓄力条左侧的图标
     drawHUD();
     drawClearMessage();
   }
@@ -3544,8 +5487,37 @@
   }
 
   function loop() {
+    if (document.body.classList.contains('portrait-lock')) {
+      requestAnimationFrame(loop);
+      return;
+    }
     const moving = !allStopped();
     if (moving) {
+      // 兜底：一杆最长 9s，超时强制静止（防止球贴库来回滑动导致回合卡住）
+      if (shotInProgress) {
+        shotMoveTime += DT;
+        if (shotMoveTime > 9) {
+          for (const b of balls) {
+            if (b.potted) continue;
+            b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
+          }
+          shotMoveTime = 0;
+        }
+      }
+      // 防卡死：球若被库边/袋口“夹住”反复抖动，0.45s 内位移不足 3px 就判定静止
+      slowCheckT += DT;
+      if (slowCheckT > 0.45) {
+        for (const b of balls) {
+          if (b.potted) continue;
+          const prev = slowPos.get(b);
+          if (prev && Math.hypot(b.x - prev.x, b.y - prev.y) < 3) {
+            b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
+          }
+        }
+        slowPos.clear();
+        for (const b of balls) if (!b.potted) slowPos.set(b, { x: b.x, y: b.y });
+        slowCheckT = 0;
+      }
       for (let s = 0; s < SUBSTEPS; s++) step(DT / SUBSTEPS);
     } else {
       while (pendingRespawns.length > 0) {
@@ -3584,17 +5556,297 @@
       }
       if (!clearPending) scheduleAI();
     }
-    if (charging) power = Math.min(1, (performance.now() - chargeStart) / CHARGE_TIME);
+    if (charging && chargingMode === 'auto') {
+      power = chargeCyclePower(performance.now() - chargeStart);
+    }
+    syncPowerBar();
+    syncPowerEnabled();
     updateParticles(DT);
+    updateRollSound();
     render();
     requestAnimationFrame(loop);
   }
 
+  // ============================================================
+  //  ★ 屏幕适配 / 移动端界面
+  // ============================================================
+  const controlsEl = document.getElementById('controls');
+  const powerWrap = document.getElementById('powerWrap');
+  const powerTrack = document.getElementById('powerTrack');
+  const powerClip = document.getElementById('powerClip');
+  const powerGrad = document.getElementById('powerGrad');
+  const powerKnob = document.getElementById('powerKnob');
+  const powerPctEl = document.getElementById('powerPct');
+  const cycleSpeedBtn = document.getElementById('cycleSpeedBtn');
+  const menuBtn = document.getElementById('menuBtn');
+  const backdrop = document.getElementById('backdrop');
+  const fsBtn = document.getElementById('fsBtn');
+  const closeDrawerBtn = document.getElementById('closeDrawer');
+  const hintEl = document.getElementById('hint');
+
+  function viewportSize() {
+    const vv = window.visualViewport;
+    return {
+      w: Math.max(320, Math.round(vv ? vv.width : window.innerWidth)),
+      h: Math.max(240, Math.round(vv ? vv.height : window.innerHeight))
+    };
+  }
+
+  // 手机只允许横屏：竖屏时盖遮罩，暂停游戏
+  function syncOrientationLock() {
+    let portrait = false;
+    try { portrait = window.matchMedia('(orientation: portrait)').matches; } catch (e) {}
+    const lock = isTouchMode() && portrait;
+    const wasLocked = document.body.classList.contains('portrait-lock');
+    if (lock && !wasLocked) {
+      charging = false; chargingMode = 'auto'; power = 0;
+      fpCanvasCharge = false;
+      syncPowerBar();
+      hideHint();
+    }
+    document.body.classList.toggle('portrait-lock', lock);
+  }
+
+  function resizeStage() {
+    syncOrientationLock();
+    DPR = Math.min(window.devicePixelRatio || 1, isTouchMode() ? 3 : 2);
+    const vp = viewportSize();
+
+    canvas.style.width = vp.w + 'px';
+    canvas.style.height = vp.h + 'px';
+    canvas.width = Math.round(vp.w * DPR);
+    canvas.height = Math.round(vp.h * DPR);
+
+    // 桌面端底部控制条是常驻的，给场景留出空间；手机端面板收进抽屉，不占位
+    let reserved = 0;
+    if (!isTouchMode()) reserved = controlsEl.offsetHeight + 20;
+    const availH = Math.max(160, vp.h - reserved);
+    const scale = Math.min(vp.w / W, availH / H);
+    const sw = W * scale, sh = H * scale;
+    const ox = (vp.w - sw) / 2;
+    const oy = Math.max(0, (availH - sh) / 2);
+
+    view.scale = scale;
+    view.ox = ox;
+    view.oy = oy;
+    view.w = vp.w;
+    view.h = vp.h;
+    view.rect = { left: ox, top: oy, width: sw, height: sh };
+
+    positionOverlays();
+    resizeCueSpot();
+  }
+
+  function positionOverlays() {
+    const r = view.rect;
+    const touch = isTouchMode();
+
+    // 力量条：优先放进场景右侧留白，放不下才贴屏幕右缘
+    const barW = powerWrap.offsetWidth || 46;
+    const rightSpace = view.w - (r.left + r.width);
+    const rightPx = (rightSpace > barW + 10)
+      ? Math.max(6, Math.round(rightSpace - barW - 14))
+      : (touch ? 6 : 12);
+    powerWrap.style.right = rightPx + 'px';
+    powerWrap.style.top = Math.round(r.top + r.height / 2) + 'px';
+    powerWrap.style.transform = 'translateY(-50%)';
+
+    const trackH = Math.round(Math.max(150, Math.min(r.height * 0.56, view.h * 0.6)));
+    powerTrack.style.height = trackH + 'px';
+    powerGrad.style.height = Math.max(60, trackH - 4) + 'px';
+  }
+
+  function resizeCueSpot() {
+    cueSpotCanvas.width = Math.round(CUE_SPOT_SIZE * DPR);
+    cueSpotCanvas.height = Math.round(CUE_SPOT_SIZE * DPR);
+    cueSpotCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    drawCueSpotSelector();
+  }
+
+  let resizeQueued = false;
+  function requestResize() {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => {
+      resizeQueued = false;
+      resizeStage();
+    });
+  }
+
+  // ---- 右侧竖直力量条交互 ----
+  let chargingMode = 'auto';     // auto：按住蓄力循环；manual：保留兼容
+  let barPointerId = null;
+
+  // 蓄力循环速度：点击力量条下方的小圆钮切换
+  const CYCLE_SPEEDS = [0.7, 1.0, 1.3, 1.6, 2.0];
+  let cycleSpeedIdx = 1;
+
+  // 0→1 上升，顶部停顿，再 1→0 回落，循环往复
+  function chargeCyclePower(elapsed) {
+    const rise = CHARGE_TIME / chargeSpeed;
+    const hold = CHARGE_HOLD / chargeSpeed;
+    const fall = CHARGE_FALL / chargeSpeed;
+    let t = elapsed % (rise + hold + fall);
+    if (t < rise) return t / rise;
+    t -= rise;
+    if (t < hold) return 1;
+    return Math.max(0, 1 - (t - hold) / fall);
+  }
+
+  function syncCycleSpeedBtn() {
+    chargeSpeed = CYCLE_SPEEDS[cycleSpeedIdx];
+    cycleSpeedBtn.textContent = '速' + chargeSpeed.toFixed(1) + '×';
+  }
+  cycleSpeedBtn.addEventListener('pointerdown', (e) => e.stopPropagation());
+  cycleSpeedBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    cycleSpeedIdx = (cycleSpeedIdx + 1) % CYCLE_SPEEDS.length;
+    syncCycleSpeedBtn();
+    showHint('蓄力循环速度 ' + chargeSpeed.toFixed(1) + '×', 900);
+    beep(560, 0.05, 0.05, 'sine');
+  });
+  syncCycleSpeedBtn();
+
+  let barPctCache = -1;
+  let barActiveCache = false;
+  let barMaxedCache = false;
+  function syncPowerBar() {
+    const pct = Math.round(power * 100);
+    if (pct !== barPctCache) {
+      barPctCache = pct;
+      powerClip.style.height = pct + '%';
+      powerKnob.style.bottom = pct + '%';
+      powerPctEl.textContent = pct + '%';
+    }
+    if (charging !== barActiveCache) {
+      barActiveCache = charging;
+      powerWrap.classList.toggle('active', charging);
+    }
+    const maxed = charging && power >= 0.999;
+    if (maxed !== barMaxedCache) {
+      barMaxedCache = maxed;
+      powerWrap.classList.toggle('maxed', maxed);
+    }
+  }
+
+  let barEnabledCache = null;
+  function syncPowerEnabled() {
+    const en = isPlayerTurn() && canShoot();
+    if (en !== barEnabledCache) {
+      barEnabledCache = en;
+      powerWrap.classList.toggle('disabled', !en);
+    }
+  }
+
+  function barDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (!isPlayerTurn() || !canShoot()) return;
+    e.preventDefault();
+    ensureAudio();
+    hideHint();
+    barPointerId = e.pointerId;
+    try { powerWrap.setPointerCapture(e.pointerId); } catch (err) {}
+    fpCanvasCharge = false;
+    charging = true;
+    chargingMode = 'auto';
+    chargeStart = performance.now();
+    power = 0;
+    syncPowerBar();
+  }
+
+  function barUp(e) {
+    if (barPointerId !== e.pointerId) return;
+    e.preventDefault();
+    barPointerId = null;
+    const p = power;
+    charging = false;
+    chargingMode = 'auto';
+    power = 0;
+    syncPowerBar();
+    if (p > 0.05 && canShoot() && isPlayerTurn()) {
+      shoot(p);
+      shotInProgress = true;
+    }
+  }
+
+  powerWrap.addEventListener('pointerdown', barDown);
+  powerWrap.addEventListener('pointerup', barUp);
+  powerWrap.addEventListener('pointercancel', (e) => {
+    if (barPointerId !== e.pointerId) return;
+    barPointerId = null;
+    charging = false;
+    chargingMode = 'auto';
+    power = 0;
+    syncPowerBar();
+  });
+  powerWrap.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---- 手机设置抽屉 ----
+  function closeDrawer() { document.body.classList.remove('ui-open'); }
+  menuBtn.addEventListener('click', () => {
+    ensureAudio();
+    document.body.classList.add('ui-open');
+  });
+  backdrop.addEventListener('click', closeDrawer);
+  closeDrawerBtn.addEventListener('click', closeDrawer);
+
+  async function goFullscreenLandscape() {
+    try {
+      if (!document.fullscreenElement) {
+        const el = document.documentElement;
+        if (el.requestFullscreen) {
+          try { await el.requestFullscreen({ navigationUI: 'hide' }); }
+          catch (e1) { await el.requestFullscreen(); }
+        }
+      }
+    } catch (e) {}
+    try {
+      if (screen.orientation && screen.orientation.lock) {
+        await screen.orientation.lock('landscape');
+      }
+    } catch (e) {}
+    requestResize();
+  }
+  fsBtn.addEventListener('click', goFullscreenLandscape);
+  document.getElementById('rotateFull').addEventListener('click', goFullscreenLandscape);
+  document.addEventListener('fullscreenchange', requestResize);
+
+  // ---- 顶部提示条 ----
+  let hintTimer = 0;
+  function showHint(text, ms) {
+    if (!hintEl) return;
+    hintEl.textContent = text;
+    hintEl.classList.add('show');
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => hintEl.classList.remove('show'), ms || 4200);
+  }
+  function hideHint() {
+    if (!hintEl) return;
+    hintEl.classList.remove('show');
+    clearTimeout(hintTimer);
+  }
+
+  // ---- 启动 ----
+  detectTouchMode();
+  resizeStage();
+  window.addEventListener('resize', requestResize, { passive: true });
+  window.addEventListener('orientationchange', () => setTimeout(requestResize, 160));
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', requestResize, { passive: true });
+  }
+  window.addEventListener('load', () => setTimeout(requestResize, 60));
+
   drawCueSpotSelector();
   newGame();
+  showHint(isTouchMode()
+    ? (placingCue ? '拖动放置母球 · 松开确认' : '按住右侧力量条蓄力循环 · 松手击球')
+    : (placingCue ? '点击台面放置母球' : '按住球台 或 右侧力量条蓄力循环 · 松手击球'), 5200);
   requestAnimationFrame(loop);
 
 })();
 </script>
 </body>
 </html>
+
+
+
