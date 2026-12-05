@@ -4144,7 +4144,28 @@ var DOTA_CARD_DEFS = [
    upDesc:'使一名敌人获得 3 层无实体，并眩晕 3 回合。'},
   {line:'热血战魂|P|R|3>2|bloodSoul1~bloodSoul1',
    desc:'每打出一张牌，获得 1 点临时力量。',
-   upDesc:'每打出一张牌，获得 1 点临时力量。'}
+   upDesc:'每打出一张牌，获得 1 点临时力量。'},
+  {line:'超负荷|P|R|2|overload5~overload8',
+   desc:'打出技能牌或能力牌后，下一张攻击牌额外造成 5 点伤害。',
+   upDesc:'打出技能牌或能力牌后，下一张攻击牌额外造成 8 点伤害。'},
+  {line:'回光返照|S|R|5|borrowedTime1~borrowedTime2|EX',
+   desc:'消耗。本回合受到攻击时，恢复等量生命。',
+   upDesc:'消耗。本回合和下一回合受到攻击时，恢复等量生命。'},
+  {line:'涤罪之焰|A|R|0|enemyReg3;a5~enemyReg4;a9',
+   desc:'造成 5 点伤害，使目标获得 3 层再生。',
+   upDesc:'造成 9 点伤害，使目标获得 4 层再生。'},
+  {line:'时光倒流|S|R|3>2|rewindTurn~rewindTurn|EX',
+   desc:'消耗。生命和格挡回到上一回合结束时的数值。',
+   upDesc:'消耗。生命和格挡回到上一回合结束时的数值。'},
+  {line:'食血动物|P|R|2|killHeal10~killHeal15',
+   desc:'杀死敌人后，恢复该敌人最大生命值 10% 的生命。',
+   upDesc:'杀死敌人后，恢复该敌人最大生命值 15% 的生命。'},
+  {line:'如意棒法|P|R|3|jingu10;jinguHeal25~jingu12;jinguHeal35',
+   desc:'每攻击 4 次，获得强化：接下来 4 次攻击额外造成 10 点伤害，并回复所造成伤害 25% 的生命。',
+   upDesc:'每攻击 4 次，获得强化：接下来 4 次攻击额外造成 12 点伤害，并回复所造成伤害 35% 的生命。'},
+  {line:'反击螺旋|P|R|2|counterHelix4~counterHelix3',
+   desc:'被攻击 4 次后，对所有敌人造成 10 点伤害。',
+   upDesc:'被攻击 3 次后，对所有敌人造成 10 点伤害。'}
 ];
 var dotaCards = [];
 DOTA_CARD_DEFS.forEach(function(item,i){
@@ -12907,7 +12928,7 @@ function startCombat(enemyDef, groupIds, groupDefs){
     over:false, won:false, invincibleLeft:0, timeWarpCount:0,
     choke:null, gaze:0, reflect:false, necroMastery:false, lethality:0,
     firstAtkDone:false, paleBlue:0, orbit:null, voidFormLeft:0, echo:0, ampPwr:0,
-    dblTap:0, burst:0, kiVerse:0, quietus:0, nextEthFree:false, bulletTime:false, nextAtkReplay:0, undyingTurns:0, furySwipes:0, guardPct:0, stormPct:0, stormDmg:0, bloodSoul:0,
+    dblTap:0, burst:0, kiVerse:0, quietus:0, nextEthFree:false, bulletTime:false, nextAtkReplay:0, undyingTurns:0, borrowedTurns:0, prevTurnHp:null, prevTurnBlock:null, jinguCount:0, jinguCharges:0, jinguBonus:0, jinguHealPct:0, counterHelixNeed:0, counterHelixCount:0, counterHelixDmg:0, furySwipes:0, guardPct:0, stormPct:0, stormDmg:0, bloodSoul:0,
     corruption:false, noDraw:false, keepBlock:0, plans:0, retainAll:false,
     establish:false, masterReality:false, deva:0, selfRepair:0, winGold:0,
     hammerTime:false, swordSage:false, makeItSo:0, rebound:false,
@@ -13572,17 +13593,21 @@ function endTurn(){
   ['vul','weak','frail'].forEach(function(k){ if(b.buff[k]>0) b.buff[k]--; });
   if(curseDoubt>0) addPlayerDebuff('weak',curseDoubt);
   if(curseShame>0) addPlayerDebuff('frail',curseShame);
-  if(b.buff.intang>0) b.buff.intang--;
+  // 无实体在敌方行动结束后结算，确保 1 层能挡完本轮攻击
   // 神性离开
   if(b.stance==='div') setStance('none');
   b.cardsPlayedPrev = b.cardsPlayedThisTurn;
   b.lostHpLastTurn=b.lostHpThisTurn; b.freeUids={};
   if(b.turn===1 && b.mutagenStr){ b.buff.str-=b.mutagenStr; b.mutagenStr=0; }
   if(b.turn===7) relicHook('end7');
+  // 记录本回合结束时的生命/格挡，供「时光倒流」回溯
+  b.prevTurnHp=run.hp;
+  b.prevTurnBlock=b.block;
   // 额外回合（腾跃 / 塔罗·倒吊人 / 龙涎香）：跳过敌人行动，直接进入下一个玩家回合
   if(b.extraTurns>0){
     b.extraTurns--;
     b.keepBlockThisTurn=true;
+    if(b.buff.intang>0) b.buff.intang--;
     addLog('额外回合：跳过敌人行动！');
     startPlayerTurn();
     return;
@@ -13592,15 +13617,15 @@ function endTurn(){
   b.enemyTurnDone=false;
   b._enemyTurnActive=true;
   addLog('—— 敌人回合 ——');
+  var _turnB=b;
   var _turnToken=(b._turnLockToken=(b._turnLockToken||0)+1);
   enemyTurn();
   setTimeout(function(){
-    if(b && !b.over && !b.playerTurn && !b._enemyTurnActive && b._turnLockToken===_turnToken){
-      addLog('回合切换异常，自动进入下一回合。');
-      b.playerTurn=true;
-      try{ startPlayerTurn(); }catch(err){ b.playerTurn=true; }
-      render();
-    }
+    if(b!==_turnB || !b || b.over || b.playerTurn || b._enemyTurnActive || b._turnLockToken!==_turnToken) return;
+    addLog('回合切换异常，自动进入下一回合。');
+    b.playerTurn=true;
+    try{ startPlayerTurn(); }catch(err){ b.playerTurn=true; }
+    render();
   }, 2500);
 }
 
@@ -13612,11 +13637,12 @@ function enemyBlindLog(e){
   addLog(e.name+' 被致盲，攻击伤害归零。');
 }
 function enemyTurn(){
+  var _bt=b;
   var al = aliveEnemies();
   if(typeof HEXR!=='undefined') HEXR.onEnemyTurnStart();
   var idx = 0;
   function step(){
-    if(b.over) return;
+    if(b!==_bt || !b || _bt.over) return;
     if(idx>=al.length){ finishEnemyTurn(); return; }
     var e = al[idx++];
     if(e.hp<=0 || e.escaped){ step(); return; }
@@ -13900,6 +13926,9 @@ function finishEnemyTurn(){
   }
   if(checkWin()) return;
   if(b.over) return;
+  if(b.borrowedTurns>0) b.borrowedTurns--;
+  // 玩家无实体：等敌人行动全部结束后再减层
+  if(b.buff.intang>0) b.buff.intang--;
   b._enemyTurnActive=false;
   addLog('敌人回合结束。');
   try{ startPlayerTurn(); }
@@ -13987,12 +14016,28 @@ function playerAttack(base, hits, ctx, opts){
         e.furyTurns=3;
         _furyBase=Number(e.fury)||0;
       }
+      var _jgAtk = !!(ctx && ctx.card && cardDef(ctx.card).type==='atk' && b.jinguBonus);
+      var _jgActive = !!(_jgAtk && b.jinguCharges>0);
+      var _jgHealPct = _jgActive ? (Number(b.jinguHealPct)||0) : 0;
       var dmg = playerDamageValue(Number(base)+_furyBase, ctx, e, isArrow);
       if(b.crossfire && ctx && ctx.card && cardDef(ctx.card).type==='atk') dmg*=2;
       if(b.otherDmgDbl && b.otherDmgDbl.uid===e.uid && ctx && ctx.card && cardDef(ctx.card).type==='atk') dmg*=(b.otherDmgDbl.mult||2);
+      if(_jgActive) dmg += Number(b.jinguBonus)||0;
       if(opts.random) e = choice(aliveEnemies())||e;
+      var _jgEnemyHp = Math.max(1,Number(e.hp)||0);
       var unblocked = damageEnemy(e, dmg, {attack:true, arrow:isArrow, ctx:ctx});
       totalUnblocked += unblocked;
+      if(_jgActive){
+        var _jgDealt=Math.min(unblocked,_jgEnemyHp);
+        if(_jgHealPct>0 && _jgDealt>0) healHp(Math.floor(_jgDealt*_jgHealPct/100));
+        b.jinguCharges=Math.max(0,(Number(b.jinguCharges)||0)-1);
+      } else if(_jgAtk){
+        b.jinguCount=(Number(b.jinguCount)||0)+1;
+        if(b.jinguCount>=4){
+          b.jinguCount=0; b.jinguCharges=4;
+          addLog('如意棒法：获得强化，接下来 4 次攻击额外造成 '+(Number(b.jinguBonus)||0)+' 点伤害，并回复所造成伤害的 '+(Number(b.jinguHealPct)||0)+'%。');
+        }
+      }
       if(ctx && ctx.card && typeof CHIM!=='undefined' && CHIM.has(ctx.card,'wallop')) b.augWallop=(b.augWallop||0)+unblocked;
       if(unblocked>0){
         if(hasRelic('强悍翅膀') && unblocked>=30 && b){ b.buff.str+=2; addLog('强悍翅膀：单次命中造成 '+unblocked+' 点伤害，获得 2 点力量。'); }
@@ -14146,7 +14191,7 @@ function killEnemy(e, byDoom){
   if(hasRelic('生物样本') && e.buff.poi>0){ var others=aliveEnemies().filter(function(o){return o.uid!==e.uid;}); if(others.length){ var oo=choice(others); oo.buff.poi+=e.buff.poi; addLog('生物样本：中毒转移给 '+oo.name+'。'); } }
   relicHook('kill');
   HEXR.onKill(e);
-  fireTrigger('kill', {target:e.uid});
+  fireTrigger('kill', {target:e.uid, maxHp:e.maxHp});
   if(window.SPIRE_MP && window.SPIRE_MP.emitKill) { try{ window.SPIRE_MP.emitKill(); }catch(_mk){} }
   if(b.showOff){ b.showOffRamp=(b.showOffRamp||0)+2; }
   checkWin();
@@ -14186,6 +14231,15 @@ function triggerStorm(e){
   damageEnemy(e,dmg,{storm:true});
   addLog('风暴涌动：反弹 '+dmg+' 点伤害。');
 }
+function triggerCounterHelix(){
+  if(!b || b.over || !(b.counterHelixNeed>0)) return;
+  b.counterHelixCount=(Number(b.counterHelixCount)||0)+1;
+  if(b.counterHelixCount < b.counterHelixNeed) return;
+  b.counterHelixCount=0;
+  var dmg=Math.max(1,Number(b.counterHelixDmg)||10);
+  aliveEnemies().forEach(function(e){ damageEnemy(e,dmg,{counterHelix:true}); });
+  addLog('反击螺旋：对所有敌人造成 '+dmg+' 点伤害。');
+}
 function damagePlayer(dmg, opts){
   opts=opts||{};
   if(window.SPIRE_MP && window.SPIRE_MP.spectating && window.SPIRE_MP.combat) return 0;
@@ -14204,6 +14258,7 @@ function damagePlayer(dmg, opts){
   if(b.colossus && opts.attacker && opts.attacker.buff && opts.attacker.buff.vul>0) dmg=Math.floor(dmg*0.5);
   if(b.guardPct>0 && dmg>0) dmg=Math.max(1,Math.floor(dmg*(100-b.guardPct)/100));
   if(b.buff.intang>0 && dmg>0) dmg=1;
+  if(opts.attack && !opts.thorns && opts.attacker && opts.attacker.hp>0) triggerCounterHelix();
   /* 滑溜（玩家）：接下来受到的每次攻击只造成 1 点伤害，每层抵挡一次。
      玩家滑溜存在 b.slippery（敌方符文“缩小引擎”等来源），旧存档可能落在 b.buff 里，两处都认。 */
   var _slipPl=(Number(b.slippery)||0)+(b.buff?(Number(b.buff.slippery)||0):0);
@@ -14250,13 +14305,14 @@ function damagePlayer(dmg, opts){
     else loseHp(hpDmg, opts.source||'attack', opts.attacker, true);
     if(hpDmg>0) HEXR.onPlayerHit(hpDmg,opts);
   }
-  if(dmg>0){
+  if(b.dmg>0){
     var _pwho=opts.attacker&&opts.attacker.name?opts.attacker.name:'';
     var _psrc=opts.source==='beat'?'心脏节拍':opts.source==='burn'?'灼伤':opts.source==='thorns'?'荆棘':opts.source==='constricted'?'缠绕':'';
     var _pline=_pwho?(_pwho+' 对你造成 '+dmg+' 点伤害'):(_psrc?(_psrc+' 对你造成 '+dmg+' 点伤害'):('你受到 '+dmg+' 点伤害'));
     if(blocked>0&&hpDmg<=0) addLog(_pline+'，被格挡完全抵消（格挡 -'+blocked+'）。');
     else addLog(_pline+(blocked>0?'（格挡 -'+blocked+'）':'')+'，生命 '+Math.max(0,run.hp)+'/'+run.maxHp+'。');
   }
+  if(opts.attack && b.borrowedTurns>0 && hpDmg>0 && !b.over){ healHp(hpDmg); }
   render();
   return hpDmg;
 }
@@ -14750,6 +14806,8 @@ function restartRoom(){
   var eventSnapStr = run && run.eventSnap;
   var snapStr = (wasEventResult && eventSnapStr) ? eventSnapStr : roomSnap;
   if(!snapStr || (S!=='combat'&&S!=='gameover'&&S!=='event'&&S!=='eventresult'&&S!=='shop')) return;
+  var oldB = b;
+  if(oldB && oldB._finishTimer){ clearTimeout(oldB._finishTimer); oldB._finishTimer=null; }
   var s=JSON.parse(snapStr); run=s.run; S=s.S; b=s.b; if(s.event) run.event=s.event; if(s.shop) shop=s.shop; run.evBefore=null; run.evDelta=null; run.eventResolved=false;
   if(typeof CHIM!=='undefined' && CHIM.installDeckHook) CHIM.installDeckHook();
   ensureMapLinks();
@@ -14765,7 +14823,13 @@ function restartRoom(){
     roomSnap=JSON.stringify({run:run,S:'shop',b:null,shop:shop,rng:CMOD.snapshot()});
   }
   if(window.__spireHexClose) window.__spireHexClose();
-  addLog((s.S==='combat'?'重新战斗':s.S==='shop'?'重新开店':'重新选择')+'：回到进入房间时的状态。'); save(); render();
+  if(S==='combat'){
+    log=[];
+    addLog('重新战斗：回到第一回合开始。');
+  } else {
+    addLog((s.S==='shop'?'重新开店':'重新选择')+'：回到进入房间时的状态。');
+  }
+  save(); render();
   if(run && run.pendingForge) setTimeout(function(){ try{ if(window.__spireForgeOpenPending) window.__spireForgeOpenPending(); }catch(e){} },60); }
 function discardPotion(i){ var p=run.potions[i]; if(!p) return; run.potions.splice(i,1); addLog('丢弃了 '+p.name+'。'); save(); render(); }
 function rewardNeedsPick(rw){
@@ -16134,6 +16198,7 @@ return {
   _internals:{ applyOps:function(o,c){SPIRE_ENGINE_CARDS.applyOps(o,c); }, gainBlock:gainBlock,
     damageEnemy:damageEnemy, damagePlayer:damagePlayer, playerAttack:playerAttack, loseHp:loseHp, cleansePlayerDebuffs:cleansePlayerDebuffs,
     healHp:healHp, gainGold:gainGold, gainStars:gainStars, drawCards:drawCards, discardCard:discardCard,
+    updateRedSkull:updateRedSkull,
     aliveEnemies:aliveEnemies,
     exhaustCard:exhaustCard, channelOrb:channelOrb, evokeOrb:evokeOrb, setStance:setStance, addMantra:addMantra,
     summonOsty:summonOsty, ostyAttack:ostyAttack, markOstyFx:markOstyFx, fireArrow:fireArrow, dislodgeArrow:dislodgeArrow, setYY:setYY,
@@ -16577,8 +16642,21 @@ case 'beetle4': B.beetleTurns=4; break;
       case 'thn': B.buff.thn+=v; if(v) E.addLog('你获得 '+v+' 点荆棘（当前 '+B.buff.thn+'）。'); if((HEXR.hasName('火焰屏障') || HEXR.has('src_p_216')) && ctx.card&&E.cardDef(ctx.card)&&E.cardDef(ctx.card).name==='火焰屏障') B.hexFlame=true; break;
       case 'storm': B.stormPct=Math.max(Number(B.stormPct)||0,Math.max(0,Math.min(100,Number(v)||0))); break;
       case 'stormDmg': B.stormDmg=Math.max(Number(B.stormDmg)||0,Math.max(1,Number(v)||1)); E.addLog('风暴涌动：受到攻击时 '+B.stormPct+'% 概率反弹 '+B.stormDmg+' 点伤害。'); break;
+      case 'counterHelix': {
+        var _chThreshold=Math.max(1,Math.floor(Number(v)||4));
+        B.counterHelixNeed=B.counterHelixNeed>0?Math.min(B.counterHelixNeed,_chThreshold):_chThreshold;
+        B.counterHelixDmg=10;
+        if(B.counterHelixCount==null) B.counterHelixCount=0;
+        E.addLog('反击螺旋：每被攻击 '+B.counterHelixNeed+' 次，对所有敌人造成 '+B.counterHelixDmg+' 点伤害。');
+        break;
+      }
       case 'thnTurn': B.buff.thn+=v; B.tempThn=(B.tempThn||0)+v; if(v) E.addLog('你获得 '+v+' 点荆棘（当前 '+B.buff.thn+'）。'); break;
       case 'reg': B.buff.reg+=v; if(v) E.addLog('你获得 '+v+' 点再生（当前 '+B.buff.reg+'）。'); break;
+      case 'enemyReg': {
+        var _regT=tgt(ctx);
+        if(_regT && _regT.hp>0 && v>0){ _regT.buff.reg=(_regT.buff.reg||0)+v; E.addLog(_regT.name+' 获得 '+v+' 层再生。'); }
+        break;
+      }
       case 'art': B.buff.art+=v; if(v) E.addLog('你获得 '+v+' 层神器（当前 '+B.buff.art+'）。'); break;
       case 'bar': B.buff.bar=1; E.addLog('你获得壁垒。'); break;
       case 'plat': B.buff.plat+=v; if(v) E.addLog('你获得 '+v+' 层覆甲（当前 '+B.buff.plat+'）。'); break;
@@ -16637,6 +16715,21 @@ case 'beetle4': B.beetleTurns=4; break;
       case 'dblTap': B.dblTap=v; break;
       case 'atkReplay': B.nextAtkReplay=(B.nextAtkReplay||0)+v; break;
       case 'undying': B.undyingTurns=Math.max(Number(B.undyingTurns)||0,Number(v)||0); break;
+      case 'borrowedTime': B.borrowedTurns=Math.max(Number(B.borrowedTurns)||0,Number(v)||0); break;
+      case 'rewindTurn': {
+        if(B.prevTurnHp==null || B.prevTurnBlock==null){ E.addLog('时光倒流：没有可回溯的上一回合。'); break; }
+        var _rwHp=Math.max(1,Math.min(Number(B.prevTurnHp)||0,run().maxHp));
+        var _rwBlock=Math.max(0,Number(B.prevTurnBlock)||0);
+        var _rwOldHp=run().hp;
+        run().hp=_rwHp;
+        B.block=_rwBlock;
+        if(_rwHp>_rwOldHp && typeof STATS!=='undefined' && STATS.add) STATS.add('hpHealed',_rwHp-_rwOldHp);
+        if(I.updateRedSkull) I.updateRedSkull();
+        if(window.SPIRE_MP_HOOK && SPIRE_MP_HOOK.playerHpChanged){ try{ SPIRE_MP_HOOK.playerHpChanged(run().hp,run().maxHp,B.block); }catch(_rwE){} }
+        E.addLog('时光倒流：生命和格挡回到上一回合结束时的数值（'+run().hp+' 生命，'+B.block+' 格挡）。');
+        E.render();
+        break;
+      }
       case 'furySwipes': B.furySwipes=(Number(B.furySwipes)||0)+(Number(v)||0); break;
       case 'guard': B.guardPct=Math.max(Number(B.guardPct)||0,Number(v)||0); break;
       case 'cleanseDebuff': I.cleansePlayerDebuffs(); break;
@@ -17205,7 +17298,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
       case 'removeUncommon': E.openPicker({mode:'remove',n:1,title:'移除一张罕见牌',rarity:'U',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'removeRare': E.openPicker({mode:'remove',n:1,title:'移除一张稀有牌',rarity:'R',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'removeRand': { var _rrd=run().deck.filter(function(c){var d=E.cardDef(c);return d&&!d.curse&&!d.token;}); if(_rrd.length){ run().deck.splice(run().deck.indexOf(_rrd[Math.floor(CMOD.rnd()*_rrd.length)]),1); } break; }
-      case 'removeCurse': { var ci2=run().deck.findIndex(function(c){var d=cardDef(c);return d&&(d.curse||d.type==='curse')&&!d.noRemove;}); if(ci2>=0){ var _pc=cardDef(run().deck[ci2]); if(_pc&&_pc.name==='寄生'){ run().maxHp=Math.max(1,(run().maxHp||1)-3); run().hp=Math.min(run().hp||run().maxHp,run().maxHp); } run().deck.splice(ci2,1); } break; }
+      case 'removeCurse': { var ci2=run().deck.findIndex(function(c){var d=E.cardDef(c);return d&&(d.curse||d.type==='curse')&&!d.noRemove;}); if(ci2>=0){ var _pc=E.cardDef(run().deck[ci2]); if(_pc&&_pc.name==='寄生'){ run().maxHp=Math.max(1,(run().maxHp||1)-3); run().hp=Math.min(run().hp||run().maxHp,run().maxHp); } run().deck.splice(ci2,1); } break; }
       case 'upgrade': { var _ut=(typeof op.v==='string')?op.v:null; var _ulbl=_ut?({atk:'攻击',skl:'技能',pwr:'能力'}[_ut]||''):''; E.openPicker({mode:'upgrade',n:(typeof v==='number'?v:1),type:_ut,title:_ut?('升级一张'+_ulbl+'牌'):'升级一张牌',after:function(){E._internals.advanceFloorDone();}}); break; }
       case 'transform': E.openPicker({mode:'transform',n:1,title:'转化一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
       case 'card': E.openPicker({mode:'card',title:'选择一张牌',after:function(){E._internals.advanceFloorDone();}}); break;
@@ -17367,7 +17460,7 @@ case 'orbDFull': for(var odf=0;odf<B.orbSlots;odf++) I.channelOrb('dark'); break
         });
         break;
       }
-      case 'purgeCurses': run().deck=run().deck.filter(function(c){var d=cardDef(c);if(d&&(d.curse||d.type==='curse')&&!d.noRemove){if(d.name==='寄生'){run().maxHp=Math.max(1,(run().maxHp||1)-3);run().hp=Math.min(run().hp||run().maxHp,run().maxHp);}return false;}return true;}); break;
+      case 'purgeCurses': run().deck=run().deck.filter(function(c){var d=E.cardDef(c);if(d&&(d.curse||d.type==='curse')&&!d.noRemove){if(d.name==='寄生'){run().maxHp=Math.max(1,(run().maxHp||1)-3);run().hp=Math.min(run().hp||run().maxHp,run().maxHp);}return false;}return true;}); break;
       case 'lhpPct': I.loseHp(Math.max(1,Math.floor(run().maxHp*v/100)),'card'); break;
       case 'mhpPct': { var mp=Math.floor(run().maxHp*v/100); run().maxHp=Math.max(1,run().maxHp+mp); run().hp=Math.min(run().hp,run().maxHp); break; }
       case 'upBasics': run().deck.forEach(function(c){var d=E.cardDef(c); if(d&&(isStrikeCard(d)||isDefendCard(d))) c.ups=Math.max(c.ups,1);}); break;
@@ -17449,6 +17542,15 @@ case 'blockTriple': B.block*=3; break;
       case 'exhCount': I.playerAttack(B.exhaust.length,1,ctx); break;
       case 'aa': I.playerAttack(v,1,ctx,{all:true}); break;
       case 'heal': I.healHp(v); break;
+      case 'healKillMax': {
+        var _khMax=Number(ctx&&ctx.maxHp)||0;
+        if(!_khMax && ctx && ctx.target!=null){
+          var _khe=B.enemies.find(function(x){return x.uid===ctx.target;});
+          if(_khe) _khMax=Number(_khe.maxHp)||0;
+        }
+        if(_khMax>0 && v>0){ var _kh=Math.floor(_khMax*v/100); if(_kh>0) I.healHp(_kh); }
+        break;
+      }
       case 'shuffleDisc': B.discard.forEach(function(c){B.draw.push(c);}); B.discard=[]; B.draw.sort(function(){return CMOD.rnd()-0.5;}); break;
       case 'chooseType': {
         var ctOpts=chooseTypeCards(op.type||null,Math.max(1,v||3),op.color||null,null);
@@ -17542,6 +17644,7 @@ case 'blockTriple': B.block*=3; break;
       case 'greed': { var gb=e&&e.hp; I.playerAttack(v,1,ctx); if(e&&e.hp<=0&&gb>0) I.gainGold(v); break; }
       case 'panache': B.panache=v; B.panacheCount=0; break;
       case 'bloodSoul': B.bloodSoul=(B.bloodSoul||0)+v; if(v) E.addLog('获得「热血战魂」：每打出一张牌，获得 '+v+' 点临时力量。'); break;
+      case 'overload': B.triggers.push({on:'skl',ops:[{k:'vig',v:v}]},{on:'pwr',ops:[{k:'vig',v:v}]}); break;
       case 'sadistic': B.sadistic=v; break;
       case 'bomb': B.bomb={t:3,dmg:v}; break;
       case 'thinkAhead': I.drawCards(2); E.openPicker({mode:'thinkahead'}); break;
@@ -17569,6 +17672,9 @@ case 'blockTriple': B.block*=3; break;
         break;
       }
       case 'onKillEnergy': B.triggers.push({on:'kill',ops:[{k:'en',v:v}]}); break;
+      case 'killHeal': B.triggers.push({on:'kill',ops:[{k:'healKillMax',v:v}]}); break;
+      case 'jingu': B.jinguBonus=v; B.jinguCount=0; B.jinguCharges=0; break;
+      case 'jinguHeal': B.jinguHealPct=v; break;
       case 'bombArrow': B.triggers.push({on:'imp',ops:[{k:'arrowAoe',v:v}]}); break;
       case 'arrowAoe': I.playerAttack(v,1,ctx,{all:true}); break;
       case 'lutePower': B.triggers.push({on:'melody',ops:[{k:'playTop',v:1}]}); break;
@@ -18354,11 +18460,11 @@ function achievementModal(filter){
       '<div class="ach-foot">'+(on?'<span class="ach-count">触发 ×'+a.count+'</span>':'<span class="ach-locked">未解锁</span>')+'</div></div>';
   }).join('');
   if(!cards) cards='<div class="ach-empty">这个筛选下还没有成就。</div>';
-  modal('<div class="ach-head"><div><h2>成就</h2><div class="ach-sub">《杀戮尖塔》1 代 '+s1.total+' 项 + 2 代 '+s2.total+' 项 · 触发次数跨局累计</div></div>'+
+  modal('<div class="ach-head"><div><h2>成就</h2><div class="ach-sub"></div></div>'+
     '<div class="ach-total">'+sAll.unlocked+'/'+sAll.total+'<small>已解锁 · 共触发 '+sAll.triggers+' 次</small></div></div>'+
     '<div class="ach-tabs">'+tabHTML+'</div>'+
     '<div class="ach-grid">'+cards+'</div>'+
-    '<div class="ach-note">每局同一成就最多触发一次；完成后仍可再次触发并累计次数。1 代 46 项、2 代 22 项，共 '+sAll.total+' 项。2 代地区成就按当前四幕的 2 代首领池映射：第 1 幕=蔓生林，第 2 幕=底层码头，第 3 幕=蜂巢，第 4 幕=荣光。跨局击败对应首领后点亮。</div>','ach-modal');
+    '<div class="ach-note">每局同一成就最多触发一次；完成后仍可再次触发并累计次数。</div>','ach-modal');
 }
 
 /* ---------- 程序化符印 ---------- */
@@ -18785,7 +18891,7 @@ var STATUS_NAME={str:'力量',dex:'敏捷',met:'金属化',thn:'荆棘',reg:'再
   unkillable:'难以杀灭',vigorSpark:'活力火花',painPoke:'疼痛戳刺',territory:'领地意识',
   paperHurt:'纸伤难愈',evilCurse:'恶咒',brittle:'脆弱',infect:'感染',wither:'凋萎',
   toxin:'毒素',call:'呼唤',vigor:'活力',sunder:'瓦解',territorial:'领地意识',slippery:'滑溜'};
-var STATUS_TIP={str:'每点使攻击伤害 +1。',dex:'每点使获得的格挡 +1。',met:'回合结束获得等同层数的格挡。',thn:'受到攻击时反弹等同层数的伤害。',reg:'回合结束回复等同层数的生命。',art:'抵消下一次负面状态。',bar:'格挡在回合开始时不再清空。',plat:'受到攻击伤害后失去 1 层。',intang:'受到的伤害降为 1。',vul:'受到的攻击伤害 +50%。',weak:'造成的攻击伤害 -25%。',frail:'获得的格挡 -25%。',poi:'回合开始失去等同层数的生命然后减 1。',burn:'回合开始失去等同层数的生命然后减 1。',shrink:'攻击伤害 -30%；层数为剩余回合数，每回合减 1，到 0 时消失。',focus:'提升充能球效果。',buffer:'抵消下一次生命损失。',shivBuff:'每支小刀额外造成等同层数的伤害。',rit:'回合结束获得等同层数的力量。',fur:'受到攻击时获得等同层数的力量。',mark:'被标记；「点穴」会对有标记的敌人造成等同标记层数的伤害，神器可抵消。',entangle:'本回合不能打出攻击牌；回合结束后解除。',hex:'打出非攻击牌时，将 1 张「晕眩」放入抽牌堆。',confuse:'抽到的牌费用随机。',constrict:'回合结束时失去等同层数的生命。',drawDown:'下回合少抽等同层数的牌。',addDraw:'下回合多抽等同层数的牌。',atkDown:'受到攻击伤害时，攻击力等量降低；在其回合结束时重置为 0。虚弱对其无效。',fasten:'本场战斗中，每张「防御」牌额外获得等同层数的格挡。',lock:'每层使其受到的攻击伤害 +25%。',doom:'敌人回合结束时若末日≥剩余生命，直接处决。',
+var STATUS_TIP={str:'每点使攻击伤害 +1。',dex:'每点使获得的格挡 +1。',met:'回合结束获得等同层数的格挡。',thn:'受到攻击时反弹等同层数的伤害。',reg:'回合结束回复等同层数的生命。',art:'抵消下一次负面状态。',bar:'格挡在回合开始时不再清空。',plat:'受到攻击伤害后失去 1 层。',intang:'受到的伤害降为 1；敌方行动结束后减 1 层。',vul:'受到的攻击伤害 +50%。',weak:'造成的攻击伤害 -25%。',frail:'获得的格挡 -25%。',poi:'回合开始失去等同层数的生命然后减 1。',burn:'回合开始失去等同层数的生命然后减 1。',shrink:'攻击伤害 -30%；层数为剩余回合数，每回合减 1，到 0 时消失。',focus:'提升充能球效果。',buffer:'抵消下一次生命损失。',shivBuff:'每支小刀额外造成等同层数的伤害。',rit:'回合结束获得等同层数的力量。',fur:'受到攻击时获得等同层数的力量。',mark:'被标记；「点穴」会对有标记的敌人造成等同标记层数的伤害，神器可抵消。',entangle:'本回合不能打出攻击牌；回合结束后解除。',hex:'打出非攻击牌时，将 1 张「晕眩」放入抽牌堆。',confuse:'抽到的牌费用随机。',constrict:'回合结束时失去等同层数的生命。',drawDown:'下回合少抽等同层数的牌。',addDraw:'下回合多抽等同层数的牌。',atkDown:'受到攻击伤害时，攻击力等量降低；在其回合结束时重置为 0。虚弱对其无效。',fasten:'本场战斗中，每张「防御」牌额外获得等同层数的格挡。',lock:'每层使其受到的攻击伤害 +25%。',doom:'敌人回合结束时若末日≥剩余生命，直接处决。',
   charge:'流电：受到攻击时对攻击者造成等同层数的伤害。',timid:'胆小：受到的伤害提高。',hardShell:'硬化外壳：抵挡等同层数的伤害后被消耗。',
   soulChain:'魂缚锁链：回合结束时失去等同层数的生命。',hive:'人体蜂房：攻击时召唤等同层数的随从伤害。',unkillable:'难以杀灭：生命不会降到 1 以下。',
   vigorSpark:'活力火花：每点使攻击伤害 +1。',painPoke:'疼痛戳刺：受到攻击时攻击者获得 1 层疼痛。',territory:'领地意识：受到的伤害降低。',
@@ -18820,6 +18926,15 @@ function extraStateChips(){
   if(b.noBlockTurns>0) put('无法格挡','接下来 '+b.noBlockTurns+' 回合无法获得格挡。');
   if(b.cardCapThisTurn>0 && b.cardCapThisTurn<99){ var _cpp=Number(b.cardsPlayedThisTurn)||0; put('出牌限制','本回合最多打出 '+b.cardCapThisTurn+' 张牌，已打出 '+_cpp+' 张。',_cpp+'/'+b.cardCapThisTurn); }
   if(b.undyingTurns>0) put('薄葬','生命值最低为 1，剩余 '+b.undyingTurns+' 回合。',b.undyingTurns,true);
+  if(b.borrowedTurns>0) put('回光返照','受到攻击时恢复等量生命，剩余 '+b.borrowedTurns+' 回合。',b.borrowedTurns,true);
+  if(b.jinguBonus){
+    if(b.jinguCharges>0) put('如意棒法','接下来 '+b.jinguCharges+' 次攻击额外造成 '+b.jinguBonus+' 点伤害，并回复所造成伤害的 '+b.jinguHealPct+'%。',b.jinguCharges,true);
+    else { var _jgN=Number(b.jinguCount)||0; put('如意棒法','已攻击 '+_jgN+'/4 次，再攻击 '+(4-_jgN)+' 次获得强化。',_jgN+'/4',true); }
+  }
+  if(b.counterHelixNeed>0){
+    var _chN=Number(b.counterHelixCount)||0, _chNeed=Number(b.counterHelixNeed)||4;
+    put('反击螺旋','每被攻击 '+_chNeed+' 次，对所有敌人造成 '+(Number(b.counterHelixDmg)||10)+' 点伤害。已计数 '+_chN+'/'+_chNeed+'。',_chN+'/'+_chNeed,true);
+  }
   if(b.guardPct>0) put('激怒','本回合承受伤害降低 '+b.guardPct+'%。',b.guardPct,true);
   if(b.nextAtkReplay>0) put('集中火力','下一张攻击牌重放 '+b.nextAtkReplay+' 次。',b.nextAtkReplay,true);
   if(b.noDraw) put('无法抽牌','本回合内不能再抽牌；回合结束后解除。');
@@ -19252,7 +19367,7 @@ function renderTop(){ closePotionCtx();
     (r.hexOn?'<button class="btn sm" data-act="hex-panel" data-tip="'+hexTipAttr+'" style="border-color:#6b4b8a;color:#c9b8e8">海克斯 '+hexCount+'</button>':'')+
     '<div style="flex:1"></div>'+
     '<button class="btn sm" data-act="loadout" title="配装 / 模组调试台">⚙</button>'+
-    '<button class="btn sm" id="top-restart" data-act="restart-room" title="重启房间：商店回到进店时，战斗中重新战斗，事件中重新选择" style="pointer-events:auto" '+((E.roomSnap&&(E.S==='combat'||E.S==='event'||E.S==='eventresult'||E.S==='shop'||E.S==='gameover'))?'':'disabled')+'>重开</button>'+
+    '<button class="btn sm" id="top-restart" data-act="restart-room" title="重启房间：商店回到进店时，战斗中回到第一回合开始，事件中重新选择" style="pointer-events:auto" '+((E.roomSnap&&(E.S==='combat'||E.S==='event'||E.S==='eventresult'||E.S==='shop'||E.S==='gameover'))?'':'disabled')+'>重开</button>'+
     '<button class="btn sm" data-act="stats-open" title="统计数据">统计</button>'+
     '<button class="btn sm" data-act="achievements" title="成就 · 1代+2代">成就</button>'+
     '<button class="btn sm" data-act="map-open" title="查看当前地图（不离开当前界面）" style="pointer-events:auto">地图</button>'+
