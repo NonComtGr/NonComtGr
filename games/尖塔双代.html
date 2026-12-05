@@ -530,7 +530,9 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .mech-row{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:10px;flex-wrap:wrap}
 .mech-lbl{font-size:10px;color:#8b97a1;letter-spacing:.1em}
 .orb-row{display:flex;gap:5px}
-.orb{width:30px;height:30px;border-radius:50%;border:1px solid #c9a227;display:grid;place-items:center;font-size:11px;font-family:var(--font-t);background:radial-gradient(circle at 35% 30%,#2a333a,#10151a);box-shadow:0 0 10px rgba(201,162,39,.2)}
+.orb{width:30px;height:30px;border-radius:50%;border:1px solid #c9a227;display:grid;place-items:center;font-size:11px;font-family:var(--font-t);background:radial-gradient(circle at 35% 30%,#2a333a,#10151a);box-shadow:0 0 10px rgba(201,162,39,.2);position:relative}
+.orb-core{line-height:1;pointer-events:none;transform:translateY(-1px)}
+.orb-val{position:absolute;right:0;bottom:-1px;min-width:9px;padding:0 1px;border-radius:5px;background:rgba(5,8,10,.84);color:#f2e8d0;font-family:var(--font-b);font-size:8px;font-weight:700;line-height:1.15;text-align:center;text-shadow:0 0 3px #000;pointer-events:none}
 .stance-badge{padding:3px 12px;border:1px solid #8e9aa4;border-radius:12px;font-family:var(--font-t);font-size:13px;letter-spacing:.1em}
 .mantra-bar{width:64px;height:7px;background:#241d2e;border:1px solid #4a3355;border-radius:2px;overflow:hidden}
 .mantra-bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6fb0,#e8d18a)}
@@ -658,6 +660,12 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .codex-item.t-atk b,.codex-item.t-skl b,.codex-item.t-pwr b,.codex-item.t-curse b{color:#efe2c2}
 .codex-card-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px 12px;justify-items:center;padding:10px 0 18px;align-items:start}
 .codex-type-summary{display:flex;align-items:center;gap:6px 9px;flex-wrap:wrap;margin:0 0 10px;padding:7px 10px;border:1px solid #2f3b44;background:linear-gradient(90deg,#161e24,#11171c);border-radius:3px;font-size:11px;line-height:1.4;color:#87939d}
+.codex-rarity-summary{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:2px 0 4px;padding:7px 10px;border:1px solid #2f3b44;background:linear-gradient(90deg,#161e24,#11171c);border-radius:3px;font-size:11px;line-height:1.5;color:#87939d}
+.codex-rarity-summary b{font-size:12px;font-weight:600;font-family:var(--font-t)}
+.codex-rarity-head{display:flex;align-items:center;gap:7px;margin:16px 0 9px;padding-bottom:5px;border-bottom:1px solid #2b353d;font-size:13px;font-weight:600;letter-spacing:.14em;font-family:var(--font-t)}
+.codex-rarity-dot{width:7px;height:7px;border-radius:50%;background:currentColor;box-shadow:0 0 9px currentColor;flex:none}
+.codex-rarity-count{margin-left:auto;font-size:10px;color:#7f8d97;letter-spacing:.04em;font-weight:400;font-family:var(--font-b)}
+.codex-item .ci-rar{font-size:10px;letter-spacing:.04em}
 .cts-scope{color:#6f7b85;font-size:10px;letter-spacing:.08em;white-space:nowrap}
 .cts-total{color:#a9b5be;white-space:nowrap}
 .cts-total b{color:#e3d3a6;font-size:12px}
@@ -1012,6 +1020,7 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   .res-badge .rv{font-size:12px}.res-badge .rl{font-size:7px}
   .mech-row{margin-top:3px;gap:5px}
   .orb{width:21px;height:21px;font-size:9px}
+  .orb-val{font-size:7px;min-width:8px;padding:0 1px;bottom:0}
   .stance-badge{font-size:9px;padding:1px 6px}
   .mantra-bar{width:42px;height:5px}
   .arena{bottom:8%}
@@ -1300,6 +1309,7 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   .player-panel .res-badge .rv{font-size:10px}
   .player-panel .res-badge .rl{font-size:6px}
   .player-panel .orb{width:18px;height:18px;font-size:8px}
+  .player-panel .orb-val{font-size:7px;min-width:8px;padding:0 1px;bottom:-1px;border-radius:3px}
   .player-panel .stance-badge{font-size:8px;padding:0 4px}
   .player-panel .osty-panel{flex-direction:row;align-items:center;gap:3px;height:18px;max-height:18px;margin-top:1px;overflow:hidden}
   .player-panel .osty-panel .osty-head{gap:2px;flex:0 0 auto}
@@ -13442,7 +13452,6 @@ function endTurn(){
   if(b.tempStr){ b.buff.str-=b.tempStr; b.tempStr=0; }
   if(b.tempThn){ b.buff.thn-=b.tempThn; b.tempThn=0; }
   if(b.tempDex){ b.buff.dex-=b.tempDex; b.tempDex=0; }
-  if(b.tempFocus){ b.buff.focus-=b.tempFocus; b.tempFocus=0; }
   b.colossus=false;
   b.grapple=null;
   if(b.enlightTurn) b.enlightTurn=false;
@@ -13574,6 +13583,8 @@ function endTurn(){
     for(var _oe=1;_oe<_orbKinds;_oe++) orbPassives();
     if(_orbKinds>1) addLog('森罗万象：'+_orbKinds+' 种充能球，额外触发 '+(_orbKinds-1)+' 次被动。');
   }
+  /* 临时集中要参与本回合结束的充能球被动结算，之后再移除。 */
+  if(b.tempFocus){ b.buff.focus-=b.tempFocus; b.tempFocus=0; }
   if(hasRelic('冻结核心')){ if(b.orbs.length<b.orbSlots) channelOrb('frost'); }
   // 奥斯蒂自主攻击
   if(b.osty && b.osty.hp>0){ ostyAttack(4 + (b.osty.bonus||0)); }
@@ -19723,18 +19734,31 @@ function closeMapModal(){
 }
 
 /* ---------- 战斗 ---------- */
+function orbFocusVal(){ return (E.b && E.b.buff && Number(E.b.buff.focus)) || 0; }
+function orbCoreBonus(){ return (E.hasRelic && E.hasRelic('注能核心')) ? 1 : 0; }
+function orbEffectNum(o){
+  var f=orbFocusVal();
+  if(o.type==='lightning') return 3+f+orbCoreBonus();
+  if(o.type==='frost') return 2+f;
+  if(o.type==='dark') return Number(o.value)||0;
+  if(o.type==='glass') return (Number(o.value)||0)+f;
+  return 0;
+}
 function orbHtml(o){
-  var col={lightning:'#e8d18a',frost:'#8fd0e8',dark:'#b79ad8',plasma:'#e0a05a'}[o.type]||'#c9a227';
-  var nm={lightning:'闪电',frost:'冰霜',dark:'黑暗',plasma:'等离子'}[o.type]||o.type;
-  var val=o.type==='dark'?o.value:'';
-  return '<div class="orb" style="border-color:'+col+';color:'+col+'" data-tip="'+nm+'|'+esc(orbTip(o))+'">'+(val||nm.slice(0,1))+'</div>';
+  var col={lightning:'#e8d18a',frost:'#8fd0e8',dark:'#b79ad8',plasma:'#e0a05a',glass:'#9fc6b0'}[o.type]||'#c9a227';
+  var nm={lightning:'闪电',frost:'冰霜',dark:'黑暗',plasma:'等离子',glass:'玻璃'}[o.type]||o.type;
+  var dg=6+orbFocusVal();
+  var val=o.type==='plasma'?'+1':(o.type==='dark'?(dg>=0?'+'+dg:String(dg)):String(orbEffectNum(o)));
+  var core=o.type==='dark'?String(Number(o.value)||0):nm.slice(0,1);
+  return '<div class="orb" style="border-color:'+col+';color:'+col+'" data-tip="'+nm+'|'+esc(orbTip(o))+'"><span class="orb-core">'+core+'</span><b class="orb-val">'+val+'</b></div>';
 }
 function orbTip(o){
-  var f=E.b.buff.focus||0;
-  if(o.type==='lightning') return '回合结束对随机敌人造成 '+(3+f)+' 点伤害。激发：对随机敌人造成 '+(8+f)+' 点伤害。';
-  if(o.type==='frost') return '回合结束获得 '+(2+f)+' 点格挡。激发：获得 '+(5+f)+' 点格挡。';
-  if(o.type==='dark') return '回合结束累积 '+(6+f)+' 点伤害。激发：对生命最低的敌人造成累积伤害。当前 '+o.value+'。';
+  var f=orbFocusVal(), cb=orbCoreBonus(), ftxt=f?('（含集中 '+f+'）'):'';
+  if(o.type==='lightning') return '回合结束对随机敌人造成 '+(3+f+cb)+' 点伤害'+ftxt+'。激发：对随机敌人造成 '+(8+f+cb)+' 点伤害。';
+  if(o.type==='frost') return '回合结束获得 '+(2+f)+' 点格挡'+ftxt+'。激发：获得 '+(5+f)+' 点格挡。';
+  if(o.type==='dark') return '回合结束累积 '+(6+f)+' 点伤害'+ftxt+'。激发：对生命最低的敌人造成累积伤害。当前 '+o.value+'。';
   if(o.type==='plasma') return '回合开始 +1 能量。激发：+2 能量。';
+  if(o.type==='glass'){ var gv=(Number(o.value)||0)+f; return '回合结束对所有敌人造成 '+gv+' 点伤害'+ftxt+'，然后此球伤害 -1。激发：对所有敌人造成 '+(2*gv)+' 点伤害。'; }
   return '';
 }
 function watcherStanceTip(s){
@@ -22041,7 +22065,19 @@ function codexScreen(){
         return list.map(function(it){ return '<div class="codex-card-hit" data-act="codex-card" data-char="'+esc(ck)+'" data-idx="'+it.idx+'" title="点击放大查看卡牌详情">'+cardHTML({char:ck,idx:it.idx,ups:0},{act:'codex-card',char:ck,idx:it.idx})+'</div>'; }).join('');
       })()+'</div>';
   } else if(tab==='relics'){
-    body='<div class="codex-grid">'+D.relics.map(function(r){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(r.name,'rel',40)+'</div><b>'+esc(r.name)+'</b> <span>'+r.rarity+(r.char?' · '+esc(D.chars[r.char]?D.chars[r.char].name:r.char):'')+'</span><br><span>'+esc(r.desc)+'</span></div>'; }).join('')+'</div>';
+    var _relOrder=['B','C','U','R','L','S'];
+    var _relLabel={B:'基础',C:'普通',U:'罕见',R:'稀有',L:'首领',S:'特殊'};
+    var _relColor={B:'#7d8894',C:'#8b95a0',U:'#4a86b8',R:'#a07ac0',L:'#c9a227',S:'#6f9e8f'};
+    var _relGroups={};
+    D.relics.forEach(function(r){ var k=_relLabel[r.rarity]?r.rarity:'S'; (_relGroups[k]=_relGroups[k]||[]).push(r); });
+    var _relSummary=_relOrder.filter(function(k){return _relGroups[k]&&_relGroups[k].length;}).map(function(k){
+      return '<span style="color:'+_relColor[k]+'">'+_relLabel[k]+' <b>'+_relGroups[k].length+'</b></span>';
+    }).join('<span style="color:#3a444d"> · </span>');
+    body='<div class="codex-rarity-summary">遗物按稀有度分类：'+_relSummary+'</div>'+_relOrder.filter(function(k){return _relGroups[k]&&_relGroups[k].length;}).map(function(k){
+      var list=_relGroups[k];
+      return '<div class="codex-rarity-head" style="color:'+_relColor[k]+'"><span class="codex-rarity-dot"></span>'+_relLabel[k]+'<span class="codex-rarity-count">'+list.length+' 件</span></div><div class="codex-grid">'+
+        list.map(function(r){ var _rc=_relColor[r.rarity]||_relColor.S; return '<div class="codex-item"><div style="text-align:center">'+itemIcon(r.name,'rel',40)+'</div><b>'+esc(r.name)+'</b> <span class="ci-rar" style="color:'+_rc+'">'+esc(_relLabel[r.rarity]||r.rarity||'特殊')+'</span>'+(r.char?' <span>· '+esc(D.chars[r.char]?D.chars[r.char].name:r.char)+'</span>':'')+'<br><span>'+esc(r.desc)+'</span></div>'; }).join('')+'</div>';
+    }).join('');
   } else if(tab==='potions'){
     body='<div class="codex-grid">'+D.potions.map(function(p){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b> <span>'+p.rarity+'</span><br><span>'+esc(p.desc)+'</span></div>'; }).join('')+'</div>';
   } else if(tab==='enemies'){
