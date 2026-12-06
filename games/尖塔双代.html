@@ -5050,6 +5050,14 @@ function clear(inst,id){
   _sync(inst);
   _refreshFlags(inst);
 }
+function replace(inst,oldId,newId,def){
+  if(!inst || !BY[oldId] || !BY[newId]) return false;
+  if(idsOf(inst).indexOf(oldId)<0 || has(inst,newId)) return false;
+  clear(inst,oldId);
+  if(apply(inst,newId,def)) return true;
+  apply(inst,oldId,def);
+  return false;
+}
 function resetCombat(inst){
   if(!inst || !idsOf(inst).length) return;
   inst.augStates={};
@@ -5525,7 +5533,7 @@ function onLoseHp(B){
 return {list:list, info:info, idOf:idOf, idsOf:idsOf, sortedIds:sortedIds, count:count, full:full, has:has, canApply:canApply, fits:fits,
         enabled:enabled, setEnabled:setEnabled, runEnabled:runEnabled,
         labelFor:labelFor, descOf:descOf, descLines:descLines, noteOf:noteOf,
-        st:st, permVal:permVal, apply:apply, clear:clear, resetCombat:resetCombat,
+        st:st, permVal:permVal, apply:apply, clear:clear, replace:replace, resetCombat:resetCombat,
         autoCfg:autoCfg, setAuto:setAuto, autoSnapshot:autoSnapshot, applyStoreAuto:applyStoreAuto, autoApply:autoApply, autoDeck:autoDeck, installDeckHook:installDeckHook,
         cost:cost, aMulOf:aMulOf, bMulOf:bMulOf, eMulOf:eMulOf, eff:eff, dmg:dmg,
         extraTimes:extraTimes, onPlay:onPlay, afterPlay:afterPlay, text:text, permText:permText,
@@ -6217,6 +6225,7 @@ var shop = null;           // 商店
 var roomSnap = null;       // 进房快照（重启房间用）
 var codexTab = 'cards';
 var codexChar = 'iron';
+var codexQuery = '';
 var log = [];
 var toastMsg = '';
 var toastTimer = null;
@@ -15396,7 +15405,11 @@ function gainPotionDirect(p){
   addLog('获得药水：'+p.name);
 }
 function gainPotion(p){
-  if(!p) return;
+  if(!p) return false;
+  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){
+    var res=window.SPIRE_POTION_UI.offer(p);
+    return res==='gained' || res==='queued';
+  }
   return gainPotionDirect(p);
 }
 function hexSnapshotList(ids,enemy){
@@ -15598,6 +15611,13 @@ function shopDotaRestock(old){
   nc.bogo=false;
   return nc;
 }
+function umbrellaGainPotion(p){
+  if(!p) return;
+  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){
+    window.SPIRE_POTION_UI.offer(p); return;
+  }
+  gainPotionDirect(p);
+}
 function openShop(){
   relicHook('shop');
   shop = {cards:[], dotaCards:[], relics:[], potions:[], removeUsed:false, forge:{tier:forgeTierRoll()}};
@@ -15666,9 +15686,9 @@ function openShop(){
     shop.cards.forEach(function(c){ deckPush(c); });
     (shop.dotaCards||[]).forEach(function(c){ deckPush(c); });
     shop.relics.forEach(function(r){ addRelic(r); });
-    shop.potions.forEach(function(p){ gainPotion(p); });
+    shop.potions.forEach(function(p){ umbrellaGainPotion(p); });
     shop.cards=[]; shop.dotaCards=[]; shop.relics=[]; shop.potions=[];
-    addLog('领主阳伞：获得商人出售的全部物品。');
+    addLog('领主阳伞：取走商人出售的全部物品；药水栏不足时会要求先丢弃。');
   }
   STATS.add('shopVisits',1);
   // 进店快照：重开商店会回到同一批货、同一金币与牌组（撤销本店所有购买）
@@ -16105,13 +16125,25 @@ function deckPush(inst, opts){
 }
 function takeRewardHp(){ if(!reward||reward.cardTaken) return; run.maxHp+=2; run.hp+=2; reward.cardTaken=true; reward.cards=[]; toast('颂钵：最大生命 +2。'); save(); render(); }
 function takeRewardPotion(){
-  if(!reward || !reward.potion) return;
-  if(potionGainBlocked()){ toast('添水/祖祖：无法获得药水。'); return; }
-  if(potionSlotsFull()) return;
-  var p=reward.potion;
-  reward.potion=null;
-  gainPotionDirect(p);
-  save(); render();
+  if(!reward || !reward.potion) return 'none';
+  if(potionGainBlocked()){ toast('添水/祖祖：无法获得药水。'); return 'blocked'; }
+  var p=reward.potion, queued=false;
+  function stillPending(rw){
+    return !!(rw && ((rw.relics&&rw.relics.length)||rw.relic||rw.relic2||(rw.cards&&rw.cards.length)||(rw.cards2&&rw.cards2.length)));
+  }
+  function commit(){
+    if(!reward) return;
+    reward.potion=null;
+    if(queued && !stillPending(reward)) E.skipReward();
+  }
+  var res='gained';
+  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){
+    res=window.SPIRE_POTION_UI.offer(p,{onGain:commit});
+  } else {
+    gainPotionDirect(p); commit();
+  }
+  queued=(res==='queued');
+  return res;
 }
 function pickerToggle(i){ if(!picker||(picker.mode!=='gamble'&&picker.mode!=='purity'&&picker.mode!=='cmseal'&&picker.mode!=='opmulti')) return; var s=picker.selected; var k=s.indexOf(i); if(k>=0)s.splice(k,1); else { var max=(picker.mode==='opmulti')?(picker.max||picker.n||1):((picker.mode==='purity'||picker.mode==='cmseal')?(picker.n||3):999); if(s.length>=max) return; s.push(i); } render(); }
 function pickerConfirm(){
@@ -16276,7 +16308,26 @@ function buyDotaCard(i){ var c=(shop.dotaCards||[])[i]; if(!c)return; var p=shop
   }
   if(hasRelic('送货员')){ var nc=shopDotaRestock(c); if(nc) shop.dotaCards[i]=nc; else shop.dotaCards.splice(i,1); } else shop.dotaCards.splice(i,1); save(); render(); }
 function buyRelic(i){ var r=shop.relics[i]; if(!r)return; var p=shopPrice(r.price); if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); addRelic(r); if(hasRelic('送货员')){ var _ex=shop.relics.filter(Boolean).map(function(x){return x.name;}); var nr=rollRelicSilent(null,_ex); if(nr){ nr.price=randInt(140,180); shop.relics[i]=nr; } else shop.relics.splice(i,1); } else shop.relics.splice(i,1); save(); render(); }
-function buyPotion(i){ var po=shop.potions[i]; if(!po)return; if(potionGainBlocked()){ toast('添水/祖祖：无法获得药水。'); return; } var p=shopPrice(po.price); if(potionSlotsFull()) return; if(run.gold<p){toast('金币不足。');return;} run.gold-=p; run.mawSpent=true; run.pigDisabled=true; STATS.add('goldSpent',p); wongoBadgeCashback(p); gainPotionDirect(po); if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(randomPotion())); np.price=randInt(48,60); shop.potions[i]=np; } else shop.potions.splice(i,1); save(); render(); }
+function buyPotion(i){
+  var po=shop.potions[i]; if(!po) return 'none';
+  if(potionGainBlocked()){ toast('添水/祖祖：无法获得药水。'); return 'blocked'; }
+  var price=shopPrice(po.price);
+  if(run.gold<price){ toast('金币不足。'); return 'poor'; }
+  function commit(){
+    run.gold-=price; run.mawSpent=true; run.pigDisabled=true;
+    STATS.add('goldSpent',price); wongoBadgeCashback(price);
+    if(hasRelic('送货员')){ var np=JSON.parse(JSON.stringify(randomPotion())); np.price=randInt(48,60); shop.potions[i]=np; }
+    else shop.potions.splice(i,1);
+  }
+  var res='gained';
+  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){
+    res=window.SPIRE_POTION_UI.offer(po,{mode:'buy',price:price,onGain:commit});
+  } else {
+    gainPotionDirect(po); commit();
+  }
+  if(res!=='queued'){ save(); render(); }
+  return res;
+}
 function throwFoulPotion(idx){
   if(S!=='shop') return;
   var p=run.potions && run.potions[idx];
@@ -16495,6 +16546,7 @@ return {
   get log(){return log;}, get toastMsg(){return toastMsg;},
   get codexTab(){return codexTab;}, set codexTab(v){codexTab=v;},
   get codexChar(){return codexChar;}, set codexChar(v){codexChar=v;},
+  get codexQuery(){return codexQuery;}, set codexQuery(v){codexQuery=v;},
   get lastResult(){return lastResult;},
   newRun:newRun, loadSave:loadSave, hasSave:hasSave, clearSave:clearSave, save:save, continueRun:continueRun,
   leaveShop:leaveShop, chooseEvent:chooseEvent, restHatch:restHatch, restEvolveBird:restEvolveBird, eventContinue:eventContinue, buyCard:buyCard, buyRelic:buyRelic, buyPotion:buyPotion,
@@ -21657,12 +21709,19 @@ function cauldronPick(i){
 function cauldronDiscardPrompt(){
   var pending=D.potions[cauldronState.pending];
   if(!pending) { cauldronState.pending=null; cauldronRender(); return; }
+  var card=(typeof potionOfferCardHtml==='function')?potionOfferCardHtml(pending,'待拾取'):
+    '<div class="rw-items" style="justify-content:center"><div class="rw-relic" style="cursor:default;max-width:560px;width:100%"><div class="rw-relic-icon">'+itemIcon(pending.name,'pot',38)+'</div><div class="rw-relic-body"><div class="rw-relic-kicker">药水</div><div class="rw-relic-name">'+esc(pending.name)+'</div><div class="rw-relic-desc">'+richText(pending.desc||pending.d||'')+'</div></div><div class="rw-relic-cta">待拾取</div></div></div>';
   var opts=E.run.potions.map(function(p,i){
-    return '<button class="btn" data-act="cauldron-discard" data-i="'+i+'">'+esc(p.name)+'</button>';
+    return '<div style="display:flex;align-items:center;gap:9px;border:1px solid #303a42;background:#131920;border-radius:4px;padding:7px 8px;margin:4px 0">'+
+      '<div style="width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid #3b4a55;border-radius:50%;background:radial-gradient(#242c31,#10161a)">'+itemIcon(p.name,'pot',28)+'</div>'+
+      '<div style="flex:1;min-width:0;text-align:left"><div style="color:#e8dfc8;font-size:12px;font-weight:600">'+esc(p.name)+'</div>'+
+      '<div style="color:#8b969f;font-size:10px;line-height:1.45;margin-top:2px">'+richText(p.desc||p.d||'')+'</div></div>'+
+      '<button class="btn sm" data-act="cauldron-discard" data-i="'+i+'" style="flex:0 0 auto">丢弃</button></div>';
   }).join('');
-  modal('<h2>药水栏已满</h2><p>要加入「<b style="color:#e8dfc8">'+esc(pending.name)+'</b>」，请先丢弃一瓶药水。丢弃后才会加入新药水，不会覆盖。</p>'+
-    '<div class="cauldron-pick-list">'+opts+'</div>'+
-    '<div style="text-align:center;margin-top:14px"><button class="btn" data-act="cauldron-pending-cancel">返回选择</button></div>',null,true);
+  modal('<h2>药水栏已满</h2>'+card+
+    '<p style="text-align:center;color:#d9a066;font-size:12px">当前药水栏 '+E.run.potions.length+'/'+E.potionSlotCap()+'。要加入「'+esc(pending.name)+'」，请先丢弃一瓶药水；丢弃后才会加入新药水，不会覆盖。</p>'+
+    '<div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">'+opts+'</div>'+
+    '<div style="text-align:center;margin-top:8px"><button class="btn" data-act="cauldron-pending-cancel">返回选择</button></div>',null,true);
 }
 function cauldronDiscard(i){
   if(!cauldronState||cauldronState.pending==null) return;
@@ -21679,13 +21738,22 @@ function cauldronPendingCancel(){ cauldronState.pending=null; cauldronRender(); 
 
 /* ---------- 统一药水获取界面：有空位自动获取，满栏先丢一瓶 ---------- */
 var potionOfferQueue=[], potionOfferPending=null, potionOfferTimer=null, potionOfferRun=null;
-function potionOffer(p){
-  if(!p) return;
+function potionOffer(p,opts){
+  opts=opts||{};
+  if(!p) return 'none';
   if(E.run && potionOfferRun && potionOfferRun!==E.run){ potionOfferQueue=[]; potionOfferPending=null; }
   if(E.run) potionOfferRun=E.run;
+  if(E.potionGainBlocked && E.potionGainBlocked()){ E.gainPotionDirect(p); return 'blocked'; }
+  if(!E.run || !Array.isArray(E.run.potions)) return 'none';
+  if(E.run.potions.length<E.potionSlotCap()){
+    E.gainPotionDirect(p);
+    if(typeof opts.onGain==='function') opts.onGain(p);
+    return 'gained';
+  }
   try{ p=JSON.parse(JSON.stringify(p)); }catch(_e){}
-  potionOfferQueue.push(p);
+  potionOfferQueue.push({p:p,onGain:opts.onGain,onSkip:opts.onSkip,mode:opts.mode||'full',price:opts.price});
   potionOfferNext();
+  return 'queued';
 }
 function potionOfferNext(){
   if(potionOfferPending || potionOfferTimer || !potionOfferQueue.length) return;
@@ -21693,42 +21761,57 @@ function potionOfferNext(){
 }
 function potionOfferPump(){
   if(potionOfferPending || !potionOfferQueue.length) return;
-  var p=potionOfferQueue.shift();
+  var item=potionOfferQueue.shift();
+  var p=item&&item.p?item.p:item;
   if(!p) return;
-  if(!E.run || !Array.isArray(E.run.potions)){ potionOfferQueue.unshift(p); return; }
+  if(!E.run || !Array.isArray(E.run.potions)){ potionOfferQueue.unshift(item); return; }
+  if(E.potionGainBlocked && E.potionGainBlocked()){
+    E.gainPotionDirect(p);
+    if(typeof item.onSkip==='function') item.onSkip(p);
+    if(typeof E.save==='function'){ try{ E.save(); }catch(_e2){} }
+    potionOfferNext();
+    return;
+  }
   var cap=E.potionSlotCap();
   if(E.run.potions.length<cap){
     E.gainPotionDirect(p);
-    potionOfferPending={p:p,mode:'ok'};
-  } else {
-    potionOfferPending={p:p,mode:'full'};
+    if(typeof item.onGain==='function') item.onGain(p);
+    if(typeof E.save==='function'){ try{ E.save(); }catch(_e2){} }
+    potionOfferNext();
+    return;
   }
+  potionOfferPending={p:p,mode:item.mode||'full',price:item.price,onGain:item.onGain,onSkip:item.onSkip};
   if(typeof E.save==='function'){ try{ E.save(); }catch(_e2){} }
   potionOfferModal();
 }
-function potionOfferCardHtml(p){
-  return '<div style="display:flex;gap:12px;align-items:center;justify-content:center;margin:12px 0 6px">'+
-    itemIcon(p.name,'pot',44)+
-    '<div style="max-width:320px;text-align:left">'+
-    '<div style="color:#e8dfc8;font-size:15px;font-weight:600">'+esc(p.name)+'</div>'+
-    '<div style="color:#8b969f;font-size:12px;line-height:1.5;margin-top:4px">'+richText(p.desc||p.d||'')+'</div>'+
-    '</div></div>';
+function potionOfferCardHtml(p,cta){
+  /* 与战斗后药水奖励保持同一套详情卡样式。 */
+  return '<div class="rw-items" style="justify-content:center;margin:12px 0 6px">'+
+    '<div class="rw-relic" style="cursor:default;max-width:560px;width:100%;flex:1 1 100%">'+
+    '<div class="rw-relic-icon">'+itemIcon(p.name,'pot',38)+'</div>'+
+    '<div class="rw-relic-body"><div class="rw-relic-kicker">药水</div>'+
+    '<div class="rw-relic-name">'+esc(p.name)+'</div>'+
+    '<div class="rw-relic-desc">'+richText(p.desc||p.d||'')+'</div></div>'+
+    '<div class="rw-relic-cta">'+esc(cta||'待拾取')+'</div></div></div>';
 }
 function potionOfferModal(){
   var o=potionOfferPending; if(!o) return;
   var p=o.p, cap=E.potionSlotCap(), cur=E.run.potions.length;
-  var card=potionOfferCardHtml(p);
-  if(o.mode==='ok'){
+  var isOk=o.mode==='ok', isBuy=o.mode==='buy';
+  var card=potionOfferCardHtml(p,isOk?'已放入药水栏':(isBuy?'待购买':'待拾取'));
+  if(isOk){
     modal('<h2>获得药水</h2>'+card+
       '<p style="text-align:center;color:#8b969f;font-size:12px">已自动放入药水栏（'+cur+'/'+cap+'）</p>'+
       '<div style="text-align:center;margin-top:14px"><button class="btn primary" data-act="potion-offer-ok">确定</button></div>',null,true);
     return;
   }
-  var isBuy=o.mode==='buy';
-  var actName=isBuy?'potion-offer-buy':'potion-offer-discard';
+  var actName='potion-offer-discard';
   var rows=E.run.potions.map(function(q,i){
-    return '<button class="btn" data-act="'+actName+'" data-i="'+i+'" style="display:block;width:100%;margin:4px 0">'+
-      (isBuy?'丢弃「'+esc(q.name)+'」并购买':'丢弃「'+esc(q.name)+'」并拾取')+'</button>';
+    return '<div style="display:flex;align-items:center;gap:9px;border:1px solid #303a42;background:#131920;border-radius:4px;padding:7px 8px;margin:4px 0">'+
+      '<div style="width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid #3b4a55;border-radius:50%;background:radial-gradient(#242c31,#10161a)">'+itemIcon(q.name,'pot',28)+'</div>'+
+      '<div style="flex:1;min-width:0;text-align:left"><div style="color:#e8dfc8;font-size:12px;font-weight:600">'+esc(q.name)+'</div>'+
+      '<div style="color:#8b969f;font-size:10px;line-height:1.45;margin-top:2px">'+richText(q.desc||q.d||'')+'</div></div>'+
+      '<button class="btn sm" data-act="'+actName+'" data-i="'+i+'" style="flex:0 0 auto">丢弃</button></div>';
   }).join('');
   var note=isBuy
     ? '当前药水栏 '+cur+'/'+cap+'。购买「'+esc(p.name)+'」（'+o.price+' 金）前，请先丢弃一瓶。'
@@ -21751,7 +21834,7 @@ function potionOfferBuyDiscard(i){
   if(window.STATS && STATS.add) STATS.add('potionsDiscarded',1);
   if(E.run.potions.length>=E.potionSlotCap()){
     if(typeof E.save==='function'){ try{ E.save(); }catch(_e5){} }
-    potionOfferPending={p:o.p,mode:'buy',price:o.price,index:o.index};
+    potionOfferPending={p:o.p,mode:'buy',price:o.price,index:o.index,onGain:o.onGain,onSkip:o.onSkip};
     closeModal(); render(); return;
   }
   potionOfferPending=null; closeModal();
@@ -21766,6 +21849,7 @@ function potionOfferSkip(){
   if(!potionOfferPending) return;
   var o=potionOfferPending;
   E.addLog(o.mode==='buy'?('取消了购买：'+o.p.name):('放弃了药水：'+o.p.name));
+  if(typeof o.onSkip==='function') o.onSkip(o.p);
   potionOfferPending=null; closeModal(); render(); potionOfferNext();
 }
 function potionOfferDiscard(i){
@@ -21776,14 +21860,18 @@ function potionOfferDiscard(i){
   if(window.STATS && STATS.add) STATS.add('potionsDiscarded',1);
   if(E.run.potions.length>=E.potionSlotCap()){
     if(typeof E.save==='function'){ try{ E.save(); }catch(_e4){} }
-    potionOfferPending={p:o.p,mode:'full'};
+    potionOfferPending={p:o.p,mode:o.mode||'full',price:o.price,onGain:o.onGain,onSkip:o.onSkip};
     closeModal(); render(); return;
   }
   E.gainPotionDirect(o.p);
+  if(typeof o.onGain==='function') o.onGain(o.p);
   if(typeof E.save==='function'){ try{ E.save(); }catch(_e3){} }
   potionOfferPending=null; closeModal(); render(); potionOfferNext();
 }
-window.SPIRE_POTION_UI={offer:potionOffer, offerBuy:potionOfferBuy};
+function potionQueueFull(p){
+  return potionOffer(p);
+}
+window.SPIRE_POTION_UI={offer:potionOffer, offerBuy:potionOfferBuy, queueFull:potionQueueFull};
 function cauldronFinish(){
   if(!E.run) return;
   var left=E.run.cauldronPicks||0;
@@ -21929,7 +22017,7 @@ function rewardModal(){
     '<div class="rw-relic-body"><div class="rw-relic-kicker">战斗药水</div>'+
     '<div class="rw-relic-name">'+esc(rw.potion.name)+'</div>'+
     '<div class="rw-relic-desc">'+richText(rw.potion.desc||rw.potion.d||'')+'</div></div>'+
-    '<div class="rw-relic-cta">点击拾取</div></div></div>':'';
+    '<div class="rw-relic-cta">'+(E.potionSlotsFull()?'药水栏已满 · 点击选择':'点击拾取')+'</div></div></div>':'';
   var warhammerBox=(rw.warhammer&&rw.warhammer.length)?('<div class="rw-sub" style="color:#e0c07a">战锤：战后升级 '+rw.warhammer.length+' 张牌</div>'+
     '<div class="rw-warhammer">'+rw.warhammer.map(function(c){return cardHTML(c,{mini:true,info:true});}).join('')+'</div>'):'';
   var bossBox=(rw.relics&&rw.relics.length)?('<div class="rw-sub">击败首领：从以下 '+rw.relics.length+' 件首领遗物中选择一件</div>'+
@@ -21989,7 +22077,7 @@ function shopScreen(){
   }
   var relics=s.relics.length?s.relics.map(function(r,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(r.name,'rel',40)+'</div><b>'+esc(r.name)+'</b><br><span>'+richText(r.desc)+'</span><div class="price">'+E.shopPrice(r.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-relic" data-i="'+i+'" '+(E.run.gold<E.shopPrice(r.price)?'disabled':'')+'>购买</button></div>'; }).join('')
     :_emptyBox(_umbrella?'领主阳伞已替你取走全部商品，本店已无遗物。':'本店暂无遗物出售。');
-  var potions=s.potions.length?s.potions.map(function(p,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b><br><span>'+richText(p.desc)+'</span><div class="price">'+E.shopPrice(p.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-potion" data-i="'+i+'" '+(E.run.gold<E.shopPrice(p.price)||E.potionGainBlocked()?'disabled':'')+'>'+(E.potionGainBlocked()?'无法获得药水':'购买')+'</button></div>'; }).join('')
+  var potions=s.potions.length?s.potions.map(function(p,i){ return '<div class="codex-item"><div style="text-align:center">'+itemIcon(p.name,'pot',40)+'</div><b>'+esc(p.name)+'</b><br><span>'+richText(p.desc)+'</span><div class="price">'+E.shopPrice(p.price)+' 金</div><button class="btn sm" style="width:100%;margin-top:6px" data-act="shop-potion" data-i="'+i+'" '+(E.run.gold<E.shopPrice(p.price)||E.potionGainBlocked()?'disabled':'')+'>'+(E.potionGainBlocked()?'无法获得药水':(E.potionSlotsFull()?'购买（需先丢弃）':'购买'))+'</button></div>'; }).join('')
     :_emptyBox(_umbrella?'领主阳伞已替你取走全部商品，本店已无药水。':'本店暂无药水出售。');
   var foulIdx=(E.run.potions||[]).findIndex(function(p){return p.name==='污浊药水';});
   var forgeCard=E.forgeShopCardHTML(s.forge);
@@ -22432,17 +22520,25 @@ function eventPotionRewardHtml(p,i){
     '<div class="rw-relic-body"><div class="rw-relic-kicker">事件药水</div>'+
     '<div class="rw-relic-name">'+esc(p.name)+'</div>'+
     '<div class="rw-relic-desc">'+richText(p.desc||p.d||'')+'</div></div>'+
-    '<div class="rw-relic-cta">'+(full?'药水栏已满':'点击拾取')+'</div></div>';
+    '<div class="rw-relic-cta">'+(full?'药水栏已满 · 点击选择':'点击拾取')+'</div></div>';
 }
 function takeEventPotion(i){
-  var r=E.run; if(!r || !Array.isArray(r.eventPotions)) return;
-  var p=r.eventPotions[i]; if(!p) return;
-  if(E.potionGainBlocked()){ E.toast('添水/祖祖：无法获得药水。'); return; }
-  if(E.potionSlotsFull()) return;
-  r.eventPotions.splice(i,1);
-  if(r.evDelta && Array.isArray(r.evDelta.addP)) r.evDelta.addP.push(p.name);
-  E.gainPotionDirect(p);
-  E.save(); render();
+  var r=E.run; if(!r || !Array.isArray(r.eventPotions)) return 'none';
+  var p=r.eventPotions[i]; if(!p) return 'none';
+  if(E.potionGainBlocked()){ E.toast('添水/祖祖：无法获得药水。'); return 'blocked'; }
+  function commit(){
+    var idx=r.eventPotions.indexOf(p); if(idx<0) idx=i;
+    if(idx>=0) r.eventPotions.splice(idx,1);
+    if(r.evDelta && Array.isArray(r.evDelta.addP)) r.evDelta.addP.push(p.name);
+  }
+  var res='gained';
+  if(window.SPIRE_POTION_UI && typeof window.SPIRE_POTION_UI.offer==='function'){
+    res=window.SPIRE_POTION_UI.offer(p,{onGain:commit});
+  } else {
+    gainPotionDirect(p); commit();
+  }
+  if(res!=='queued'){ E.save(); render(); }
+  return res;
 }
 function eventResultModal(){
   var pending=(E.run.eventPotions||[]);
@@ -22795,6 +22891,40 @@ function codexTypeSummaryHTML(counts, total, scope){
   order.forEach(function(k){ if(counts&&counts[k]) parts.push('<span class="cts cts-'+k+'">'+codexTypeLabel(k)+' <b>'+counts[k]+'</b></span>'); });
   return '<span class="cts-scope">'+esc(scope)+'</span><span class="cts-total">共 <b>'+total+'</b></span>'+(parts.length?'<span class="cts-sep"></span>'+parts.join(''):'');
 }
+/* 图鉴搜索：对当前分类已经渲染出的条目做即时过滤，保留输入焦点。
+   卡牌、遗物、药水、怪物、事件、海克斯和奇美拉共用同一套文本匹配。 */
+function codexApplySearch(){
+  var root=$('screen'); if(!root) return;
+  var q=String(E.codexQuery||'').trim().toLowerCase();
+  var items=Array.prototype.slice.call(root.querySelectorAll('.codex-card-hit,.codex-item'));
+  var shown=0;
+  items.forEach(function(el){
+    var hit=!q || (el.textContent||'').toLowerCase().indexOf(q)>=0;
+    el.style.display=hit?'':'none';
+    if(hit) shown++;
+  });
+  Array.prototype.forEach.call(root.querySelectorAll('.codex-grid'),function(g){
+    var has=false;
+    Array.prototype.forEach.call(g.children,function(ch){
+      if((ch.classList.contains('codex-card-hit')||ch.classList.contains('codex-item')) && ch.style.display!=='none') has=true;
+    });
+    g.style.display=(!q||has)?'':'none';
+  });
+  Array.prototype.forEach.call(root.querySelectorAll('.codex-rarity-head'),function(h){
+    var n=h.nextElementSibling;
+    while(n&&!n.classList.contains('codex-grid')) n=n.nextElementSibling;
+    h.style.display=(!q||(n&&n.style.display!=='none'))?'':'none';
+  });
+  Array.prototype.forEach.call(root.querySelectorAll('h3'),function(h){
+    var n=h.nextElementSibling;
+    while(n&&!n.classList.contains('codex-grid')) n=n.nextElementSibling;
+    if(n) h.style.display=(!q||n.style.display!=='none')?'':'none';
+  });
+  var empty=document.getElementById('codex-empty');
+  if(empty) empty.style.display=(q&&!shown)?'':'none';
+  var info=document.getElementById('codex-search-info');
+  if(info) info.textContent=q?('匹配 '+shown+' 项'):'';
+}
 function codexScreen(){
   var tab=E.codexTab, body='';
   var hx=E.HEXR||{RUNES:[],ENEMY_RUNES:[]};
@@ -22922,9 +23052,15 @@ function codexScreen(){
   }
   var tabs=[['cards','卡牌 '+(Object.keys(D.cards).reduce(function(s,k){return s+D.cards[k].length;},0)+tokenCount+curseCount+dotaCount)],['relics','遗物 '+D.relics.length],['potions','药水 '+D.potions.length],['enemies','怪物 '+D.enemies.length],['events','事件 '+D.events.length],['hextech','海克斯 '+hexTotal],['chimera','奇美拉 '+chimTotal]];
   $('screen').innerHTML='<div style="flex:1;display:flex;flex-direction:column;min-height:0"><div style="padding:20px 4vw 0"><h2 style="font-size:22px">图鉴</h2>'+
+    '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:9px">'+
+      '<input id="codex-search" type="search" value="'+esc(E.codexQuery)+'" placeholder="搜索当前图鉴：名称或效果…" autocomplete="off" aria-label="搜索图鉴" style="flex:1;min-width:170px;max-width:420px;background:#0d1216;border:1px solid #3a444d;color:#dfe6ea;padding:7px 10px;border-radius:3px;font-size:12px;outline:none">'+
+      '<button class="btn sm" data-act="codex-search-clear">清空</button>'+
+      '<span id="codex-search-info" style="font-size:10.5px;color:#7f8d97"></span>'+
+    '</div>'+
     '<div class="tabbar">'+tabs.map(function(t){return '<button class="tab '+(tab===t[0]?'on':'')+'" data-act="codex" data-tab="'+t[0]+'">'+t[1]+'</button>';}).join('')+
     '<button class="btn sm" data-act="codex-close" style="margin-left:auto">返回</button></div></div>'+
-    '<div style="flex:1;overflow:auto;padding:0 4vw 40px">'+body+'</div></div>';
+    '<div style="flex:1;overflow:auto;padding:0 4vw 40px">'+body+'<div id="codex-empty" style="display:none;padding:24px;text-align:center;color:#7f8d97;font-size:12px">没有找到匹配的图鉴条目。</div></div></div>';
+  codexApplySearch();
 }
 
 /* ---------- 主渲染 ---------- */
@@ -23520,6 +23656,32 @@ function loEnchantBody(uid){
   }).join('');
   return h;
 }
+function loChimReplaceModal(uid,aid){
+  var c=E.run.deck.filter(function(x){return String(x.uid)===String(uid);})[0];
+  var a=CHIM.info(aid);
+  if(!c||!a) return;
+  var ids=CHIM.sortedIds(c);
+  var newCard='<div class="rw-items" style="justify-content:center;margin:12px 0 6px">'+
+    '<div class="rw-relic" style="cursor:default;max-width:560px;width:100%;flex:1 1 100%">'+
+    '<div class="rw-relic-icon" style="font-size:24px;color:#d0a6e0">✦</div>'+
+    '<div class="rw-relic-body"><div class="rw-relic-kicker">新增增幅</div>'+
+    '<div class="rw-relic-name">'+esc(a.n)+'</div>'+
+    '<div class="rw-relic-desc">'+esc(a.d||'')+'</div></div>'+
+    '<div class="rw-relic-cta">待附加</div></div></div>';
+  var rows=ids.map(function(id){
+    var e=CHIM.info(id)||{n:id,d:''};
+    return '<div style="display:flex;align-items:center;gap:9px;border:1px solid #303a42;background:#131920;border-radius:4px;padding:7px 8px;margin:4px 0">'+
+      '<div style="width:34px;height:34px;flex:0 0 34px;display:grid;place-items:center;border:1px solid #6f557d;border-radius:50%;background:radial-gradient(#2d2133,#10161a);color:#d0a6e0;font-size:15px">✦</div>'+
+      '<div style="flex:1;min-width:0;text-align:left"><div style="color:#e8dfc8;font-size:12px;font-weight:600">'+esc(e.n)+'</div>'+
+      '<div style="color:#8b969f;font-size:10px;line-height:1.45;margin-top:2px">'+esc(e.d||'')+'</div></div>'+
+      '<button class="btn sm" data-act="lo-chim-replace" data-uid="'+esc(String(c.uid))+'" data-old="'+esc(id)+'" data-new="'+esc(aid)+'" style="flex:0 0 auto">替换</button></div>';
+  }).join('');
+  loChimUid=String(c.uid);
+  modal('<h2>增幅已满 · 选择替换</h2>'+newCard+
+    '<p style="text-align:center;color:#d9a066;font-size:12px">这张牌已有 3 个增幅。选择一项替换为「'+esc(a.n)+'」，替换后立即生效。</p>'+
+    '<div style="display:flex;flex-direction:column;gap:6px;margin:10px 0">'+rows+'</div>'+
+    '<div style="text-align:center;margin-top:8px"><button class="btn" data-act="lo-chim-replace-cancel">取消</button></div>',null,true);
+}
 var loChar=null;
 function loChimBody(uid){
   var c=E.run.deck.filter(function(x){return String(x.uid)===String(uid);})[0];
@@ -23540,11 +23702,11 @@ function loChimBody(uid){
     '<div class="lo-it-d">当前增幅（'+curIds.length+'/3）：'+(curChips||'无')+'</div></div>'+
     (curIds.length?'<div class="lo-it-act"><button class="btn sm danger" data-act="lo-chim-clear" data-uid="'+esc(String(c.uid))+'">全部移除</button></div>':'')+'</div>'+
     '<div class="lo-sec">可附加增幅 · '+ids.length+' 种</div>'+
-    '<div class="lo-note" style="font-size:11px;color:#7f8d97;line-height:1.5;margin:2px 0 8px">每张牌最多 3 个增幅，可同时叠加；已满 3 个时需先移除一个。攻击牌只能选攻击类增幅，技能牌只能选技能类，标注「任意」的两种都能用；只会显示与这张牌效果匹配的增幅，例如格挡增幅只给能获得格挡的牌。</div>';
+    '<div class="lo-note" style="font-size:11px;color:#7f8d97;line-height:1.5;margin:2px 0 8px">每张牌最多 3 个增幅，可同时叠加；已满 3 个时点击「替换」，选择一项替换。攻击牌只能选攻击类增幅，技能牌只能选技能类，标注「任意」的两种都能用；只会显示与这张牌效果匹配的增幅，例如格挡增幅只给能获得格挡的牌。</div>';
   h+=ids.map(function(a){
     var has=CHIM.has(c,a.id), isFull=curIds.length>=3;
     var btn=has?'<button class="btn sm" disabled>已有</button>'
-      :(isFull?'<button class="btn sm" disabled>增幅已满</button>'
+      :(isFull?'<button class="btn sm" data-act="lo-chim-full" data-uid="'+esc(String(c.uid))+'" data-aid="'+esc(a.id)+'">替换</button>'
       :'<button class="btn sm primary" data-act="lo-chim-apply" data-uid="'+esc(String(c.uid))+'" data-aid="'+esc(a.id)+'">附加</button>');
     return '<div class="lo-it"><div class="lo-it-ic glyph ct-'+(a.k==='atk'?'atk':a.k==='skl'?'skl':'buff')+'">◆</div>'+
       '<div class="lo-it-tx"><div class="lo-it-n">'+esc(a.n)+' <span style="font-size:10px;color:#6f7d87">'+RARN[a.r]+' · '+(a.k==='any'?'任意':(a.k==='atk'?'攻击':'技能'))+'</span>'+(has?' <span style="font-size:10px;color:#d0a6e0">已附带</span>':'')+'</div>'+
@@ -24394,8 +24556,31 @@ function onClick(e){
       STATS.markLoadout('卡牌奇美拉增幅');
       E.save();
       toast(_had?'该牌已拥有此增幅':'已附加增幅：'+CHIM.labelFor(_cc2)+'·'+(E.cardDef(_cc2)||{}).name);
-    } else if(_cc2){ toast(_wasFull?'一张牌最多 3 个增幅，请先移除一个':'该增幅不适用于这张牌'); }
+    } else if(_cc2){ toast(_wasFull?'一张牌最多 3 个增幅，请使用「替换」':'该增幅不适用于这张牌'); }
     loChimUid=_cu; loadoutModal(); return;
+  }
+  if(act==='lo-chim-full'){
+    var _fu=t.getAttribute('data-uid'), _fa=t.getAttribute('data-aid');
+    var _fc=E.run.deck.filter(function(x){return String(x.uid)===String(_fu);})[0];
+    if(_fc && CHIM.full(_fc) && !CHIM.has(_fc,_fa)){ loChimReplaceModal(_fu,_fa); return; }
+    if(_fc && CHIM.apply(_fc,_fa,E.cardDef(_fc))){
+      CHIM.syncBattle(); STATS.markLoadout('卡牌奇美拉增幅'); E.save();
+      toast('已附加增幅：'+CHIM.labelFor(_fc)+'·'+(E.cardDef(_fc)||{}).name);
+    } else if(_fc){ toast('该增幅不适用于这张牌'); }
+    loChimUid=_fu; loadoutModal(); return;
+  }
+  if(act==='lo-chim-replace-cancel'){
+    loChimUid=t.getAttribute('data-uid')||loChimUid; loadoutModal(); return;
+  }
+  if(act==='lo-chim-replace'){
+    var _ru=t.getAttribute('data-uid'), _ro=t.getAttribute('data-old'), _rn=t.getAttribute('data-new');
+    var _rc=E.run.deck.filter(function(x){return String(x.uid)===String(_ru);})[0];
+    var _rdef=_rc?E.cardDef(_rc):null;
+    if(_rc && CHIM.replace(_rc,_ro,_rn,_rdef)){
+      CHIM.syncBattle(); STATS.markLoadout('卡牌奇美拉增幅替换'); E.save();
+      toast('已替换增幅：'+(CHIM.info(_rn)||{}).n+' · '+((_rdef||{}).name||''));
+    } else { toast('替换失败：该增幅不适用于这张牌'); }
+    loChimUid=_ru; loadoutModal(); return;
   }
   if(act==='lo-chim-remove'){
     var _cu4=t.getAttribute('data-uid'), _ca4=t.getAttribute('data-aid');
@@ -24530,6 +24715,7 @@ function onClick(e){
   if(act==='to-menu'){ E.save(); if(E.picker) E.closePicker(true); statsOpen=false; loOpen=false; deckModalOpen=false; closeModal(); codexOpen=false; E.S='title'; sel.card=null; sel.potion=null; render(); return; }
   if(act==='continue'){ E.continueRun(); render(); return; }
   if(act==='codex'){ codexOpen=true; E.codexTab=t.getAttribute('data-tab')||E.codexTab; closeModal(); render(); return; }
+  if(act==='codex-search-clear'){ E.codexQuery=''; var _ci=document.getElementById('codex-search'); if(_ci){ _ci.value=''; _ci.focus(); } codexApplySearch(); return; }
   if(act==='codex-close'){ codexOpen=false; render(); return; }
   if(act==='codex-char'){ E.codexChar=t.getAttribute('data-char'); render(); return; }
   if(act==='codex-token'){
@@ -24640,8 +24826,8 @@ function onClick(e){
   if(act==='reward-card'){ E.takeRewardCard(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-relic'){ E.takeRewardRelic(t.getAttribute('data-which')||'relic'); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-boss-relic'){ E.takeRewardBossRelic(+t.getAttribute('data-i')); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
-  if(act==='event-take-potion'){ if(E.potionGainBlocked()){ E.toast('添水/祖祖：无法获得药水。'); return; } if(E.potionSlotsFull()){ potionFullTip(e); return; } takeEventPotion(+t.getAttribute('data-i')); return; }
-  if(act==='reward-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.takeRewardPotion(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
+  if(act==='event-take-potion'){ takeEventPotion(+t.getAttribute('data-i')); return; }
+  if(act==='reward-potion'){ var _rpo=E.takeRewardPotion(); if(_rpo!=='queued' && !rewardPending(E.reward)){ E.skipReward(); } render(); return; }
   if(act==='reward-skip'){ E.skipReward(); closeModal(); render(); return; }
   if(act==='reward-reroll'){ E.driftReward(); render(); return; }
   if(act==='reward-wing'){ E.wingReward(); if(!rewardPending(E.reward)){ E.skipReward(); } render(); return; }
@@ -24649,7 +24835,7 @@ function onClick(e){
   if(act==='shop-card'){ E.buyCard(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-dota-card'){ E.buyDotaCard(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-relic'){ E.buyRelic(+t.getAttribute('data-i')); render(); return; }
-  if(act==='shop-potion'){ if(E.potionSlotsFull()){ potionFullTip(e); return; } E.buyPotion(+t.getAttribute('data-i')); render(); return; }
+  if(act==='shop-potion'){ E.buyPotion(+t.getAttribute('data-i')); render(); return; }
   if(act==='shop-forge'){ E.buyForge(); return; }
   if(act==='forge-pick'){ E.pickForge(+t.getAttribute('data-i')); return; }
   if(act==='shop-throw-foul'){ E.throwFoulPotion(+t.getAttribute('data-i')); render(); return; }
@@ -24709,10 +24895,12 @@ function bind(){
   document.addEventListener('input',function(e){
     var t=e.target;
     if(t&&t.id==='lo-search'){ if(e.isComposing) return; loSearch=t.value; loRefresh(); }
+    if(t&&t.id==='codex-search'){ if(e.isComposing) return; E.codexQuery=t.value; codexApplySearch(); }
   });
   document.addEventListener('compositionend',function(e){
     var t=e.target;
     if(t&&t.id==='lo-search'){ loSearch=t.value; loRefresh(); }
+    if(t&&t.id==='codex-search'){ E.codexQuery=t.value; codexApplySearch(); }
   });
   document.addEventListener('change',function(e){
     var t=e.target.closest('[data-act="menu-char"]');
