@@ -11480,6 +11480,32 @@ function drawRogueToggle() {
             return out;
         }
 
+        // 塔色 + 透明度：把塔本色调成 rgba()，避免同色特效各写一份硬编码色值
+        const COLOR_ALPHA_CACHE = new Map();
+        function withAlpha(hex, a) {
+            const key = hex + '|' + a;
+            const cached = COLOR_ALPHA_CACHE.get(key);
+            if (cached !== undefined) return cached;
+            let r = 255, g = 255, b = 255;
+            if (typeof hex === 'string' && hex.charAt(0) === '#') {
+                let h = hex.slice(1);
+                if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+                if (h.length >= 6) {
+                    r = parseInt(h.slice(0, 2), 16);
+                    g = parseInt(h.slice(2, 4), 16);
+                    b = parseInt(h.slice(4, 6), 16);
+                    if (isNaN(r) || isNaN(g) || isNaN(b)) { r = g = b = 255; }
+                }
+            } else if (typeof hex === 'string') {
+                const m = hex.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
+                if (m) { r = +m[1]; g = +m[2]; b = +m[3]; }
+            }
+            const out = 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')';
+            if (COLOR_ALPHA_CACHE.size > 200) COLOR_ALPHA_CACHE.clear();
+            COLOR_ALPHA_CACHE.set(key, out);
+            return out;
+        }
+
         // 落影：让塔看起来站在底座上
         function logoShadow(c, w, y) {
             const cy = (typeof y === 'number') ? y : 8.4;
@@ -15322,10 +15348,10 @@ if (up.id === 'synBoost' && rogueState) {
                     for (const e of t.beamTargets) {
                         if (enemies.indexOf(e) === -1) continue;
                         ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(e.x, e.y);
-                        ctx.strokeStyle = 'rgba(255, 102, 221, 0.75)';
+                        ctx.strokeStyle = withAlpha(TOWER_TYPES.prism.color, 0.75);
                         ctx.lineWidth = 2.5 * tsf; ctx.lineCap = 'round';
-                        ctx.shadowColor = '#ff66dd'; ctx.shadowBlur = 10; ctx.stroke();
-                        ctx.strokeStyle = 'rgba(255, 230, 250, 0.9)';
+                        ctx.shadowColor = TOWER_TYPES.prism.color; ctx.shadowBlur = 10; ctx.stroke();
+                        ctx.strokeStyle = withAlpha(shadeColor(TOWER_TYPES.prism.color, 0.82), 0.9);
                         ctx.lineWidth = 1 * tsf; ctx.stroke();
                         ctx.shadowBlur = 0;
                     }
@@ -15335,10 +15361,10 @@ if (up.id === 'synBoost' && rogueState) {
                 if (enemies.indexOf(t.beamTarget) === -1) continue;
                 const px = cellCenterX(t.col), py = cellCenterY(t.row);
                 ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(t.beamTarget.x, t.beamTarget.y);
-                ctx.strokeStyle = 'rgba(255, 80, 110, 0.85)';
+                ctx.strokeStyle = withAlpha(TOWER_TYPES.laser.color, 0.85);
                 ctx.lineWidth = 3.5 * tsf; ctx.lineCap = 'round';
-                ctx.shadowColor = '#ff4466'; ctx.shadowBlur = 12; ctx.stroke();
-                ctx.strokeStyle = 'rgba(255, 225, 235, 0.9)';
+                ctx.shadowColor = TOWER_TYPES.laser.color; ctx.shadowBlur = 12; ctx.stroke();
+                ctx.strokeStyle = withAlpha(shadeColor(TOWER_TYPES.laser.color, 0.82), 0.9);
                 ctx.lineWidth = 1.2 * tsf; ctx.stroke();
                 ctx.shadowBlur = 0;
             }
@@ -15384,12 +15410,13 @@ if (up.id === 'synBoost' && rogueState) {
                     ctx.translate(p.x, p.y);
                     ctx.rotate(p.angle || 0);
                     
-                    const mColor = p.venom ? '#7aff4a' : '#c44aff';
-                    const mFlame = p.venom ? 'rgba(150, 255, 120, 0.8)' : 'rgba(255, 170, 68, 0.8)';
+                    // 弹体 + 尾焰都取塔本色（毒弹也走同一套，只是塔色不同）
+                    const mColor = p.color || (p.venom ? TOWER_TYPES.venom.color : TOWER_TYPES.missile.color);
+                    const mFlame = withAlpha(shadeColor(mColor, 0.45), 0.8);
                     ctx.beginPath();
                     ctx.arc(-6 * tsf, 0, 4 * tsf, 0, Math.PI * 2);
                     ctx.fillStyle = mFlame;
-                    ctx.shadowColor = p.venom ? '#7aff4a' : '#ffaa44';
+                    ctx.shadowColor = mColor;
                     ctx.shadowBlur = 8;
                     ctx.fill();
                     
@@ -15870,6 +15897,16 @@ if (up.id === 'synBoost' && rogueState) {
                 f.life = 1.00;
                 // 爆开尺寸严格跟随怪物大小：scale = 怪物 size / 12，不再压到 1.8 以内
                 f.scale = Math.max(0.45, Math.min(3.0, (scale || 1)));
+                // 爆开配色跟随怪物本色（外皮压暗 / 主体本色 / 内焰提亮 / 核心近白），
+                // 调色在生成时算一次并缓存，避免每帧解析颜色
+                f.pal = {
+                    o: shadeColor(f.color, -0.42),
+                    m: shadeColor(f.color, 0.10),
+                    i: shadeColor(f.color, 0.48),
+                    c: shadeColor(f.color, 0.84),
+                    s: shadeColor(f.color, 0.58),
+                    d: shadeColor(f.color, -0.18)
+                };
                 f.dir = null; f.rad = 0;
             }
         }
@@ -15978,24 +16015,30 @@ if (up.id === 'synBoost' && rogueState) {
                     // 纯线性：火球 ≈ 26 倍、冲击环 ≈ 46 倍"怪物 size/12"，小火球小、Boss 火球大
                     const bodyR = 26 * (0.52 + 0.48 * grow) * s;
                     const ringR = 46 * (0.48 + 0.52 * grow) * s;
+                    // 配色 = 怪物本色（生成时已算好，缺失时退回本色同色系）
+                    const pal = f.pal || {
+                        o: shadeColor(f.color, -0.42), m: shadeColor(f.color, 0.10),
+                        i: shadeColor(f.color, 0.48), c: shadeColor(f.color, 0.84),
+                        s: shadeColor(f.color, 0.58), d: shadeColor(f.color, -0.18)
+                    };
                     // 火球用正常混合，颜色才不会被 lighter 叠成一片死白
                     ctx.globalCompositeOperation = 'source-over';
                     // ① 底层烟团（淡）
                     ctx.globalAlpha = (1 - uu) * (1 - uu) * 0.18;
                     ctx.fillStyle = f.color;
                     ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 1.85, 0, Math.PI * 2); ctx.fill();
-                    // ② 火球（暗橙外皮 → 亮橙 → 黄芯 → 白核）
+                    // ② 火球（同色系：压暗外皮 → 本体色 → 提亮内焰 → 近白核心）
                     ctx.globalAlpha = (1 - uu) * 0.92;
-                    ctx.fillStyle = '#c63d0a';
+                    ctx.fillStyle = pal.o;
                     ctx.beginPath(); ctx.arc(f.x, f.y, bodyR, 0, Math.PI * 2); ctx.fill();
                     ctx.globalAlpha = (1 - uu) * 0.95;
-                    ctx.fillStyle = '#ff7a1e';
+                    ctx.fillStyle = pal.m;
                     ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 0.80, 0, Math.PI * 2); ctx.fill();
                     ctx.globalAlpha = (1 - uu) * (1 - uu * 0.30) * 0.95;
-                    ctx.fillStyle = '#ffc247';
+                    ctx.fillStyle = pal.i;
                     ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 0.56, 0, Math.PI * 2); ctx.fill();
                     ctx.globalAlpha = Math.pow(1 - uu, 3);
-                    ctx.fillStyle = '#fff8e0';
+                    ctx.fillStyle = pal.c;
                     ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 0.26, 0, Math.PI * 2); ctx.fill();
                     ctx.globalCompositeOperation = 'lighter';
                     // ③ 8 块飞散火团（向外甩出去的实体块，强化"爆开"）
@@ -16004,14 +16047,14 @@ if (up.id === 'synBoost' && rogueState) {
                         const dd = ringR * (0.30 + 0.62 * uu);
                         const rr = Math.max(1.0, (2.0 + (k % 3) * 1.2) * s * (1 - uu * 0.85));
                         ctx.globalAlpha = (1 - uu) * 0.75;
-                        ctx.fillStyle = (k % 3 === 0) ? f.color : ((k % 2) ? '#ffb055' : '#ff7a1e');
+                        ctx.fillStyle = (k % 3 === 0) ? f.color : ((k % 2) ? pal.s : pal.m);
                         ctx.beginPath();
                         ctx.arc(f.x + Math.cos(ang) * dd, f.y + Math.sin(ang) * dd, rr, 0, Math.PI * 2);
                         ctx.fill();
                     }
                     // ④ 短火星 6 道（收在环内，不排成放射状太阳）
                     ctx.globalAlpha = (1 - uu) * 0.85;
-                    ctx.strokeStyle = '#ffcf6a';
+                    ctx.strokeStyle = pal.s;
                     ctx.lineWidth = Math.max(1.0, 2.2 * s * (1 - uu));
                     for (let k = 0; k < 6; k++) {
                         const ang = f.seed + k * 1.05 + 0.6;
@@ -17597,7 +17640,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     applyVenomStack(p.target, p.venom);
                 }
                 // 毒弹：只在弹着点出一次圆形 AoE（半径 = 实际扩散半径）
-                spawnBurstAtImpact(p.x, p.y, '#7aff4a', 1, Math.max(vr, CELL * 0.45));
+                spawnBurstAtImpact(p.x, p.y, p.color || TOWER_TYPES.venom.color, 1, Math.max(vr, CELL * 0.45));
                 SFX.boom();
                 return;
             }
@@ -17834,7 +17877,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                         isMax: isMax,
                         splash: (typeDef.splash || 1.2) * (1 + (syn ? (syn.splash || 0) : 0)) + (enhancementMod('missile', 'splashAdd') || 0),
                         life: 4.0, maxLife: 4.0,
-                        color: '#c44aff'
+                        color: TOWER_TYPES.missile.color
                     });
                     // ★ 增强「分裂箭」：齐射模块有几率再补一枚导弹打别的目标
                     const missileSplitN = rollSplitShot(t);
@@ -17853,7 +17896,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                                 tower: t, isMax: isMax,
                                 splash: (typeDef.splash || 1.2) * (1 + (syn ? (syn.splash || 0) : 0)) + (enhancementMod('missile', 'splashAdd') || 0),
                                 life: 4.0, maxLife: 4.0,
-                                color: '#c44aff'
+                                color: TOWER_TYPES.missile.color
                             });
                         }
                     }
@@ -17884,7 +17927,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                         isMax: false,
                         splash: 0,
                         life: 4.0, maxLife: 4.0,
-                        color: '#7aff4a'
+                        color: TOWER_TYPES.venom.color
                     });
                     SFX.shoot('venom');
                     t.cooldown = actualCooldown;
@@ -17910,7 +17953,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                         SFX.shoot('emp');
                         projectiles.push({
                             kind: 'shockwave', x: towerPx, y: towerPy, radius: rangePx,
-                            color: 'rgba(160, 224, 255, 0.9)', life: 0.4, maxLife: 0.4
+                            color: withAlpha(TOWER_TYPES.emp.color, 0.9), life: 0.4, maxLife: 0.4
                         });
                     }
                     t.cooldown = actualCooldown;
@@ -17941,7 +17984,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                         cur = next;
                         dmg *= typeDef.chainDecay;
                     }
-                    projectiles.push({ kind: 'chain', points: pts, color: '#cce8ff', life: 0.15, maxLife: 0.15 });
+                    projectiles.push({ kind: 'chain', points: pts, color: TOWER_TYPES.chain.color, life: 0.15, maxLife: 0.15 });
                     SFX.shoot('chain');
                     t.cooldown = actualCooldown;
                     continue;
@@ -17953,7 +17996,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     projectiles.push({
                         kind: 'beam', fromX: towerPx, fromY: towerPy,
                         toX: target.x, toY: target.y,
-                        color: crit ? '#ffffff' : '#88ff88',
+                        color: crit ? shadeColor(TOWER_TYPES.sniper.color, 0.80) : TOWER_TYPES.sniper.color,
                         width: crit ? 4 : 2.5, life: 0.14, maxLife: 0.14
                     });
                     SFX.shoot('sniper');
@@ -17984,7 +18027,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     projectiles.push({
                         kind: 'railbeam', fromX: towerPx, fromY: towerPy,
                         toX: endX, toY: endY,
-                        width: hw * 2, color: '#ffe066', life: 0.22, maxLife: 0.22
+                        width: hw * 2, color: TOWER_TYPES.railgun.color, life: 0.22, maxLife: 0.22
                     });
                     SFX.shoot('railgun');
                     t.cooldown = actualCooldown;
@@ -18005,7 +18048,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     }
                     projectiles.push({
                         kind: 'ring', x: target.x, y: target.y, radius: 22 * (CELL / baseCellPx),
-                        color: '#4affd0', life: 0.4, maxLife: 0.4
+                        color: TOWER_TYPES.temporal.color, life: 0.4, maxLife: 0.4
                     });
                     SFX.shoot('temporal');
                     t.cooldown = typeDef.fireRate;
@@ -18022,7 +18065,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     }
                     projectiles.push({
                         kind: 'shockwave', x: towerPx, y: towerPy, radius: rangePx,
-                        color: 'rgba(255, 204, 0, 0.9)', life: 0.35, maxLife: 0.35
+                        color: withAlpha(TOWER_TYPES.shock.color, 0.9), life: 0.35, maxLife: 0.35
                     });
                     SFX.shoot('shock');
                     t.cooldown = actualCooldown;
@@ -18034,7 +18077,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                         projectiles.push({
                             kind: 'beam', fromX: towerPx, fromY: towerPy,
                             toX: e.x, toY: e.y,
-                            color: '#4a9eff', width: 2, life: 0.08, maxLife: 0.08
+                            color: TOWER_TYPES.gun.color, width: 2, life: 0.08, maxLife: 0.08
                         });
                     }
                     SFX.shoot('gun');
@@ -18046,7 +18089,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     if (t.type === 'cannon') {
                         // 炮弹命中：在目标处炸开一团火焰爆炸
                         const sfC = (CELL && baseCellPx) ? Math.max(0.75, Math.min(1.7, CELL / baseCellPx)) : 1;
-                        spawnHitFx(target.x, target.y, '#ff8c42', HITFX_KIND.explode, sfC * (isMax ? 1.35 : 1.1), null);
+                        spawnHitFx(target.x, target.y, TOWER_TYPES.cannon.color, HITFX_KIND.explode, sfC * (isMax ? 1.35 : 1.1), null);
                         if (isMax) applyStun(target, 0.25 * (1 + (syn ? (syn.stun || 0) : 0)));
                         else if (syn && syn.stun > 0) applyStun(target, 0.4 * syn.stun);
                     }
@@ -18068,7 +18111,8 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                             damageEnemy(e, st.damage * ratio, t, false, t.type === 'cannon' ? { fx: 'none' } : undefined);
                         }
                     }
-                    const colors = { gun: '#4a9eff', cannon: '#ff8c42', missile: '#c44aff', flak: '#4ad8ff' };
+                    // 子弹/爆点颜色统一取塔本色，避免和塔身色值漂移
+                    const tColor = (TOWER_TYPES[t.type] && TOWER_TYPES[t.type].color) || '#ffffff';
                     const widths = { gun: 2, cannon: 5, missile: 3, flak: 1.6 };
                     const beamLife = { gun: 0.08, cannon: 0.18, missile: 0.14, flak: 0.06 };
                     // ★ 增强「分裂箭」：有几率把这一发额外打向别的目标
@@ -18081,7 +18125,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                             projectiles.push({
                                 kind: 'beam', fromX: towerPx, fromY: towerPy,
                                 toX: se.x, toY: se.y,
-                                color: colors[t.type] || '#ffff00',
+                                color: tColor,
                                 width: widths[t.type] || 2,
                                 life: beamLife[t.type] || 0.1, maxLife: beamLife[t.type] || 0.1
                             });
@@ -18091,7 +18135,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     projectiles.push({
                         kind: 'beam', fromX: towerPx, fromY: towerPy,
                         toX: target.x, toY: target.y,
-                        color: colors[t.type] || '#ffff00',
+                        color: tColor,
                         width: widths[t.type] || 2,
                         life: beamLife[t.type] || 0.1,
                         maxLife: beamLife[t.type] || 0.1
@@ -18101,7 +18145,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                             kind: 'boom', x: target.x, y: target.y,
                             radius: splashRVis > 0 ? splashRVis * 0.85
                                 : (t.type === 'missile' && isMax ? typeDef.splash * 2 : (typeDef.splash || typeDef.boom || 0.6)) * CELL * 0.85,
-                            color: t.type === 'flak' ? '#4ad8ff' : '#ddaaff',
+                            color: tColor,
                             life: 0.25, maxLife: 0.25
                         });
                         SFX.boom();
