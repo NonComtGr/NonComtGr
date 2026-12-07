@@ -309,6 +309,7 @@ canvas { touch-action: none; }
         <button class="action" id="loadBtn">📂 读档</button>
         <span class="save-info" id="saveInfo">（无存档）</span>
         <label class="auto-up" id="autoUpLabel"><input type="checkbox" id="autoUpgradeChk"><span>防御塔自动升级</span></label>
+        <label class="auto-up" id="fxToggleLabel"><input type="checkbox" id="fxToggleChk" checked><span>战斗特效</span></label>
     </div>
     <div class="hud hidden" id="hud">
         <div class="stats">
@@ -4725,6 +4726,7 @@ function makeSeededRng(seed) {
         let playTime = 0, lastShownSecond = -1;
         let gameClock = 0, nextWaveAt = 0, waveIntervalNext = 10, waveRuntime = [];
         let waveCountdownStarted = false; 
+        let _battleEndPending = false, _battleEndWait = 0;   // 战斗收尾：等尸体烧完爆开再结算
         const mouse = { x: -1, y: -1, inside: false };
         const EDGE_PAN_MAX_DIST = 150, EDGE_PAN_SPEED = 1150;
         let bgGradient = null;
@@ -4764,6 +4766,39 @@ function makeSeededRng(seed) {
                 if (selectedTower) updateSellButton();
             });
             syncAutoUpChk();
+        }
+        // 战斗特效总开关（命中火花 / 炮口徽记 / 6 级光环 / 怪物尸体与爆开）：
+        // 关掉后这些系统既不生成也不更新绘制，核心弹道与光束保留，帧率吃紧或嫌花时可一键静音
+        let battleFxOn = true;
+        const fxToggleChk = document.getElementById('fxToggleChk');
+        const fxToggleLabel = document.getElementById('fxToggleLabel');
+        function syncFxToggleChk() {
+            if (!fxToggleChk) return;
+            fxToggleChk.checked = !!battleFxOn;
+            if (fxToggleLabel) fxToggleLabel.classList.toggle('on', !!battleFxOn);
+        }
+        function saveBattleFxPref() {
+            try { localStorage.setItem('df_battleFx', battleFxOn ? '1' : '0'); } catch (e) {}
+        }
+        function loadBattleFxPref() {
+            try {
+                const raw = localStorage.getItem('df_battleFx');
+                battleFxOn = (raw === null) ? true : (raw !== '0');   // 默认开启
+            } catch (e) { battleFxOn = true; }
+        }
+        loadBattleFxPref();
+        if (fxToggleChk) {
+            fxToggleChk.addEventListener('change', () => {
+                battleFxOn = !!fxToggleChk.checked;
+                if (!battleFxOn) { clearHitFx(); clearMaxAtkFx(); clearCorpses(); }
+                saveBattleFxPref();
+                try { SFX.click(); } catch (e) {}
+                if (msgDisplay) {
+                    msgDisplay.textContent = battleFxOn ? '✨ 战斗特效已开启' : '✨ 战斗特效已关闭';
+                }
+                syncFxToggleChk();
+            });
+            syncFxToggleChk();
         }
         // 地图美术风格：每个关卡指定一种地形风格，风景装饰每局随机
         let mapStyleKey = 'void';
@@ -4814,6 +4849,10 @@ function makeSeededRng(seed) {
             for (const e of enemies) { e.x = mapOffX + (e.x - oldOffX) * k; e.y = mapOffY + (e.y - oldOffY) * k; }
             for (const core of looseCores) { core.x = mapOffX + (core.x - oldOffX) * k; core.y = mapOffY + (core.y - oldOffY) * k; }
             projectiles.length = 0;
+            clearHitFx();
+            if (typeof clearMaxAtkFx === 'function') clearMaxAtkFx();
+            if (typeof clearCorpses === 'function') clearCorpses();
+            _battleEndPending = false; _battleEndWait = 0;
             closeBuildMenu(); closeTowerMenu(); hideTip();
             selectedTower = null; hideSellButton();
             rebuildPaths();
@@ -5712,7 +5751,17 @@ function pickSummonType(selfType, waveId) {
             }
             if (waveIndex >= totalWaves && enemies.length === 0) {
                 const allCleared = waveRuntime.every(rt => rt.cleared);
-                if (allCleared) finishBattle(true);
+                if (allCleared) {
+                    // 收尾：最后一批尸体要烧完 2 秒、再爆开 1 秒、彻底消散后才弹结算面板
+                    if (_corpseLive > 0 || deathFxAlive() > 0) {
+                        _battleEndPending = true;
+                        _battleEndWait += dt;
+                        if (_battleEndWait > 5.0) finishBattle(true);   // 保险丝：万一特效卡住也不会卡死结算
+                        return;
+                    }
+                    _battleEndPending = false; _battleEndWait = 0;
+                    finishBattle(true);
+                }
             }
         }
 
@@ -15293,6 +15342,7 @@ if (up.id === 'synBoost' && rogueState) {
                 ctx.lineWidth = 1.2 * tsf; ctx.stroke();
                 ctx.shadowBlur = 0;
             }
+            if (battleFxOn) drawCorpses();
             for (const e of enemies) {
                 // 视口裁剪：整只怪都在画面外就不画（大量单位涌出时省掉整段绘制）
                 if (e.x < -64 || e.y < -64 || e.x > VW + 64 || e.y > VH + 64) continue;
@@ -15395,6 +15445,11 @@ if (up.id === 'synBoost' && rogueState) {
                     ctx.shadowBlur = 0; ctx.stroke();
                 }
                 ctx.globalAlpha = 1;
+            }
+            if (battleFxOn) {
+                drawHitFx();
+                drawLv6Auras();
+                drawMaxAtkFx();
             }
             if (buildMenu && !gameOver) { drawBuildRangePreview(); drawBuildMenu(); }
             if (towerMenu && !gameOver) drawTowerMenu();
@@ -15769,6 +15824,945 @@ if (up.id === 'synBoost' && rogueState) {
             e.stunTimer = Math.max(e.stunTimer || 0, dur * m);
         }
 
+        // ============================================================
+        // 命中特效：预分配固定池（零 new / 零 splice），每帧新增有配额
+        // 视觉：中心闪光 + 放射火星 +（暴击/击毁/护盾）扩散圆环
+        // 只用 fill/stroke 配 'lighter' 叠出辉光，完全不碰 shadowBlur（那是画布上最贵的一项）
+        // ============================================================
+        const HITFX_MAX = 120;
+        const HITFX_KIND = { hit: 0, crit: 1, shield: 2, kill: 3, dot: 4, burst: 5, explode: 6, death: 7 };
+        const hitFx = [];
+        for (let i = 0; i < HITFX_MAX; i++) {
+            hitFx.push({ on: false, x: 0, y: 0, t: 0, life: 0.2, kind: 0, color: '#ffffff', seed: 0, shards: 3, scale: 1, ring: false, dir: null, rad: 0 });
+        }
+        let _hitFxC = 0, _hitFxCt = 0, _hitFxBudget = 0, _hitFxLive = 0;
+
+        function clearHitFx() {
+            for (let i = 0; i < HITFX_MAX; i++) hitFx[i].on = false;
+            _hitFxC = 0; _hitFxCt = 0; _hitFxBudget = 0; _hitFxLive = 0;
+        }
+
+        function spawnHitFx(x, y, color, kind, scale, dir, rad) {
+            if (!battleFxOn) return;   // 总开关关闭：不生成任何命中/阵亡/爆炸特效
+            const bypass = (kind === HITFX_KIND.death);   // 阵亡反馈优先，不受每帧配额限制（只受池容量限制）
+            if (!bypass && _hitFxBudget <= 0) return;
+            // 屏幕上已经很满了：只保留暴击/击毁/护盾这种"信息量"大的，普通火花直接丢掉
+            if (_hitFxLive >= 72 && (kind === HITFX_KIND.hit || kind === HITFX_KIND.dot)) return;
+            if (!bypass) _hitFxBudget--;
+            const f = hitFx[_hitFxC];
+            _hitFxC = (_hitFxC + 1) % HITFX_MAX;   // 满池时挤掉最老的那个，不扩容
+            if (!f.on) _hitFxLive++;
+            f.on = true;
+            f.x = x; f.y = y; f.t = 0;
+            f.kind = kind;
+            f.color = color || '#ffffff';
+            f.scale = Math.min(1.8, Math.max(0.7, scale || 1));
+            f.seed = _hitFxCt * 21.7 + x * 0.11 + y * 0.17;
+            f.dir = (dir === undefined || dir === null || !isFinite(dir)) ? null : dir;
+            f.rad = (rad > 0) ? rad : 0;
+            f.shards = kind === HITFX_KIND.kill ? 6 : (kind === HITFX_KIND.crit ? 5 : 4);
+            f.ring = kind !== HITFX_KIND.hit && kind !== HITFX_KIND.dot;
+            f.life = kind === HITFX_KIND.kill ? 0.36 : (kind === HITFX_KIND.shield ? 0.28 : 0.23);
+            if (kind === HITFX_KIND.dot) { f.life = 0.18; f.shards = 2; }
+            if (kind === HITFX_KIND.burst) { f.life = 0.42; f.scale = Math.min(2.0, f.scale * 1.2); f.dir = null; }
+            if (kind === HITFX_KIND.explode) { f.life = 0.42; f.scale = Math.min(2.1, f.scale); f.dir = null; }
+            if (kind === HITFX_KIND.death) {
+                f.life = 1.00;
+                // 爆开尺寸严格跟随怪物大小：scale = 怪物 size / 12，不再压到 1.8 以内
+                f.scale = Math.max(0.45, Math.min(3.0, (scale || 1)));
+                f.dir = null; f.rad = 0;
+            }
+        }
+
+        function updateHitFx(dt) {
+            _hitFxCt += dt;
+            for (let i = 0; i < HITFX_MAX; i++) {
+                const f = hitFx[i];
+                if (!f.on) continue;
+                f.t += dt;
+                if (f.t >= f.life) { f.on = false; _hitFxLive--; }
+            }
+        }
+
+        function drawHitFx() {
+            let any = false;
+            for (let i = 0; i < HITFX_MAX; i++) if (hitFx[i].on) { any = true; break; }
+            if (!any) return;                       // 没有特效时整段零开销
+            const prevOp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.lineCap = 'round';
+            for (let i = 0; i < HITFX_MAX; i++) {
+                const f = hitFx[i];
+                if (!f.on) continue;
+                const u = f.t / f.life;
+                const a = 1 - u;
+                const s = f.scale;
+                const isDot = f.kind === HITFX_KIND.dot;
+                const isBig = f.kind === HITFX_KIND.kill || f.kind === HITFX_KIND.crit;
+                // ===== 导弹命中：真正的 AoE 圆（半径 = 实际溅射半径，填充 + 边界环 + 内核）=====
+                if (f.kind === HITFX_KIND.burst) {
+                    const R0 = f.rad > 0 ? f.rad : (34 * s);     // 实际溅射半径（像素）
+                    const grow = 0.80 + 0.20 * Math.min(1, u * 3.2);   // 前 1/3 时间铺满，之后定住
+                    const R = R0 * grow;
+                    // 径向三层由外到内递进（模拟 AoE 中心更浓）
+                    ctx.fillStyle = f.color;
+                    ctx.globalAlpha = a * 0.07;
+                    ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalAlpha = a * 0.12;
+                    ctx.beginPath(); ctx.arc(f.x, f.y, R * 0.74, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalAlpha = a * 0.20;
+                    ctx.beginPath(); ctx.arc(f.x, f.y, R * 0.44, 0, Math.PI * 2); ctx.fill();
+                    // AoE 边界亮环（最重要：一眼看出伤害范围）
+                    ctx.globalAlpha = a * 0.95;
+                    ctx.strokeStyle = f.color;
+                    ctx.lineWidth = Math.max(2.0, 4.8 * s * a);
+                    ctx.beginPath(); ctx.arc(f.x, f.y, R, 0, Math.PI * 2); ctx.stroke();
+                    // 边界内侧白细边，让圆更"实"
+                    ctx.globalAlpha = a * a * 0.7;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = Math.max(1.0, 1.8 * s * a);
+                    ctx.beginPath(); ctx.arc(f.x, f.y, R - 1.8 * s, 0, Math.PI * 2); ctx.stroke();
+                    // 内侧参考环（半径的一半，纯圆形，不带任何放射刺）
+                    ctx.globalAlpha = a * 0.45;
+                    ctx.strokeStyle = f.color;
+                    ctx.lineWidth = Math.max(1.0, 2.0 * s * a);
+                    ctx.beginPath(); ctx.arc(f.x, f.y, R * 0.55, 0, Math.PI * 2); ctx.stroke();
+                    // 中心白热核
+                    ctx.globalAlpha = a * a;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(2.2, R * 0.16 * (1 - u * 0.45)), 0, Math.PI * 2); ctx.fill();
+                    continue;
+                }
+                // ===== 炮塔炮弹命中：火焰爆炸（火球 + 冲击环 + 火花碎屑）=====
+                if (f.kind === HITFX_KIND.explode) {
+                    const rr = (9 + 30 * u) * s;
+                    // 外层橙色火球
+                    ctx.globalAlpha = a * a * 0.40;
+                    ctx.fillStyle = f.color;
+                    ctx.beginPath(); ctx.arc(f.x, f.y, rr, 0, Math.PI * 2); ctx.fill();
+                    // 内层亮黄
+                    ctx.globalAlpha = a * a * 0.80;
+                    ctx.fillStyle = '#ffcf6a';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, rr * 0.60, 0, Math.PI * 2); ctx.fill();
+                    // 白热核
+                    ctx.globalAlpha = (1 - u) * (1 - u) * (1 - u);
+                    ctx.fillStyle = '#fff6dc';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, rr * 0.30, 0, Math.PI * 2); ctx.fill();
+                    // 冲击环
+                    ctx.globalAlpha = a * 0.9;
+                    ctx.strokeStyle = '#ffb066';
+                    ctx.lineWidth = Math.max(1.4, 4.2 * s * a);
+                    ctx.beginPath(); ctx.arc(f.x, f.y, (13 + 38 * u) * s, 0, Math.PI * 2); ctx.stroke();
+                    // 10 道碎屑火星（长度参差、整体短于冲击环，读起来像炸开而非规整太阳）
+                    const dn = (13 + 34 * u) * s;
+                    ctx.globalAlpha = a * 0.7;
+                    ctx.strokeStyle = '#ffd79a';
+                    ctx.lineWidth = Math.max(1.1, 2.8 * a);
+                    for (let k = 0; k < 10; k++) {
+                        const ang = f.seed + k * (Math.PI * 2 / 10) + (k % 3) * 0.11;
+                        const ca = Math.cos(ang), sa = Math.sin(ang);
+                        const r0 = dn * (0.24 + (k % 4) * 0.05);
+                        const r1 = dn * (0.62 + (k % 5) * 0.05);
+                        ctx.beginPath();
+                        ctx.moveTo(f.x + ca * r0, f.y + sa * r0);
+                        ctx.lineTo(f.x + ca * r1, f.y + sa * r1);
+                        ctx.stroke();
+                    }
+                    continue;
+                }
+                // ===== 怪物爆开：火球 + 飞散火团 + 双冲击环（总时长 1 秒）=====
+                if (f.kind === HITFX_KIND.death) {
+                    const uu = Math.min(1, u);
+                    const flash = Math.max(0, 1 - uu * 6);                       // 起始白闪（约 0.16s）
+                    const grow = 1 - Math.pow(1 - Math.min(1, uu * 1.7), 2);     // 火球快速铺开 → 缓住
+                    // 纯线性：火球 ≈ 26 倍、冲击环 ≈ 46 倍"怪物 size/12"，小火球小、Boss 火球大
+                    const bodyR = 26 * (0.52 + 0.48 * grow) * s;
+                    const ringR = 46 * (0.48 + 0.52 * grow) * s;
+                    // 火球用正常混合，颜色才不会被 lighter 叠成一片死白
+                    ctx.globalCompositeOperation = 'source-over';
+                    // ① 底层烟团（淡）
+                    ctx.globalAlpha = (1 - uu) * (1 - uu) * 0.18;
+                    ctx.fillStyle = f.color;
+                    ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 1.85, 0, Math.PI * 2); ctx.fill();
+                    // ② 火球（暗橙外皮 → 亮橙 → 黄芯 → 白核）
+                    ctx.globalAlpha = (1 - uu) * 0.92;
+                    ctx.fillStyle = '#c63d0a';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, bodyR, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalAlpha = (1 - uu) * 0.95;
+                    ctx.fillStyle = '#ff7a1e';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 0.80, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalAlpha = (1 - uu) * (1 - uu * 0.30) * 0.95;
+                    ctx.fillStyle = '#ffc247';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 0.56, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalAlpha = Math.pow(1 - uu, 3);
+                    ctx.fillStyle = '#fff8e0';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, bodyR * 0.26, 0, Math.PI * 2); ctx.fill();
+                    ctx.globalCompositeOperation = 'lighter';
+                    // ③ 8 块飞散火团（向外甩出去的实体块，强化"爆开"）
+                    for (let k = 0; k < 8; k++) {
+                        const ang = f.seed * 1.7 + k * (Math.PI * 2 / 8) + 0.35;
+                        const dd = ringR * (0.30 + 0.62 * uu);
+                        const rr = Math.max(1.0, (2.0 + (k % 3) * 1.2) * s * (1 - uu * 0.85));
+                        ctx.globalAlpha = (1 - uu) * 0.75;
+                        ctx.fillStyle = (k % 3 === 0) ? f.color : ((k % 2) ? '#ffb055' : '#ff7a1e');
+                        ctx.beginPath();
+                        ctx.arc(f.x + Math.cos(ang) * dd, f.y + Math.sin(ang) * dd, rr, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    // ④ 短火星 6 道（收在环内，不排成放射状太阳）
+                    ctx.globalAlpha = (1 - uu) * 0.85;
+                    ctx.strokeStyle = '#ffcf6a';
+                    ctx.lineWidth = Math.max(1.0, 2.2 * s * (1 - uu));
+                    for (let k = 0; k < 6; k++) {
+                        const ang = f.seed + k * 1.05 + 0.6;
+                        const ca = Math.cos(ang), sa = Math.sin(ang);
+                        const r0 = ringR * (0.20 + (k % 2) * 0.10);
+                        const r1 = ringR * (0.42 + (k % 3) * 0.08) * (1 + 0.35 * uu);
+                        ctx.beginPath();
+                        ctx.moveTo(f.x + ca * r0, f.y + sa * r0);
+                        ctx.lineTo(f.x + ca * r1, f.y + sa * r1);
+                        ctx.stroke();
+                    }
+                    // ⑤ 双层冲击环
+                    ctx.globalAlpha = (1 - uu) * 0.85;
+                    ctx.strokeStyle = f.color;
+                    ctx.lineWidth = Math.max(1.2, 3.2 * s * (1 - uu));
+                    ctx.beginPath(); ctx.arc(f.x, f.y, ringR, 0, Math.PI * 2); ctx.stroke();
+                    ctx.globalAlpha = (1 - uu) * (1 - uu) * 0.55;
+                    ctx.strokeStyle = '#ffffff';
+                    ctx.lineWidth = Math.max(0.9, 1.6 * s * (1 - uu));
+                    ctx.beginPath(); ctx.arc(f.x, f.y, ringR * 0.74, 0, Math.PI * 2); ctx.stroke();
+                    // ⑥ 起始白闪（同样按怪物大小缩放）
+                    if (flash > 0) {
+                        ctx.globalAlpha = flash * 0.9;
+                        ctx.fillStyle = '#ffffff';
+                        ctx.beginPath(); ctx.arc(f.x, f.y, 26 * s * flash, 0, Math.PI * 2); ctx.fill();
+                    }
+                    continue;
+                }
+                const core = (isDot ? 4.2 : (isBig ? 9.6 : 6.4)) * s;
+                // ① 外圈柔光：让核心"发亮"而不必用 shadowBlur（降档时只保留大特效的柔光）
+                if (f.kind !== HITFX_KIND.shield && (perfLevel < 2 || isBig)) {
+                    ctx.globalAlpha = a * a * (isDot ? 0.28 : 0.36);
+                    ctx.fillStyle = f.color;
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, core * (1.6 + u * 1.0), 0, Math.PI * 2);
+                    ctx.fill();
+                    // ② 白热核心
+                    ctx.globalAlpha = a * a * (isDot ? 0.75 : 1.0);
+                    ctx.fillStyle = f.kind === HITFX_KIND.crit ? '#fff8d0' : '#ffffff';
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, core * 0.62 * (1 - u * 0.5), 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                // ③ 火星：有受击方向时顺着"弹道方向"扇开（从塔指向目标），像被打穿溅出去的
+                const d0 = ((isDot ? 5 : 12) + (isDot ? 6 : 21) * u) * s;
+                ctx.globalAlpha = a * (isDot ? 0.65 : 0.95);
+                ctx.strokeStyle = f.color;
+                ctx.lineWidth = Math.max(1, (isDot ? 1.6 : 3.6) * s * a);
+                const n = f.shards;
+                const fan = 2.2;
+                for (let k = 0; k < n; k++) {
+                    let ang;
+                    if (f.dir !== null) {
+                        ang = f.dir + ((k + 0.5) / n - 0.5) * fan + (f.seed % 0.28) - 0.14;
+                    } else {
+                        ang = f.seed + k * (Math.PI * 2 / n) + (k % 2 ? 0.22 : -0.2);
+                    }
+                    const ca = Math.cos(ang), sa = Math.sin(ang);
+                    ctx.beginPath();
+                    ctx.moveTo(f.x + ca * d0 * 0.28, f.y + sa * d0 * 0.28);
+                    ctx.lineTo(f.x + ca * d0, f.y + sa * d0);
+                    ctx.stroke();
+                }
+                // ④ 扩散圆环（暴击 / 击毁 / 护盾）
+                if (f.ring) {
+                    ctx.globalAlpha = a * 0.85;
+                    ctx.strokeStyle = f.kind === HITFX_KIND.shield ? '#9fd8ff' : f.color;
+                    ctx.lineWidth = Math.max(1, 3.2 * s * a);
+                    ctx.beginPath();
+                    ctx.arc(f.x, f.y, (7 + 19 * u) * s, 0, Math.PI * 2);
+                    ctx.stroke();
+                }
+            }
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = prevOp;
+        }
+
+        // ============================================================
+        // 怪物尸体：死亡后原地焦黑灼烧 2 秒，烧尽瞬间爆开（爆开特效 1 秒）
+        // 固定池 + 环形游标，绘制全用普通多边形/圆，零 shadowBlur
+        // ============================================================
+        const CORPSE_MAX = 48;
+        const corpsePool = [];
+        for (let i = 0; i < CORPSE_MAX; i++) {
+            corpsePool.push({ on: false, x: 0, y: 0, t: 0, life: 2.0, color: '#ffffff', size: 12, seed: 0, type: 'grunt' });
+        }
+        let _corpseC = 0, _corpseLive = 0;
+
+        function clearCorpses() {
+            for (let i = 0; i < CORPSE_MAX; i++) corpsePool[i].on = false;
+            _corpseC = 0; _corpseLive = 0;
+        }
+
+        function spawnCorpse(x, y, color, size, type) {
+            if (!battleFxOn) return;   // 特效关闭时不生成尸体（也就不会为尸体等待结算）
+            const c = corpsePool[_corpseC];
+            _corpseC = (_corpseC + 1) % CORPSE_MAX;
+            if (!c.on) _corpseLive++;
+            c.on = true;
+            c.x = x; c.y = y; c.t = 0; c.life = 2.0;
+            c.color = color || '#ffd0d0';
+            c.size = Math.max(6, Math.min(30, size || 12));
+            c.seed = Math.random() * 6.283;
+            c.type = type || 'grunt';
+        }
+
+        function updateCorpses(dt) {
+            for (let i = 0; i < CORPSE_MAX; i++) {
+                const c = corpsePool[i];
+                if (!c.on) continue;
+                c.t += dt;
+                if (c.t >= c.life) {
+                    c.on = false; _corpseLive--;
+                    // 烧尽 → 爆开（1 秒的 death 特效）
+                    spawnHitFx(c.x, c.y, c.color, HITFX_KIND.death, c.size / 12, null);
+                }
+            }
+        }
+
+        // 场上还有多少个"爆开"特效没播完（战斗收尾用它判断能不能弹结算）
+        function deathFxAlive() {
+            let n = 0;
+            for (let i = 0; i < HITFX_MAX; i++) {
+                const f = hitFx[i];
+                if (f.on && f.kind === HITFX_KIND.death) n++;
+            }
+            return n;
+        }
+
+        // 焦黑尸体轮廓：按怪种还原各自的体型特征（纯填充，零阴影，体量极轻）
+        function drawCorpseSilhouette(cx, cy, r, type) {
+            ctx.save();
+            ctx.translate(cx, cy);
+            const ASH = 'rgba(122, 96, 74, 0.55)';
+            switch (type) {
+                case 'runner':
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.92, 0);
+                    ctx.lineTo(0, r * 1.05); ctx.lineTo(-r * 0.92, 0);
+                    ctx.closePath(); ctx.fill(); break;
+                case 'tank':
+                    ctx.fillRect(-r * 0.92, -r * 0.92, r * 1.84, r * 1.84);
+                    ctx.fillStyle = ASH;
+                    ctx.fillRect(-r * 0.42, -r * 0.42, r * 0.84, r * 0.84); break;
+                case 'brute':
+                    ctx.fillRect(-r, -r, r * 2, r * 2);
+                    ctx.fillStyle = ASH;
+                    ctx.fillRect(-r * 0.55, -r * 0.55, r * 1.1, r * 1.1); break;
+                case 'flyer':
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(-r * 1.35, -r * 0.05, r * 0.72, r * 0.30, -0.3, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(r * 1.35, -r * 0.05, r * 0.72, r * 0.30, 0.3, 0, Math.PI * 2); ctx.fill(); break;
+                case 'wasp':
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.92, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(-r * 1.05, -r * 0.05, r * 0.5, r * 0.24, -0.4, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.ellipse(r * 1.05, -r * 0.05, r * 0.5, r * 0.24, 0.4, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.moveTo(-r * 0.16, r * 0.8); ctx.lineTo(0, r * 1.3); ctx.lineTo(r * 0.16, r * 0.8);
+                    ctx.closePath(); ctx.fill(); break;
+                case 'boss':
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.7, -r * 0.55); ctx.lineTo(-r * 0.55, -r * 1.15);
+                    ctx.lineTo(-r * 0.25, -r * 0.75); ctx.lineTo(0, -r * 1.25);
+                    ctx.lineTo(r * 0.25, -r * 0.75); ctx.lineTo(r * 0.55, -r * 1.15);
+                    ctx.lineTo(r * 0.7, -r * 0.55); ctx.closePath(); ctx.fill(); break;
+                case 'shield':
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = ASH;
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.58, -r * 0.22); ctx.lineTo(-r * 0.58, r * 0.24);
+                    ctx.lineTo(0, r * 0.78); ctx.lineTo(r * 0.58, r * 0.24);
+                    ctx.lineTo(r * 0.58, -r * 0.22); ctx.closePath(); ctx.fill(); break;
+                case 'shaman':
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = ASH; ctx.lineWidth = Math.max(1, r * 0.16);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r * 0.62); ctx.lineTo(0, r * 0.62);
+                    ctx.moveTo(-r * 0.62, 0); ctx.lineTo(r * 0.62, 0); ctx.stroke(); break;
+                case 'ghost':
+                    ctx.beginPath();
+                    ctx.arc(0, -r * 0.12, r * 0.95, Math.PI, 0);
+                    ctx.lineTo(r * 0.95, r * 0.45);
+                    ctx.quadraticCurveTo(r * 0.6, r * 0.95, r * 0.3, r * 0.45);
+                    ctx.quadraticCurveTo(0, r * 0.95, -r * 0.3, r * 0.45);
+                    ctx.quadraticCurveTo(-r * 0.6, r * 0.95, -r * 0.95, r * 0.45);
+                    ctx.closePath(); ctx.fill(); break;
+                case 'wraith':
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r * 1.22); ctx.lineTo(r * 0.9, r * 0.58);
+                    ctx.lineTo(0, r * 0.16); ctx.lineTo(-r * 0.9, r * 0.58);
+                    ctx.closePath(); ctx.fill(); break;
+                case 'phantom':
+                    ctx.beginPath(); ctx.arc(-r * 0.5, r * 0.16, r * 0.78, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(r * 0.46, -r * 0.12, r * 0.66, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill(); break;
+                case 'stalker':
+                    ctx.beginPath();
+                    for (let k = 0; k < 6; k++) {
+                        const a = -Math.PI / 2 + k * Math.PI / 3;
+                        const rr = (k % 2 === 0) ? r * 1.18 : r * 0.7;
+                        if (k === 0) ctx.moveTo(Math.cos(a) * rr, Math.sin(a) * rr);
+                        else ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr);
+                    }
+                    ctx.closePath(); ctx.fill(); break;
+                case 'specter':
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.55, -r * 0.15);
+                    ctx.quadraticCurveTo(-r * 1.75, -r * 0.85, -r * 1.35, r * 0.42);
+                    ctx.quadraticCurveTo(-r * 0.95, r * 0.1, -r * 0.55, r * 0.4);
+                    ctx.closePath(); ctx.fill();
+                    ctx.beginPath();
+                    ctx.moveTo(r * 0.55, -r * 0.15);
+                    ctx.quadraticCurveTo(r * 1.75, -r * 0.85, r * 1.35, r * 0.42);
+                    ctx.quadraticCurveTo(r * 0.95, r * 0.1, r * 0.55, r * 0.4);
+                    ctx.closePath(); ctx.fill(); break;
+                case 'shade':
+                    ctx.beginPath();
+                    for (let k = 0; k < 6; k++) {
+                        const a = -Math.PI / 2 + k * Math.PI / 3;
+                        if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                    }
+                    ctx.closePath(); ctx.fill();
+                    ctx.fillStyle = ASH;
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.34, 0, Math.PI * 2); ctx.fill(); break;
+                case 'hatcher':
+                    ctx.beginPath(); ctx.ellipse(0, 0, r * 1.06, r * 0.94, 0, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = ASH;
+                    for (let k = 0; k < 5; k++) {
+                        const a = k * Math.PI * 2 / 5 + 0.5;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(a) * r * 0.76, Math.sin(a) * r * 0.64, r * 0.17, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    ctx.strokeStyle = 'rgba(255, 205, 232, 0.35)';
+                    ctx.lineWidth = Math.max(1, r * 0.09);
+                    ctx.beginPath();
+                    ctx.moveTo(-r * 0.4, r * 0.3); ctx.lineTo(-r * 0.15, r * 0.46);
+                    ctx.lineTo(0, r * 0.26); ctx.lineTo(r * 0.17, r * 0.46);
+                    ctx.lineTo(r * 0.4, r * 0.3); ctx.stroke(); break;
+                case 'summoner':
+                    ctx.beginPath();
+                    for (let k = 0; k < 6; k++) {
+                        const a = -Math.PI / 2 + k * Math.PI / 3;
+                        if (k === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                    }
+                    ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = ASH; ctx.lineWidth = Math.max(1, r * 0.1);
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.46, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath(); ctx.moveTo(0, -r); ctx.lineTo(0, -r * 1.32); ctx.stroke(); break;
+                case 'jammer':
+                    ctx.beginPath();
+                    ctx.moveTo(0, -r * 1.05); ctx.lineTo(r * 0.92, 0);
+                    ctx.lineTo(0, r * 1.05); ctx.lineTo(-r * 0.92, 0);
+                    ctx.closePath(); ctx.fill();
+                    ctx.strokeStyle = ASH; ctx.lineWidth = Math.max(1, r * 0.1);
+                    ctx.beginPath(); ctx.moveTo(0, -r * 1.0); ctx.lineTo(r * 0.12, -r * 1.36); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(r * 0.12, -r * 1.36, Math.max(1, r * 0.15), 0, Math.PI * 2);
+                    ctx.fillStyle = 'rgba(255, 224, 102, 0.5)'; ctx.fill(); break;
+                default:
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.98, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function drawCorpses() {
+            if (_corpseLive <= 0) return;
+            const prevOp = ctx.globalCompositeOperation;
+            const now = _hitFxCt;
+            for (let i = 0; i < CORPSE_MAX; i++) {
+                const c = corpsePool[i];
+                if (!c.on) continue;
+                if (c.x < -64 || c.y < -64 || c.x > VW + 64 || c.y > VH + 64) continue;
+                const u = Math.min(1, c.t / c.life);
+                const r = c.size * 1.05;
+                const flick = 0.5 + 0.5 * Math.sin(now * 17 + c.seed * 3.1);
+                const flick2 = 0.5 + 0.5 * Math.sin(now * 26 + c.seed * 5.7);
+                ctx.globalCompositeOperation = 'source-over';
+                // ① 焦黑尸体：按怪种还原各自的轮廓（方/圆/菱形/六边形/三角/星形/带翅…）
+                ctx.globalAlpha = 0.92 * (1 - u * 0.28);
+                ctx.fillStyle = '#231a15';
+                drawCorpseSilhouette(c.x, c.y + r * 0.10, r * (1 - u * 0.10), c.type);
+                // 熄灭的眼睛（两个暗点，越烧越看不见）
+                ctx.globalAlpha = 0.55 * (1 - u * 0.7);
+                ctx.fillStyle = '#0b0806';
+                const eo = r * 0.30, ey = c.y - r * 0.02, er = Math.max(0.9, r * 0.13);
+                ctx.beginPath(); ctx.arc(c.x - eo, ey, er, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(c.x + eo, ey, er, 0, Math.PI * 2); ctx.fill();
+                // ② 余温红（本体在发红光）：同样按怪种轮廓发光，否则圆光晕会把菱形/方形又糊回圆形
+                ctx.globalCompositeOperation = 'lighter';
+                ctx.globalAlpha = (0.16 + 0.20 * flick) * (1 - u * 0.25);
+                ctx.fillStyle = c.color;
+                drawCorpseSilhouette(c.x, c.y + r * 0.08, r * 0.82, c.type);
+                // ②b 火色内透（越烧越偏橙，盖过怪物的本色）·低画质省一层路径
+                if (perfLevel < 2) {
+                    ctx.globalAlpha = (0.12 + 0.30 * u) * (0.7 + 0.5 * flick);
+                    ctx.fillStyle = '#ff7a1e';
+                    drawCorpseSilhouette(c.x, c.y + r * 0.06, r * 0.62 * (1 - u * 0.15), c.type);
+                }
+                // ③ 裂纹（3 道短亮线，随机闪烁）
+                ctx.globalAlpha = (0.45 + 0.45 * flick2) * (1 - u * 0.20);
+                ctx.strokeStyle = '#ffb066';
+                ctx.lineWidth = Math.max(1, r * 0.09);
+                ctx.lineCap = 'round';
+                for (let k = 0; k < 3; k++) {
+                    const ang = c.seed + k * 2.1 + 0.4;
+                    const ca = Math.cos(ang), sa = Math.sin(ang);
+                    ctx.beginPath();
+                    ctx.moveTo(c.x + ca * r * 0.12, c.y + r * 0.08 + sa * r * 0.12);
+                    ctx.lineTo(c.x + ca * r * 0.62, c.y + r * 0.08 + sa * r * 0.50);
+                    ctx.stroke();
+                }
+                // ④ 火舌：低画质下减到 3 条
+                const flames = perfLevel >= 2 ? 3 : 5;
+                for (let k = 0; k < flames; k++) {
+                    const t2 = now * 3.4 + c.seed + k * 1.63;
+                    const sway = Math.sin(t2) * r * 0.28;
+                    const hh = r * (0.85 + 0.45 * Math.sin(t2 * 1.7 + 1.1)) * (1 - u * 0.35);
+                    const bx = c.x + (k - (flames - 1) / 2) * r * 0.46;
+                    const by = c.y + r * 0.34;
+                    ctx.globalAlpha = (1 - u * 0.55) * (0.42 + 0.24 * flick);
+                    ctx.fillStyle = '#ff7a1e';
+                    ctx.beginPath();
+                    ctx.moveTo(bx - r * 0.27, by);
+                    ctx.quadraticCurveTo(bx - r * 0.10 + sway, by - hh * 0.62, bx + sway * 1.5, by - hh);
+                    ctx.quadraticCurveTo(bx + r * 0.10 + sway, by - hh * 0.62, bx + r * 0.27, by);
+                    ctx.closePath(); ctx.fill();
+                    if (perfLevel < 2) {
+                        ctx.globalAlpha = (1 - u * 0.55) * (0.36 + 0.26 * flick2);
+                        ctx.fillStyle = '#ffd75e';
+                        ctx.beginPath();
+                        ctx.moveTo(bx - r * 0.13, by);
+                        ctx.quadraticCurveTo(bx - r * 0.04 + sway * 0.7, by - hh * 0.42, bx + sway, by - hh * 0.62);
+                        ctx.quadraticCurveTo(bx + r * 0.04 + sway * 0.7, by - hh * 0.42, bx + r * 0.13, by);
+                        ctx.closePath(); ctx.fill();
+                    }
+                }
+                // ⑤ 上升火星（3 颗，周期性从身体里冒出来）
+                ctx.fillStyle = '#ffcf6a';
+                for (let k = 0; k < 3; k++) {
+                    const ph = (now * 0.9 + c.seed * 0.7 + k * 0.37) % 1;
+                    const px = c.x + Math.sin(now * 2.4 + c.seed + k * 2.0) * r * 0.55;
+                    const py = c.y - r * 0.25 - ph * r * 1.5;
+                    ctx.globalAlpha = (1 - ph) * 0.85 * (1 - u * 0.4);
+                    ctx.beginPath(); ctx.arc(px, py, Math.max(0.9, r * 0.10 * (1 - ph * 0.5)), 0, Math.PI * 2); ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = prevOp;
+        }
+
+        // 一次伤害挑一种特效，不叠加：护盾 > 击杀 > 暴击 > 普通
+        function hitFxForDamage(e, tower, actual, shieldAbsorbed, wasDot, isCrit, fxStyle) {
+            if (!(actual > 0)) return;
+            if (fxStyle === 'none') return;   // 溅射范围里的其他目标：不逐个出特效，由弹着点统一出一次
+            const beam = !!tower && (tower.type === 'laser' || tower.type === 'prism');
+            if (wasDot && !beam) return;      // 燃烧 / 毒液每帧都在跳伤害，画出来只会糊屏
+            const last = (e._fxAt === undefined) ? -9 : e._fxAt;
+            if (_hitFxCt - last < (wasDot ? 0.11 : 0.055)) return;   // 同一只怪限频，连射/群伤也不爆量
+            e._fxAt = _hitFxCt;
+            const def = tower ? TOWER_TYPES[tower.type] : null;
+            const color = (def && def.color) || '#cfe8ff';
+            const scale = (CELL && baseCellPx) ? Math.max(0.75, Math.min(1.7, CELL / baseCellPx)) : 1;
+            // 导弹 / 爆炸：不看方向，直接用圆形冲击特效
+            if (fxStyle === 'burst') {
+                spawnHitFx(e.x, e.y, color, HITFX_KIND.burst, scale * (e.hp <= 0 ? 1.15 : 1), null);
+                return;
+            }
+            const jx = e.x + (Math.random() - 0.5) * 7 * scale;
+            const jy = e.y + (Math.random() - 0.5) * 7 * scale;
+            const dir = tower ? Math.atan2(e.y - cellCenterY(tower.row), e.x - cellCenterX(tower.col)) : null;
+            if (wasDot) { spawnHitFx(jx, jy, color, HITFX_KIND.dot, scale, dir); return; }
+            if (e.hp <= 0) return;   // 击杀瞬间不出小闪光：统一由阵亡特效（cleanupDeadEnemies）表现
+            if (shieldAbsorbed > 0) { spawnHitFx(jx, jy, '#8fd0ff', HITFX_KIND.shield, scale, dir); return; }
+            if (isCrit) { spawnHitFx(jx, jy, color, HITFX_KIND.crit, scale, dir); return; }
+            spawnHitFx(jx, jy, color, HITFX_KIND.hit, scale, dir);
+        }
+
+        // 弹着点统一出一次的圆形 AoE 冲击（导弹 / 毒弹），半径直接等于真实溅射半径
+        function spawnBurstAtImpact(x, y, color, scale, radiusPx) {
+            const sf = (CELL && baseCellPx) ? Math.max(0.75, Math.min(1.7, CELL / baseCellPx)) : 1;
+            spawnHitFx(x, y, color, HITFX_KIND.burst, sf * (scale || 1), null, radiusPx || 0);
+        }
+
+        // ============================================================
+        // 6 级塔专属进攻特效：满级塔每次开火，在炮口方向打出一枚与塔型绑定的徽记
+        // 同样用固定池 + 每帧配额，绘制量级与命中特效相当
+        // ============================================================
+        const ATKFX_SHAPE = { spark: 0, ring: 1, star: 2, cross: 3, bar: 4, bubble: 5, tri: 6, pulse: 7 };
+        const MAX_ATK_SIG = {
+            gun:      { s: 0, c: '#4a9eff', r: 32, life: 0.18, n: 3, cd: 0.30 },   // 三联点射
+            missile:  { s: 5, c: '#c44aff', r: 32, life: 0.34, n: 5, cd: 0.35 },   // 尾焰气泡
+            temporal: { s: 7, c: '#4affd0', r: 36, life: 0.34, n: 3, cd: 0.50 },   // 冰霜脉冲
+            laser:    { s: 4, c: '#ff4466', r: 32, life: 0.16, n: 2, cd: 0.30 },   // 熔蚀光束起点
+            shock:    { s: 2, c: '#ffcc00', r: 30, life: 0.20, n: 5, cd: 0.32 },   // 电弧星芒
+            chain:    { s: 2, c: '#88ccff', r: 34, life: 0.22, n: 6, cd: 0.34 },   // 链雷折线
+            sniper:   { s: 3, c: '#88ff88', r: 40, life: 0.24, n: 2, cd: 0.40 },   // 狙击准星
+            railgun:  { s: 4, c: '#ffe066', r: 36, life: 0.18, n: 2, cd: 0.34 },   // 轨道火花
+            venom:    { s: 5, c: '#7aff4a', r: 30, life: 0.34, n: 4, cd: 0.36 },   // 毒泡
+            flak:     { s: 2, c: '#4ad8ff', r: 28, life: 0.18, n: 4, cd: 0.26 },   // 防空爆散
+            prism:    { s: 6, c: '#ff66dd', r: 34, life: 0.22, n: 3, cd: 0.34 },   // 棱镜折射线
+            emp:      { s: 7, c: '#a0e0ff', r: 40, life: 0.34, n: 4, cd: 0.50 }    // 电磁脉冲
+        };
+        // 炮塔每次开火都有的一小簇炮口焰：比狙击塔 6 级的准星（r40）小一圈
+        const CANNON_MUZZLE = { s: 8, c: '#ff8c42', r: 26, life: 0.16, n: 3, cd: 0.08 };
+        // 1~5 级塔的通用炮口特效：同一形状的"小号版"，满级后换成上面的专属徽记
+        const MUZZLE_FLASH = {
+            gun:      { s: 0, c: '#4a9eff', r: 18, life: 0.13, n: 3, cd: 0.10 },
+            cannon:   CANNON_MUZZLE,
+            missile:  { s: 5, c: '#c44aff', r: 18, life: 0.20, n: 3, cd: 0.12 },
+            temporal: { s: 7, c: '#4affd0', r: 32, life: 0.28, n: 3, cd: 0.14 },
+            laser:    { s: 4, c: '#ff4466', r: 20, life: 0.12, n: 2, cd: 0.10 },
+            shock:    { s: 2, c: '#ffcc00', r: 16, life: 0.14, n: 4, cd: 0.10 },
+            chain:    { s: 2, c: '#88ccff', r: 18, life: 0.16, n: 5, cd: 0.10 },
+            sniper:   { s: 3, c: '#88ff88', r: 22, life: 0.18, n: 2, cd: 0.14 },
+            railgun:  { s: 4, c: '#ffe066', r: 22, life: 0.14, n: 2, cd: 0.12 },
+            venom:    { s: 5, c: '#7aff4a', r: 18, life: 0.20, n: 3, cd: 0.12 },
+            flak:     { s: 2, c: '#4ad8ff', r: 15, life: 0.12, n: 4, cd: 0.08 },
+            prism:    { s: 6, c: '#ff66dd', r: 18, life: 0.16, n: 3, cd: 0.12 },
+            emp:      { s: 7, c: '#a0e0ff', r: 30, life: 0.24, n: 3, cd: 0.14 }
+        };
+        const ATKFX_MAX = 40;
+        const atkFx = [];
+        for (let i = 0; i < ATKFX_MAX; i++) {
+            atkFx.push({ on: false, x: 0, y: 0, a: 0, t: 0, life: 0.2, shape: 0, color: '#ffffff', r: 24, n: 3, seed: 0, rangePulse: false });
+        }
+        let _atkFxC = 0, _atkFxLive = 0, _atkFxBudget = 0;
+
+        function clearMaxAtkFx() {
+            for (let i = 0; i < ATKFX_MAX; i++) atkFx[i].on = false;
+            _atkFxC = 0; _atkFxLive = 0; _atkFxBudget = 0;
+        }
+
+        function spawnMaxAtkFx(x, y, ang, sig, radOverride) {
+            if (!battleFxOn) return;   // 总开关关闭：不生成炮口 / 6 级徽记
+            if (_atkFxBudget <= 0) return;
+            if (_atkFxLive >= ATKFX_MAX - 4) return;
+            _atkFxBudget--;
+            const f = atkFx[_atkFxC];
+            _atkFxC = (_atkFxC + 1) % ATKFX_MAX;
+            if (!f.on) _atkFxLive++;
+            f.on = true;
+            f.x = x; f.y = y; f.a = ang; f.t = 0;
+            f.life = sig.life; f.shape = sig.s; f.color = sig.c;
+            // 脉冲环绘制半径是 5 + r*u，要让它恰好长到指定射程就把 r 取成 rad - 5
+            f.r = (radOverride > 0) ? Math.max(8, radOverride - 5) : sig.r;
+            f.rangePulse = radOverride > 0;
+            f.n = sig.n || 3;
+            f.seed = _hitFxCt * 13.7 + x * 0.21 + y * 0.37;
+        }
+
+        function updateMaxAtkFx(dt) {
+            for (let i = 0; i < ATKFX_MAX; i++) {
+                const f = atkFx[i];
+                if (!f.on) continue;
+                f.t += dt;
+                if (f.t >= f.life) { f.on = false; _atkFxLive--; }
+            }
+        }
+
+        function drawMaxAtkFx() {
+            let any = false;
+            for (let i = 0; i < ATKFX_MAX; i++) if (atkFx[i].on) { any = true; break; }
+            if (!any) return;
+            const prevOp = ctx.globalCompositeOperation;
+            ctx.globalCompositeOperation = 'lighter';
+            ctx.lineCap = 'round';
+            const TAU = Math.PI * 2;
+            for (let i = 0; i < ATKFX_MAX; i++) {
+                const f = atkFx[i];
+                if (!f.on) continue;
+                const u = f.t / f.life;
+                const a = 1 - u;
+                const ca = Math.cos(f.a), sa = Math.sin(f.a);
+                const nx = -sa, ny = ca;
+                const R = f.r * u;
+                switch (f.shape) {
+                    case 0: {   // 机枪·三联点射：白芯 + 3 道沿炮口散开的短射线
+                        ctx.globalAlpha = a * 0.95;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = Math.max(1.2, 3.2 * a);
+                        for (let k = -1; k <= 1; k++) {
+                            const sp = k * 0.26 + (f.seed % 0.08) - 0.04;
+                            const dx = Math.cos(f.a + sp), dy = Math.sin(f.a + sp);
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + dx * 4, f.y + dy * 4);
+                            ctx.lineTo(f.x + dx * (8 + R * 1.5), f.y + dy * (8 + R * 1.5));
+                            ctx.stroke();
+                        }
+                        break;
+                    }
+                    case 1: {   // 加农·震波环：双层环 + 环上 6 根短齿
+                        ctx.strokeStyle = f.color;
+                        ctx.globalAlpha = a * 0.95;
+                        ctx.lineWidth = Math.max(1.4, 3.8 * a);
+                        ctx.beginPath(); ctx.arc(f.x, f.y, 4 + R, 0, TAU); ctx.stroke();
+                        ctx.globalAlpha = a * 0.5;
+                        ctx.lineWidth = Math.max(1, 2.2 * a);
+                        ctx.beginPath(); ctx.arc(f.x, f.y, 4 + R * 0.62, 0, TAU); ctx.stroke();
+                        ctx.globalAlpha = a * 0.9;
+                        ctx.lineWidth = Math.max(1.1, 2.8 * a);
+                        for (let k = 0; k < f.n; k++) {
+                            const ang = f.seed + k * TAU / f.n;
+                            const c1 = Math.cos(ang), s1 = Math.sin(ang);
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + c1 * (4 + R), f.y + s1 * (4 + R));
+                            ctx.lineTo(f.x + c1 * (4 + R + 7 * a), f.y + s1 * (4 + R + 7 * a));
+                            ctx.stroke();
+                        }
+                        break;
+                    }
+                    case 2: {   // 电系·星芒：n 道双折锯齿（电弧/链雷/防空爆散共用不同齿数）
+                        ctx.globalAlpha = a * 0.95;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = Math.max(1.2, 3.0 * a);
+                        for (let k = 0; k < f.n; k++) {
+                            const ang = f.seed + k * TAU / f.n;
+                            const c1 = Math.cos(ang), s1 = Math.sin(ang);
+                            const m1 = 5 + R * 0.45, m2 = 7 + R * 0.78, end = 9 + R;
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + c1 * 3, f.y + s1 * 3);
+                            ctx.lineTo(f.x + c1 * m1 - s1 * 3.4, f.y + s1 * m1 + c1 * 3.4);
+                            ctx.lineTo(f.x + c1 * m2 + s1 * 3.4, f.y + s1 * m2 - c1 * 3.4);
+                            ctx.lineTo(f.x + c1 * end, f.y + s1 * end);
+                            ctx.stroke();
+                        }
+                        break;
+                    }
+                    case 3: {   // 狙击·准星：外环 + 四向长刻线 + 45°短括线
+                        ctx.globalAlpha = a * 0.9;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = Math.max(1, 2.6 * a);
+                        ctx.beginPath(); ctx.arc(f.x, f.y, R * 0.92, 0, TAU); ctx.stroke();
+                        ctx.lineWidth = Math.max(1.2, 3.0 * a);
+                        const g = 6 + R * 1.05, inn = 4 + R * 0.42;
+                        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + dx * inn, f.y + dy * inn);
+                            ctx.lineTo(f.x + dx * g, f.y + dy * g);
+                            ctx.stroke();
+                        }
+                        ctx.lineWidth = Math.max(1, 2.2 * a);
+                        for (let k = 0; k < 4; k++) {
+                            const ang = Math.PI / 4 + k * Math.PI / 2;
+                            const c1 = Math.cos(ang), s1 = Math.sin(ang);
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + c1 * R * 0.72, f.y + s1 * R * 0.72);
+                            ctx.lineTo(f.x + c1 * R * 1.06, f.y + s1 * R * 1.06);
+                            ctx.stroke();
+                        }
+                        break;
+                    }
+                    case 4: {   // 轨道/光束·起点双轨：两道平行亮条 + 中央白束
+                        ctx.globalAlpha = a * 0.95;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = Math.max(1.4, 3.6 * a);
+                        const off = 4.0, len = 12 + R * 0.85;
+                        for (const sgn of [1, -1]) {
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + nx * off * sgn, f.y + ny * off * sgn);
+                            ctx.lineTo(f.x + ca * len + nx * off * sgn, f.y + sa * len + ny * off * sgn);
+                            ctx.stroke();
+                        }
+                        ctx.globalAlpha = a * a;
+                        ctx.strokeStyle = '#ffffff';
+                        ctx.lineWidth = Math.max(0.9, 1.8 * a);
+                        ctx.beginPath();
+                        ctx.moveTo(f.x, f.y); ctx.lineTo(f.x + ca * (8 + R * 0.6), f.y + sa * (8 + R * 0.6));
+                        ctx.stroke();
+                        break;
+                    }
+                    case 5: {   // 导弹/毒弹·尾焰气泡：沿炮口反方向飘散的气泡
+                        ctx.fillStyle = f.color;
+                        ctx.globalAlpha = a * 0.95;
+                        for (let k = 0; k < f.n; k++) {
+                            const ph = (k / f.n + u * 0.55) % 1;
+                            const dist = 4 + ph * (12 + R * 0.75);
+                            const wob = Math.sin(f.seed + k * 2.1) * 3.0;
+                            const bx = f.x - ca * dist + nx * wob;
+                            const by = f.y - sa * dist + ny * wob;
+                            ctx.globalAlpha = a * (1 - ph * 0.45);
+                            ctx.beginPath();
+                            ctx.arc(bx, by, Math.max(0.9, (3.8 - ph * 2.2) * a + 0.7), 0, TAU);
+                            ctx.fill();
+                        }
+                        break;
+                    }
+                    case 6: {   // 棱镜·三束折射线
+                        ctx.globalAlpha = a * 0.95;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = Math.max(1.2, 2.8 * a);
+                        for (let k = -1; k <= 1; k++) {
+                            const ang = f.a + k * 0.44;
+                            const dx = Math.cos(ang), dy = Math.sin(ang);
+                            const mid = 6 + R * 0.55, end = 9 + R;
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + dx * 3.5, f.y + dy * 3.5);
+                            ctx.lineTo(f.x + dx * mid + dy * 3.2, f.y + dy * mid - dx * 3.2);
+                            ctx.lineTo(f.x + dx * end, f.y + dy * end);
+                            ctx.stroke();
+                        }
+                        break;
+                    }
+                    case 8: {   // 炮塔炮口焰：正前主焰 + 左右两撇短焰 + 小冲击环（白芯由统一代码补）
+                        ctx.globalAlpha = a * 0.5;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = Math.max(1.0, 2.2 * a);
+                        ctx.beginPath(); ctx.arc(f.x, f.y, 4 + R * 0.7, 0, TAU); ctx.stroke();
+                        ctx.fillStyle = f.color;
+                        const rays = [
+                            { aa: f.a, len: 9 + R * 0.95, w: 5.0 * a + 2.0, al: 0.8 },
+                            { aa: f.a + 0.95, len: 6 + R * 0.55, w: 3.6 * a + 1.4, al: 0.48 },
+                            { aa: f.a - 0.95, len: 6 + R * 0.55, w: 3.6 * a + 1.4, al: 0.48 }
+                        ];
+                        for (const ry of rays) {
+                            const px = -Math.sin(ry.aa) * ry.w, py = Math.cos(ry.aa) * ry.w;
+                            ctx.globalAlpha = a * ry.al;
+                            ctx.beginPath();
+                            ctx.moveTo(f.x + px, f.y + py);
+                            ctx.lineTo(f.x + Math.cos(ry.aa) * ry.len, f.y + Math.sin(ry.aa) * ry.len);
+                            ctx.lineTo(f.x - px, f.y - py);
+                            ctx.closePath();
+                            ctx.fill();
+                        }
+                        break;
+                    }
+                    default: {  // 时缓/EMP·脉冲环：细环 + 环上光点
+                        // rangePulse（减速塔）：环要一路推到自己的减速范围，前半程快、后半程贴住范围边界再淡出
+                        const rr = f.rangePulse ? 5 + f.r * (1 - Math.pow(1 - u, 3)) : 5 + R;
+                        const fade = f.rangePulse ? Math.pow(a, 0.5) : a;
+                        ctx.globalAlpha = fade * 0.9;
+                        ctx.strokeStyle = f.color;
+                        ctx.lineWidth = f.rangePulse ? Math.max(1.3, 3.0 - 1.6 * u) : Math.max(1.1, 2.6 * a);
+                        ctx.beginPath(); ctx.arc(f.x, f.y, rr, 0, TAU); ctx.stroke();
+                        ctx.globalAlpha = fade * 0.45;
+                        ctx.lineWidth = Math.max(0.9, 1.6 * a);
+                        ctx.beginPath(); ctx.arc(f.x, f.y, f.rangePulse ? rr * 0.66 : 5 + R * 0.55, 0, TAU); ctx.stroke();
+                        ctx.fillStyle = '#ffffff';
+                        for (let k = 0; k < 4; k++) {
+                            const ang = f.seed + k * TAU / 4;
+                            ctx.globalAlpha = fade * fade;
+                            ctx.beginPath();
+                            ctx.arc(f.x + Math.cos(ang) * rr, f.y + Math.sin(ang) * rr, 2.0, 0, TAU);
+                            ctx.fill();
+                        }
+                        break;
+                    }
+                }
+                // 统一的炮口白芯（所有类型都有，保证"开火瞬间"这一下看得见）
+                if (f.shape !== 4 && f.shape !== 5) {
+                    ctx.globalAlpha = a * 0.95;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath(); ctx.arc(f.x, f.y, Math.max(0.8, 3.8 * a + 0.4), 0, TAU); ctx.fill();
+                }
+            }
+            ctx.globalAlpha = 1;
+            ctx.globalCompositeOperation = prevOp;
+        }
+
+        // 增幅塔 / 回收塔不攻击，6 级的"进攻特效"用常驻光环表达
+        function drawLv6Auras() {
+            let drew = false, prevOp = null;
+            const now = performance.now() / 1000;
+            for (let i = 0; i < towers.length; i++) {
+                const t = towers[i];
+                if (t.level < MAX_LEVEL) continue;
+                if (t.type !== 'amplifier' && t.type !== 'harvester') continue;
+                if (!drew) {
+                    prevOp = ctx.globalCompositeOperation;
+                    ctx.globalCompositeOperation = 'lighter';
+                    ctx.lineCap = 'round';
+                    drew = true;
+                }
+                const x = cellCenterX(t.col), y = cellCenterY(t.row);
+                const R = TOWER_RADIUS;
+                if (t.type === 'amplifier') {
+                    // 青色增幅波：由塔心向外扩散后淡出
+                    const ph = (now * 0.55) % 1;
+                    ctx.globalAlpha = 0.30 * (1 - ph) * (1 - ph);
+                    ctx.strokeStyle = '#5fe0ff';
+                    ctx.lineWidth = 2.2;
+                    ctx.beginPath(); ctx.arc(x, y, R + 3 + ph * R * 2.0, 0, Math.PI * 2); ctx.stroke();
+                } else {
+                    // 金色双环反向旋转
+                    const a = now * 0.85;
+                    ctx.globalAlpha = 0.26;
+                    ctx.strokeStyle = '#ffd24a';
+                    ctx.lineWidth = 1.8;
+                    ctx.beginPath(); ctx.arc(x, y, R + 5, a, a + Math.PI * 1.15); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(x, y, R + 8.5, -a, -a + Math.PI * 0.85); ctx.stroke();
+                }
+            }
+            if (drew) {
+                ctx.globalAlpha = 1;
+                ctx.globalCompositeOperation = prevOp || 'source-over';
+            }
+        }
+
+        // 检测"这一帧开火了"：开火时冷却会被重置成正值，所以数值突然变大就是打了发
+        // 激光 / 棱镜是持续照射（无冷却），改用 0.3 秒一次的节拍脉冲
+        function updateMaxAtkSignatures(dt) {
+            for (const t of towers) {
+                let sig = (t.level >= MAX_LEVEL) ? MAX_ATK_SIG[t.type] : null;
+                if (!sig) sig = MUZZLE_FLASH[t.type] || null;   // 未满级（以及炮塔）用通用小炮口焰
+                const prev = (t._cdPrev === undefined) ? t.cooldown : t._cdPrev;
+                let fire = false;
+                if (sig) {
+                    if (t._sigCd > 0) t._sigCd -= dt;
+                    if (t.cooldown > prev + 0.02) fire = true;
+                    if (t.type === 'laser' || t.type === 'prism') {
+                        const on = (t.type === 'laser') ? !!t.beamOn : !!(t.beamTargets && t.beamTargets.length);
+                        if (on) {
+                            t._sigT = (t._sigT || 0) - dt;
+                            if (t._sigT <= 0) { t._sigT = 0.3; fire = true; }
+                        } else t._sigT = 0;
+                    }
+                    if (fire && t._sigCd > 0) fire = false;      // 同一座塔的徽记节流，避免高频闪烁
+                    if (fire) {
+                        t._sigCd = sig.cd || 0.3;
+                        let ang = Number.isFinite(t.angle) ? t.angle : -Math.PI / 2;
+                        // 不转向的塔（棱镜/激光）用真实光束目标定向，避免徽记朝着空中乱指
+                        const bt = (t.type === 'prism' && t.beamTargets && t.beamTargets.length) ? t.beamTargets[0]
+                                 : (t.type === 'laser' && t.beamTarget) ? t.beamTarget : null;
+                        if (bt && bt.x !== undefined) {
+                            const aa = Math.atan2(bt.y - cellCenterY(t.row), bt.x - cellCenterX(t.col));
+                            if (Number.isFinite(aa)) ang = aa;
+                        }
+                        const R = TOWER_RADIUS + 3;
+                        const tcx = cellCenterX(t.col), tcy = cellCenterY(t.row);
+                        // 脉冲环（减速塔 / EMP）是"从塔身向四周扩散"的力场，必须钉在塔心，不能挂在炮口
+                        if (sig.s === 7) {
+                            // 减速塔的冰霜脉冲要正好长满自己的减速范围（含联动 / 增幅加成）
+                            let pulseR = 0;
+                            if (t.type === 'temporal') {
+                                const stt = towerStatsAt('temporal', t.level);
+                                pulseR = (stt.range || TOWER_TYPES.temporal.range) * CELL
+                                       * (t.buffs ? t.buffs.range : 1)
+                                       * (t.syn ? (1 + (t.syn.range || 0)) : 1);
+                            }
+                            spawnMaxAtkFx(tcx, tcy, ang, sig, pulseR);
+                        } else {
+                            spawnMaxAtkFx(tcx + Math.cos(ang) * R, tcy + Math.sin(ang) * R, ang, sig);
+                        }
+                    }
+                }
+                t._cdPrev = t.cooldown;
+            }
+        }
+
         function damageEnemy(e, dmg, tower, skipDoubleShot, opts) {
             if (e.hp <= 0) return;
             opts = opts || {};
@@ -15789,6 +16783,7 @@ if (up.id === 'synBoost' && rogueState) {
             }
 
             const hpBefore = e.hp, shBefore = e.shield;
+            let critHit = false;      // 只用于命中特效的暴击判定
             if (!isDot && !skipDoubleShot && rogueState && tower && rogueState.bonus.currentHpDamage > 0) {
                 dmg += e.hp * rogueState.bonus.currentHpDamage;
             }
@@ -15798,11 +16793,12 @@ if (up.id === 'synBoost' && rogueState) {
     if (critChance > 1) critChance = 1;
     if (!isDot && !skipDoubleShot && critChance > 0 && Math.random() < critChance) {
         dmg *= (rogueState && rogueState.bonus.critDmgMul) || 2;
+        critHit = true;
     }
             // ★ 增强「暴击」：按该塔的暴击率与倍率单独结算
             if (!isDot && !skipDoubleShot && tower) {
                 const eCrit = enhancementMod(tower.type, 'critChance');
-                if (eCrit && Math.random() < eCrit) dmg *= (enhancementMod(tower.type, 'critMult') || 2);
+                if (eCrit && Math.random() < eCrit) { dmg *= (enhancementMod(tower.type, 'critMult') || 2); critHit = true; }
             }
             // ★ 增强「伤害加深」：被标记的目标承受更多伤害（直接命中与灼烧/毒液都生效）
             if (e.vulnTimer > 0 && e.vulnAmount > 0) dmg *= (1 + e.vulnAmount);
@@ -15852,6 +16848,7 @@ if (up.id === 'synBoost' && rogueState) {
                     GAME_STATS.recordTowerDamage(tower.type, actual);
                     e.lastHitBy = tower;
                 }
+                hitFxForDamage(e, tower, actual, shBefore - e.shield, isDot, critHit, opts.fx);
             }
             if (!isDot && !skipDoubleShot && tower && rogueState && rogueState.bonus.charmChance > 0 && e.hp > 0 && !e.charmed) {
                 if (Math.random() < rogueState.bonus.charmChance) charmEnemy(e);
@@ -15889,6 +16886,11 @@ if (up.id === 'synBoost' && rogueState) {
             for (let i = enemies.length - 1; i >= 0; i--) {
                 const e = enemies[i];
                 if (e.hp <= 0) {
+                    // 死亡后不留空：身体留在原地焦黑灼烧 2 秒，烧尽时爆开（由尸体池统一驱动）
+                    const etd = ENEMY_TYPES[e.type];
+                    const sfD = (CELL && baseCellPx) ? Math.max(0.75, Math.min(1.7, CELL / baseCellPx)) : 1;
+                    spawnCorpse(e.x, e.y, (etd && etd.color) || '#ffd0d0',
+                        ((etd ? etd.size : 12) * sfD) * (e.isElite ? 1.3 : 1), e.type);
                     GAME_STATS.recordEnemyKill(e.type);
                     if (e.lastHitBy) GAME_STATS.recordTowerKill(e.lastHitBy.type);
                     if (e.lastHitBy && towers.indexOf(e.lastHitBy) !== -1) {
@@ -16580,7 +17582,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 const vr = p.venom.radius || 0;
                 // 单体伤害：只打命中目标（1~5 级与 6 级一致）
                 if (p.target && p.target.hp > 0 && enemies.indexOf(p.target) !== -1) {
-                    damageEnemy(p.target, p.damage, p.tower);
+                    damageEnemy(p.target, p.damage, p.tower, false, { fx: 'none' });
                 }
                 // 叠毒：6 级 radius > 0 时对半径内所有敌人叠毒；1~5 级只对目标叠毒
                 if (vr > 0) {
@@ -16594,12 +17596,8 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 } else if (p.target && p.target.hp > 0 && enemies.indexOf(p.target) !== -1) {
                     applyVenomStack(p.target, p.venom);
                 }
-                projectiles.push({
-                    kind: 'boom', x: p.x, y: p.y,
-                    radius: Math.max(vr, CELL * 0.45) * 0.85,
-                    color: '#7aff4a',
-                    life: 0.25, maxLife: 0.25
-                });
+                // 毒弹：只在弹着点出一次圆形 AoE（半径 = 实际扩散半径）
+                spawnBurstAtImpact(p.x, p.y, '#7aff4a', 1, Math.max(vr, CELL * 0.45));
                 SFX.boom();
                 return;
             }
@@ -16617,18 +17615,14 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                     if (!enemyVisibleFromTower(e, p.tower, d)) continue;
                 }
                 const dmg = (e === p.target) ? p.damage : p.damage * ratio;
-                damageEnemy(e, dmg, p.tower);
+                damageEnemy(e, dmg, p.tower, false, { fx: 'none' });   // 溅射里每只怪不再各出一个特效
                 if (p.tower && p.tower.syn && p.tower.syn.stun > 0) {
                     applyStun(e, 0.4 * p.tower.syn.stun);
                 }
             }
 
-            projectiles.push({
-                kind: 'boom', x: p.x, y: p.y,
-                radius: splashR * 0.85,
-                color: '#ddaaff',
-                life: 0.25, maxLife: 0.25
-            });
+            // 导弹命中：只在弹着点产生一次圆形 AoE（半径 = 实际溅射半径，满级翻倍后同步变大）
+            spawnBurstAtImpact(p.x, p.y, (p.tower && TOWER_TYPES[p.tower.type]) ? TOWER_TYPES[p.tower.type].color : '#ddaaff', p.isMax ? 1.35 : 1, splashR);
             SFX.boom();
         }
 
@@ -17048,8 +18042,11 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 } else {
                     let dmgToTarget = st.damage;
                     if (t.type === 'flak' && isMax && Math.random() < 0.25) dmgToTarget *= 3;
-                    damageEnemy(target, dmgToTarget, t);
+                    damageEnemy(target, dmgToTarget, t, false, t.type === 'cannon' ? { fx: 'none' } : undefined);
                     if (t.type === 'cannon') {
+                        // 炮弹命中：在目标处炸开一团火焰爆炸
+                        const sfC = (CELL && baseCellPx) ? Math.max(0.75, Math.min(1.7, CELL / baseCellPx)) : 1;
+                        spawnHitFx(target.x, target.y, '#ff8c42', HITFX_KIND.explode, sfC * (isMax ? 1.35 : 1.1), null);
                         if (isMax) applyStun(target, 0.25 * (1 + (syn ? (syn.stun || 0) : 0)));
                         else if (syn && syn.stun > 0) applyStun(target, 0.4 * syn.stun);
                     }
@@ -17068,7 +18065,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                                 const dt2 = Math.hypot(e.x - towerPx, e.y - towerPy);
                                 if (!enemyVisibleFromTower(e, t, dt2)) continue;
                             }
-                            damageEnemy(e, st.damage * ratio, t);
+                            damageEnemy(e, st.damage * ratio, t, false, t.type === 'cannon' ? { fx: 'none' } : undefined);
                         }
                     }
                     const colors = { gun: '#4a9eff', cannon: '#ff8c42', missile: '#c44aff', flak: '#4ad8ff' };
@@ -17099,12 +18096,12 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                         life: beamLife[t.type] || 0.1,
                         maxLife: beamLife[t.type] || 0.1
                     });
-                    if (t.type === 'cannon' || t.type === 'missile' || t.type === 'flak') {
+                    if (t.type === 'missile' || t.type === 'flak') {
                         projectiles.push({
                             kind: 'boom', x: target.x, y: target.y,
                             radius: splashRVis > 0 ? splashRVis * 0.85
                                 : (t.type === 'missile' && isMax ? typeDef.splash * 2 : (typeDef.splash || typeDef.boom || 0.6)) * CELL * 0.85,
-                            color: t.type === 'cannon' ? '#ffaa44' : (t.type === 'flak' ? '#4ad8ff' : '#ddaaff'),
+                            color: t.type === 'flak' ? '#4ad8ff' : '#ddaaff',
                             life: 0.25, maxLife: 0.25
                         });
                         SFX.boom();
@@ -17116,6 +18113,11 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
         }
 
         function updateProjectiles(dt) {
+            if (battleFxOn) {
+                updateHitFx(dt);
+                updateCorpses(dt);
+                updateMaxAtkFx(dt);
+            }
             for (let i = projectiles.length - 1; i >= 0; i--) {
                 const p = projectiles[i];
                 
@@ -17339,6 +18341,8 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
             const __u0 = performance.now();
             if (screen === 'game' && !gameOver && !paused && !draftPanel) {
                 arrowAnimTime += dt;
+                _hitFxBudget = perfLevel >= 2 ? 3 : 6;   // 每帧新增配额：群伤也不会一次性铺满
+                _atkFxBudget = perfLevel >= 2 ? 3 : 6;   // 满级塔炮口/徽记特效每帧上限
                 updateSpawn(dt);
                 updateEnemies(dt);
                 updateLooseCores(dt);
@@ -17346,6 +18350,7 @@ const scale = (rogueState && rogueState.bonus && typeof rogueState.bonus.synergy
                 if (!gameOver) processPendingBuilds();
                 if (!gameOver) updateAutoUpgrade();
                 if (!gameOver) updateTowers(dt);
+                updateMaxAtkSignatures(dt);
                 cleanupDeadEnemies();
                 updateProjectiles(dt);
                 if (!gameOver && rogueState) checkRogueDraftTrigger();
