@@ -623,8 +623,8 @@
   let pocketScale = 1;
   let scaledPocketCache = null;
 
-  const CUSHION_E = 0.86;
-  const BALL_E = 0.95;
+  const CUSHION_E = 1.0;    // 库边完全弹性：碰撞不损失能量（0 摩擦时球可以一直运动）
+  const BALL_E = 1.0;       // 球球碰撞完全弹性：同上
   const MAX_SPEED = 1550;
   const MIN_SPEED = 360;
   const SUBSTEPS = 10;
@@ -687,7 +687,7 @@
 
   const POCKET_CFG = {
     corner:        { innerR: 24, outerR: 33, captureR: 23, cutR: 30, mouthR: 30 },
-    mid:           { innerR: 20, outerR: 28, captureX: 28, captureY: 16, cutR: 26, mouthR: 24 },
+    mid:           { innerR: 20, outerR: 28, captureX: 28, captureY: 20, cutR: 26, mouthR: 24 },
     polygonCorner: { innerR: 22, outerR: 30, captureR: 23, cutR: 26, mouthR: 26 }
   };
 
@@ -1415,8 +1415,10 @@
     let k = 0;
     for (let row = 0; row < 5; row++) {
       for (let col = 0; col <= row; col++) {
-        const bx = apexX + row * rowDX;
-        const by = apexY + (col - row / 2) * gap;
+        // ★ 摆球加极微小随机偏移：完全对称的球堆会让开球冲击在阵列里互相抵消，
+        //   出现「只有后排几颗飞出去、大半个球堆原地不动」的假象
+        const bx = apexX + row * rowDX + (Math.random() - 0.5) * 1.4;
+        const by = apexY + (col - row / 2) * gap + (Math.random() - 0.5) * 1.4;
         const n = nums[k++];
         let type, color;
         if (n === 8) { type = 'solid'; color = COLORS[8]; }
@@ -1439,7 +1441,10 @@
     for (let row = 0; row < rowCounts.length; row++) {
       const cnt = rowCounts[row];
       for (let col = 0; col < cnt; col++) {
-        slots.push({ x: apexX + row * rowDX, y: apexY + (col - (cnt - 1) / 2) * gap });
+        slots.push({
+          x: apexX + row * rowDX + (Math.random() - 0.5) * 1.2,
+          y: apexY + (col - (cnt - 1) / 2) * gap + (Math.random() - 0.5) * 1.2
+        });
       }
     }
     const order = new Array(9).fill(0);
@@ -1484,8 +1489,8 @@
     for (let row = 0; row < 5; row++) {
       for (let col = 0; col <= row; col++) {
         balls.push(makeBall(
-          apexX + row * rowDX,
-          apexY + (col - row / 2) * gap,
+          apexX + row * rowDX + (Math.random() - 0.5) * 1.4,
+          apexY + (col - row / 2) * gap + (Math.random() - 0.5) * 1.4,
           { type: 'red', color: '#d63a35' }
         ));
       }
@@ -1498,19 +1503,17 @@
     const cueX = TABLE.left + TW * 0.2, cueY = CY;
     cueBall = makeBall(cueX, cueY, { type: 'cue', num: 0 });
     balls.push(cueBall);
-    let num = 1, attempts = 0;
-    while (num <= 55 && attempts < 5000) {
-      attempts++;
-      const px = TABLE.left + R + Math.random() * (TW - 2 * R);
-      const py = TABLE.top + R + Math.random() * (TH - 2 * R);
-      let ok = true;
-      if (Math.hypot(px - cueX, py - cueY) < 2 * R + 2) ok = false;
-      if (ok) {
-        for (const b of balls) {
-          if (Math.hypot(px - b.x, py - b.y) < 2 * R + 1) { ok = false; break; }
-        }
-      }
-      if (ok) {
+    // 55 = 1+2+…+10，正好摆成 10 行三角球堆
+    const GAP = 0.8;                       // 球间留一点缝隙，避免初始重叠
+    const step = 2 * R + GAP;
+    const ROW = step * 0.8660254;          // 行距（等边三角）
+    const apexX = TABLE.left + TW * 0.66;  // 堆尖朝向母球一侧
+    const apexY = CY;
+    let num = 1;
+    for (let i = 0; i < 10; i++) {
+      for (let j = 0; j <= i; j++) {
+        const px = apexX + i * ROW + (Math.random() - 0.5) * 0.7;
+        const py = apexY + (j - i / 2) * step + (Math.random() - 0.5) * 0.7;
         const hue = (num * 137.508) % 360;
         balls.push(makeBall(px, py, {
           type: 'crazy', num,
@@ -1825,7 +1828,8 @@
     const tx = -ny, ty = nx;
     const vtRel = (a.vx - b.vx) * tx + (a.vy - b.vy) * ty + (a.wz + b.wz) * R;
     let P = -vtRel / 7;
-    const Pmax = BALL_FRICTION * j;
+    const bf = MU_SLIDE < 0.00001 ? 0 : BALL_FRICTION;
+    const Pmax = bf * j;
     if (P > Pmax) P = Pmax; else if (P < -Pmax) P = -Pmax;
     if (P !== 0) {
       a.vx += P * tx; a.vy += P * ty;
@@ -1844,23 +1848,23 @@
 
   function collideRectWalls(b) {
     for (const w of table.walls) {
-      if (w.p1) {
-        const dx = b.x - w.p1.x, dy = b.y - w.p1.y;
-        const m = pocketCfg(w.p1).mouthR;
-        if (dx * dx + dy * dy < m * m) continue;
-      }
-      if (w.p2) {
-        const dx = b.x - w.p2.x, dy = b.y - w.p2.y;
-        const m = pocketCfg(w.p2).mouthR;
-        if (dx * dx + dy * dy < m * m) continue;
-      }
-      const d = (b.x - w.x1) * w.nx + (b.y - w.y1) * w.ny;
-      if (d >= R) continue;
       const wx = w.x2 - w.x1, wy = w.y2 - w.y1;
       const len2 = wx * wx + wy * wy;
       if (len2 < 1e-6) continue;
-      const t = ((b.x - w.x1) * wx + (b.y - w.y1) * wy) / len2;
-      if (t < 0 || t > 1) continue;
+      const len = Math.sqrt(len2);
+      const ux = wx / len, uy = wy / len;
+      // 球心沿库边方向的投影位置，用来判断是否处在袋口被切开的缺口里
+      const s = (b.x - w.x1) * ux + (b.y - w.y1) * uy;
+      const c1 = w.cut1 || 0, c2 = w.cut2 || 0;
+      // 球心到库线的法向距离（正数＝在台面一侧）
+      const d = (b.x - w.x1) * w.nx + (b.y - w.y1) * w.ny;
+      // ★ 袋口/袋嘴角：库边在这里被切断（与绘制完全一致），不是实体墙。
+      //   球心一旦越过库线就按落袋处理，避免「穿进库边再被大位移瞬移弹回」
+      if (s < c1 || s > len - c2) {
+        if (d < 0) { potBall(b); return; }
+        continue;
+      }
+      if (d >= R) continue;
       const pen = R - d;
       b.x += w.nx * pen; b.y += w.ny * pen;
       const vn = b.vx * w.nx + b.vy * w.ny;
@@ -1872,7 +1876,9 @@
         const vcx = b.vx + b.wz * R * w.ny;
         const vcy = b.vy - b.wz * R * w.nx;
         const vct = vcx * tx + vcy * ty;
-        const maxImp = MU_CUSHION * (1 + CUSHION_E) * Math.abs(vn);
+        // 摩擦为 0 时不做库边切向耗散，保证完全弹性、可以一直运动
+        const muC = MU_SLIDE < 0.00001 ? 0 : MU_CUSHION;
+        const maxImp = muC * (1 + CUSHION_E) * Math.abs(vn);
         const dvMag = Math.min(maxImp, Math.abs(vct) * 2 / 7);
         const dv = -Math.sign(vct) * dvMag;
         b.vx += dv * tx; b.vy += dv * ty;
@@ -1903,7 +1909,8 @@
         const vcx = b.vx + b.wz * R * w.ny;
         const vcy = b.vy - b.wz * R * w.nx;
         const vct = vcx * tx + vcy * ty;
-        const maxImp = MU_CUSHION * (1 + CUSHION_E) * Math.abs(vn);
+        const muC = MU_SLIDE < 0.00001 ? 0 : MU_CUSHION;
+        const maxImp = muC * (1 + CUSHION_E) * Math.abs(vn);
         const dvMag = Math.min(maxImp, Math.abs(vct) * 2 / 7);
         const dv = -Math.sign(vct) * dvMag;
         b.vx += dv * tx; b.vy += dv * ty;
@@ -3445,8 +3452,25 @@
       felt.addColorStop(0, '#1f9e57');
       felt.addColorStop(0.7, '#198b49');
       felt.addColorStop(1, '#116e38');
+      ctx.save();
+      // 真实球台的台布在袋口是裁开的：先把袋口的洞从台呢里挖掉
+      ctx.beginPath();
+      ctx.rect(r.x, r.y, r.w, r.h);
+      for (const pk of table.pockets) {
+        const cfg = pocketCfg(pk);
+        if (pk.type === 'mid') {
+          ctx.moveTo(pk.x + cfg.captureX + 2.2, pk.y);
+          ctx.ellipse(pk.x, pk.y, cfg.captureX + 2.2, cfg.captureY + 2.2, 0, 0, Math.PI * 2);
+        } else {
+          const rr = Math.max(cfg.captureR + 2, cfg.cutR - 1);
+          ctx.moveTo(pk.x + rr, pk.y);
+          ctx.arc(pk.x, pk.y, rr, 0, Math.PI * 2);
+        }
+      }
+      ctx.clip('evenodd');
       ctx.fillStyle = felt;
       ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.restore();
     }
 
     ctx.save();
@@ -3552,70 +3576,83 @@
     ctx.stroke();
   }
 
-  function drawPocket(p) {
+  // 袋口：参照真实球台——黑色深洞 + 一圈深色胶木/皮革内衬，
+  // 内衬整体向台外偏一点，靠库的一侧更宽，袋口朝台内收口
+  function drawPocket(p, noShadow) {
     const cfg = pocketCfg(p);
     const isMid = p.type === 'mid';
-    const innerR = cfg.innerR, outerR = cfg.outerR;
-    const kx = isMid ? 1.10 : 1, ky = isMid ? 0.92 : 1;
-    const ox = outerR * kx, oy = outerR * ky;
-    const ix = innerR * kx, iy = innerR * ky;
     const px = p.x, py = p.y;
+    // 洞口尺寸不能小于落袋判定圈，否则球会在洞口外“凭空消失”
+    const holeRX = isMid ? cfg.captureX : Math.max(cfg.captureR + 0.5, cfg.innerR - 1);
+    const holeRY = isMid ? cfg.captureY : holeRX;
+    // 内衬中心向台外偏移（角袋沿对角线、中袋朝库后）
+    const bcx = (table.bounds.left + table.bounds.right) / 2;
+    const bcy = (table.bounds.top + table.bounds.bottom) / 2;
+    let ox = px - bcx, oy = py - bcy;
+    const ol = Math.hypot(ox, oy) || 1;
+    ox /= ol; oy /= ol;
+    const off = (isMid ? 3.0 : (p.type === 'polygonCorner' ? 1.2 : 2.6));
+    const rimCX = px + ox * off, rimCY = py + oy * off;
+    const rimRX = holeRX + (isMid ? 5.0 : (p.type === 'polygonCorner' ? 4.6 : 6.4));
+    const rimRY = holeRY + (isMid ? 6.2 : (p.type === 'polygonCorner' ? 4.6 : 6.4));
 
-    const dimple = ctx.createRadialGradient(px, py, ox * 0.92, px, py, ox * 1.55);
-    dimple.addColorStop(0, 'rgba(0,0,0,0.30)');
-    dimple.addColorStop(0.55, 'rgba(0,0,0,0.12)');
-    dimple.addColorStop(1, 'rgba(0,0,0,0)');
+    // 1. 台呢上的落影，让袋口看起来是“陷下去”的
+    if (!noShadow) {
+      ctx.beginPath();
+      ctx.ellipse(rimCX, rimCY, rimRX * 1.30, rimRY * 1.30, 0, 0, Math.PI * 2);
+      const dimple = ctx.createRadialGradient(rimCX, rimCY, rimRX * 0.9, rimCX, rimCY, rimRX * 1.30);
+      dimple.addColorStop(0, 'rgba(0,0,0,0.26)');
+      dimple.addColorStop(0.5, 'rgba(0,0,0,0.09)');
+      dimple.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = dimple;
+      ctx.fill();
+    }
+
+    // 2. 洞口：黑色深洞
     ctx.beginPath();
-    ctx.ellipse(px, py, ox * 1.55, oy * 1.55, 0, 0, Math.PI * 2);
-    ctx.fillStyle = dimple;
-    ctx.fill();
-
-    ctx.save();
-    ctx.shadowColor = 'rgba(0,0,0,0.9)';
-    ctx.shadowBlur = 12;
-    ctx.shadowOffsetY = 3;
-    ctx.beginPath();
-    ctx.ellipse(px, py, ox, oy, 0, 0, Math.PI * 2);
-    const rimGrad = ctx.createRadialGradient(
-      px - ox * 0.32, py - oy * 0.36, ox * 0.12,
-      px, py, ox * 1.02
-    );
-    rimGrad.addColorStop(0, '#666d76');
-    rimGrad.addColorStop(0.28, '#3a3f47');
-    rimGrad.addColorStop(0.58, '#1c1f24');
-    rimGrad.addColorStop(0.85, '#0a0b0d');
-    rimGrad.addColorStop(1, '#000000');
-    ctx.fillStyle = rimGrad;
-    ctx.fill();
-    ctx.restore();
-
-    const wallGrad = ctx.createRadialGradient(px, py, ix * 0.62, px, py, ox - 2.5);
-    wallGrad.addColorStop(0, 'rgba(0,0,0,0)');
-    wallGrad.addColorStop(0.55, 'rgba(0,0,0,0.45)');
-    wallGrad.addColorStop(0.86, 'rgba(8,10,12,0.94)');
-    wallGrad.addColorStop(1, 'rgba(30,34,40,0.98)');
-    ctx.beginPath();
-    ctx.ellipse(px, py, ox - 2.5, oy - 2.5, 0, 0, Math.PI * 2);
-    ctx.fillStyle = wallGrad;
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.ellipse(px, py, ix + 1.2, iy + 1.2, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(0,0,0,0.85)';
-    ctx.lineWidth = 2.3;
-    ctx.stroke();
-
+    ctx.ellipse(px, py, holeRX, holeRY, 0, 0, Math.PI * 2);
     const holeGrad = ctx.createRadialGradient(
-      px - ix * 0.22, py - iy * 0.28, ix * 0.08,
-      px, py + iy * 0.12, ix * 1.08
+      px - holeRX * 0.16, py - holeRY * 0.24, holeRX * 0.04,
+      px, py + holeRY * 0.1, holeRX * 1.12
     );
     holeGrad.addColorStop(0, '#000000');
-    holeGrad.addColorStop(0.62, '#000000');
-    holeGrad.addColorStop(1, '#060607');
-    ctx.beginPath();
-    ctx.ellipse(px, py, ix, iy, 0, 0, Math.PI * 2);
+    holeGrad.addColorStop(0.6, '#000000');
+    holeGrad.addColorStop(1, '#0b0c0e');
     ctx.fillStyle = holeGrad;
     ctx.fill();
+
+    // 3. 内衬环：最后画，用 evenodd 留出洞口，整圈都在
+    ctx.beginPath();
+    ctx.ellipse(rimCX, rimCY, rimRX, rimRY, 0, 0, Math.PI * 2);
+    ctx.moveTo(px + holeRX, py);
+    ctx.ellipse(px, py, holeRX, holeRY, 0, 0, Math.PI * 2);
+    const rimGrad = ctx.createRadialGradient(
+      rimCX - rimRX * 0.34, rimCY - rimRY * 0.38, rimRX * 0.1,
+      rimCX, rimCY, rimRX * 1.02
+    );
+    rimGrad.addColorStop(0, '#454a51');
+    rimGrad.addColorStop(0.32, '#2b2f35');
+    rimGrad.addColorStop(0.66, '#191c20');
+    rimGrad.addColorStop(1, '#0f1113');
+    ctx.fillStyle = rimGrad;
+    ctx.fill('evenodd');
+
+    // 4. 内衬轮廓与受光
+    ctx.beginPath();
+    ctx.ellipse(rimCX, rimCY, rimRX - 0.5, rimRY - 0.5, 0, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(205,215,230,0.14)';
+    ctx.lineWidth = 1.1;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(px, py, holeRX + 0.6, holeRY + 0.6, 0, Math.PI * 1.03, Math.PI * 1.97);
+    ctx.strokeStyle = 'rgba(190,205,220,0.16)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(px, py, holeRX + 0.6, holeRY + 0.6, 0, Math.PI * 0.03, Math.PI * 0.97);
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
   }
 
   function drawPlacementZone() {
@@ -5467,6 +5504,8 @@
     ctx.setTransform(DPR * view.scale, 0, 0, DPR * view.scale, DPR * view.ox, DPR * view.oy);
     drawTable();
     drawPlacementZone();
+    // 放置区高亮会盖到袋口，这里把袋口重画一遍（不再画台呢落影，避免阴影叠加）
+    for (const pk of table.pockets) drawPocket(pk, true);
     drawAim();
     drawCueStick();
     drawBalls();
@@ -5492,31 +5531,29 @@
       return;
     }
     const moving = !allStopped();
+    const noFriction = MU_SLIDE < 0.00001;   // 摩擦力调到 0：不做任何“强制收杆”
     if (moving) {
-      // 兜底：一杆最长 9s，超时强制静止（防止球贴库来回滑动导致回合卡住）
-      if (shotInProgress) {
-        shotMoveTime += DT;
-        if (shotMoveTime > 9) {
+      if (shotInProgress) shotMoveTime += DT;
+      // 已取消「9s 强制清零」和「位移不足就判死」两条保底：
+      //   有摩擦时靠 applyFriction 自身的静止判定自然停下（滚动摩擦是线性减速，必然减速到 0）；
+      //   0 摩擦时球不会衰减，只有「全部球都已慢到 18px/s 以下」才认定这一杆打完。
+      if (noFriction) {
+        slowCheckT += DT;
+        if (slowCheckT > 1.0) {
+          let allCreeping = true;
           for (const b of balls) {
             if (b.potted) continue;
-            b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
+            if (Math.hypot(b.vx, b.vy) > 18) { allCreeping = false; break; }
           }
-          shotMoveTime = 0;
-        }
-      }
-      // 防卡死：球若被库边/袋口“夹住”反复抖动，0.45s 内位移不足 3px 就判定静止
-      slowCheckT += DT;
-      if (slowCheckT > 0.45) {
-        for (const b of balls) {
-          if (b.potted) continue;
-          const prev = slowPos.get(b);
-          if (prev && Math.hypot(b.x - prev.x, b.y - prev.y) < 3) {
-            b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
+          if (allCreeping && shotInProgress) {
+            for (const b of balls) {
+              if (b.potted) continue;
+              b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0;
+            }
+            shotMoveTime = 0;
           }
+          slowCheckT = 0;
         }
-        slowPos.clear();
-        for (const b of balls) if (!b.potted) slowPos.set(b, { x: b.x, y: b.y });
-        slowCheckT = 0;
       }
       for (let s = 0; s < SUBSTEPS; s++) step(DT / SUBSTEPS);
     } else {
