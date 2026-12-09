@@ -26,6 +26,8 @@
 
   function clear() {
     root.classList.remove("ui-mobile");
+    root.classList.remove("enemy-anchor-init");
+    root.classList.remove("enemy-anchor-ready");
     root.removeAttribute("data-ui-tier");
     root.removeAttribute("data-ui-width");
     for (var i = 0; i < KEYS.length; i++) root.style.removeProperty(KEYS[i]);
@@ -180,22 +182,32 @@
     }
     if (!found) return;
     var playerRight = player ? player.getBoundingClientRect().right : w * 0.34;
-    /* 日志关闭时不预留空间，怪物保持原始居中位置 */
+    /* 位置与日志开关无关：始终按「日志展开时」的目标排布，
+       这样点开关时怪物一动不动（关日志时右侧就空出日志那块地方）。 */
     var logOpen = !!(document.body && document.body.classList.contains("show-battle-log"));
     /* 怪物整体位移：正数右移（贴近日志左侧），负数左移（右侧空间不足时避让） */
-    var move = 0;
-    if (logOpen) {
-      var targetRight = logLeftTarget - gap;
-      var room = targetRight - enemyRight;
-      if (room >= 0) move = Math.min(room, Math.max(0, w - 6 - enemyRight));
-      else move = -Math.min(-room, Math.max(0, enemyLeft - playerRight - gap));
-    }
+    var targetRight = logLeftTarget - gap;
+    var room = targetRight - enemyRight;
+    /* 空间不够时才左移；极限位置贴到玩家栏右侧 4px，尽量不让日志压住怪物 */
+    var leftGapMin = 4;
+    var move;
+    if (room >= 0) move = Math.min(room, Math.max(0, w - 6 - enemyRight));
+    else move = -Math.min(-room, Math.max(0, enemyLeft - playerRight - leftGapMin));
     var logLeft = clamp(r(enemyRight + move + gap), 0, logLeftTarget);
     /* 日志已在怪物右侧，纵向可以一直用到手牌区上方，不必再避开玩家面板 */
     var h = window.innerHeight || root.clientHeight;
     var handH = parseFloat(root.style.getPropertyValue("--hand-h")) || 150;
     var logMaxH = clamp(r(h - handH - 8 - logTop - 6), 40, 140);
-    root.style.setProperty("--enemy-shift", move + "px");
+    /* 首次落位不做过渡；等一帧让布局稳定后再校准一次，避免进战斗时出现几像素跳动 */
+    if (!root.classList.contains("enemy-anchor-ready")) {
+      root.classList.add("enemy-anchor-init");
+      window.requestAnimationFrame(function () {
+        root.classList.add("enemy-anchor-ready");
+        planBattle();
+        root.classList.remove("enemy-anchor-init");
+      });
+    }
+    root.style.setProperty("--enemy-shift", r(move) + "px");
     root.style.setProperty("--log-left", logLeft + "px");
     root.style.setProperty("--log-top", logTop + "px");
     root.style.setProperty("--log-max-h", logMaxH + "px");

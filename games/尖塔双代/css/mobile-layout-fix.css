@@ -162,8 +162,11 @@ html.ui-mobile .enemy .portrait.crab-claw{width:calc(var(--enemy-size) + 8px)!im
 html.ui-mobile .enemy .ename{font-size:var(--f-enemy)!important}
 html.ui-mobile .hp-bar-txt{font-size:var(--f-hp)!important}
 html.ui-mobile .battle-stage{grid-template-columns:var(--stage-cols)!important}
-/* 怪物整体左移，右侧空出的区域留给战斗日志 */
-html.ui-mobile .battle-stage .enemy-row{transform:translateX(var(--enemy-shift,0px))!important}
+/* 怪物整体位移，右侧空出的区域留给战斗日志。开关日志时用短过渡滑到新位置，
+   避免 200px 瞬移造成的“闪一下”；首次进战斗时由 enemy-anchor-init 关闭过渡。 */
+html.ui-mobile .battle-stage .enemy-row{transform:translateX(var(--enemy-shift,0px))!important;
+  transition:transform .2s cubic-bezier(.22,.61,.36,1)}
+html.ui-mobile.enemy-anchor-init .battle-stage .enemy-row{transition:none!important}
 html.ui-mobile .bt-energy{width:var(--energy-size)!important;height:var(--energy-size)!important}
 html.ui-mobile .hand-tools .turn-btn{min-width:var(--turn-w)!important;min-height:var(--turn-h)!important}
 html.ui-mobile .tb-phone .tph-icon,html.ui-mobile .tb-phone .tph-menu{height:var(--tap-h)!important;min-height:var(--tap-h)!important}
@@ -185,7 +188,10 @@ html.ui-mobile body.show-battle-log .log{
   font-size:var(--f-log)!important;
   top:var(--log-top)!important;
   padding-right:calc(6px + env(safe-area-inset-right,0px))!important;
+  /* 淡入而不是整块弹出，配合怪物滑动，开关时不刺眼 */
+  animation:spire-log-in .16s ease-out;
 }
+@keyframes spire-log-in{from{opacity:0}to{opacity:.9}}
 /* 手动点开日志浮层时允许临时展开覆盖，便于查看完整记录 */
 html.ui-mobile body.show-battle-log .log:focus-within{max-height:min(190px,50vh)!important;opacity:1;z-index:40}
 /* 药水栏在任何手机尺寸下都必须可见：iPhone 横屏时 Safari 地址栏会吃掉 40~60px 高度，
