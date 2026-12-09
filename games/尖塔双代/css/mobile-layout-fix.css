@@ -188,7 +188,19 @@ html.ui-mobile body.show-battle-log .log{
 }
 /* 手动点开日志浮层时允许临时展开覆盖，便于查看完整记录 */
 html.ui-mobile body.show-battle-log .log:focus-within{max-height:min(190px,50vh)!important;opacity:1;z-index:40}
-/* 极窄短屏：进一步收掉次要信息，把宽度让给手牌与操作区 */
-html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-pots{display:none}
+/* 药水栏在任何手机尺寸下都必须可见：iPhone 横屏时 Safari 地址栏会吃掉 40~60px 高度，
+   视口常常落到 xs 档，过去这里直接 display:none 导致“药水栏消失”。
+   现在改为收掉次要文字（楼层、角色副标题）来腾地方。 */
+html.ui-mobile .tb-phone .tph-pots{flex:0 1 auto!important;min-width:73px!important}
+html.ui-mobile[data-ui-tier="xs"] .tb-phone{gap:5px!important}
+html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-who{flex:0 0 56px!important;max-width:56px!important}
+html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-who small{display:none!important}
+html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-floor{display:none!important}
+html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-pots{gap:2px!important;max-width:46vw!important}
+html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-pots .mini-icon{width:23px!important;height:23px!important}
 html.ui-mobile[data-ui-tier="xs"] .bt-turn{display:none}
 html.ui-mobile[data-ui-width="narrow"] .tb-phone .tph-char{display:none}
+/* 窄屏（≤620px）且短屏时：药水栏改为内部横向滚动，换取右侧按钮不被挤出屏幕 */
+@media (max-width:620px){
+  html.ui-mobile .tb-phone .tph-pots{max-width:min(132px,26vw)!important}
+}

@@ -150,23 +150,18 @@
     watchBattle();
   }
   /* 战斗界面渲染后再按真实怪物位置微调：
-     怪物左移一段距离，日志放到怪物右侧的空白区。 */
+     日志贴屏幕最右，怪物整体右移贴到日志左侧（留 gap），只有空间不够时才往左让。 */
   function planBattle() {
     if (!active()) return;
     enforceLogRight();
     var w = window.innerWidth || root.clientWidth;
     var list = document.querySelectorAll(".battle-stage .enemy-row .enemy");
     var player = document.querySelector(".battle-stage .player-panel");
-    var logBtn = document.querySelector(".bt-log-toggle");
     var relicBar = document.querySelector(".bt-relicbar");
     var logW = parseFloat(root.style.getPropertyValue("--log-w")) || 190;
     var gap = 12;
     /* 浮层贴屏幕最右侧，左边界即为视口宽度减去日志宽度 */
     var logLeftTarget = w - logW;
-    /* 日志不能压到右侧遗物栏里的「日志」按钮，整块落在按钮左侧 */
-    if (logBtn && logBtn.getClientRects().length) {
-      logLeftTarget = Math.min(logLeftTarget, logBtn.getBoundingClientRect().left - gap - logW);
-    }
     var logTop = 66;
     if (relicBar && relicBar.getClientRects().length) {
       logTop = Math.round(relicBar.getBoundingClientRect().bottom + 3);
@@ -185,23 +180,29 @@
     }
     if (!found) return;
     var playerRight = player ? player.getBoundingClientRect().right : w * 0.34;
-    var minShift = clamp(r(w * 0.035), 18, 36);
-    var need = enemyRight + gap - logLeftTarget;
-    var maxShift = Math.max(0, enemyLeft - playerRight - gap);
-    var shift = clamp(Math.max(minShift, need), 0, maxShift);
-    var logLeft = clamp(r(enemyRight - shift + gap), 0, logLeftTarget);
+    /* 日志关闭时不预留空间，怪物保持原始居中位置 */
+    var logOpen = !!(document.body && document.body.classList.contains("show-battle-log"));
+    /* 怪物整体位移：正数右移（贴近日志左侧），负数左移（右侧空间不足时避让） */
+    var move = 0;
+    if (logOpen) {
+      var targetRight = logLeftTarget - gap;
+      var room = targetRight - enemyRight;
+      if (room >= 0) move = Math.min(room, Math.max(0, w - 6 - enemyRight));
+      else move = -Math.min(-room, Math.max(0, enemyLeft - playerRight - gap));
+    }
+    var logLeft = clamp(r(enemyRight + move + gap), 0, logLeftTarget);
     /* 日志已在怪物右侧，纵向可以一直用到手牌区上方，不必再避开玩家面板 */
     var h = window.innerHeight || root.clientHeight;
     var handH = parseFloat(root.style.getPropertyValue("--hand-h")) || 150;
     var logMaxH = clamp(r(h - handH - 8 - logTop - 6), 40, 140);
-    root.style.setProperty("--enemy-shift", (-shift) + "px");
+    root.style.setProperty("--enemy-shift", move + "px");
     root.style.setProperty("--log-left", logLeft + "px");
     root.style.setProperty("--log-top", logTop + "px");
     root.style.setProperty("--log-max-h", logMaxH + "px");
     window.SPIRE_LAYOUT.battle = {
       enemyLeft: r(enemyLeft), enemyRight: r(enemyRight),
-      playerRight: r(playerRight), shift: r(shift), logLeft: logLeft,
-      logTop: logTop, logMaxH: logMaxH
+      playerRight: r(playerRight), move: r(move), logLeft: logLeft,
+      logTop: logTop, logMaxH: logMaxH, logOpen: logOpen
     };
   }
 
@@ -233,9 +234,9 @@
   requestAnimationFrame(plan);
   window.addEventListener("resize", replanSoon, { passive: true });
   window.addEventListener("orientationchange", replanSoon, { passive: true });
-  /* 日志开关只切换 body 的 class，不会触发重排，这里单独监听一次 */
+  /* 日志开关只切换 body 的 class：既要重新锚定右侧，也要让怪物回到/离开贴日志的位置 */
   if (window.MutationObserver) {
-    new MutationObserver(function () { syncLogSide(); })
+    new MutationObserver(function () { syncLogSide(); scheduleBattle(); })
       .observe(document.body, { attributes: true, attributeFilter: ["class"] });
   }
 })();
