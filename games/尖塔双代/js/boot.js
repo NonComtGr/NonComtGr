@@ -1,2 +1,0 @@
-/* ================= 尖塔双代 · 启动 ================= */
-(function(){"use strict";try{window.addEventListener("beforeunload",function(){typeof STATS!=="undefined"&&STATS.persist(!0)}),SPIRE_UI.bind(),SPIRE_UI.render()}catch(err){var s=document.getElementById("screen");s&&(s.innerHTML='<div style="padding:40px;color:#e09a9a;font-size:14px;line-height:2">启动出错：'+String(err&&err.message||err)+"<br>请刷新页面重试。</div>"),typeof console!=="undefined"&&console.error(err)}})();
