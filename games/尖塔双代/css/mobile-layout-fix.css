@@ -100,7 +100,7 @@
     display:block!important;
     position:fixed!important;
     left:auto!important;
-    right:calc(6px + env(safe-area-inset-right,0px))!important;
+    right:0!important;
     top:calc(var(--tb-h,62px) + 34px);
     bottom:auto!important;
     width:min(190px,22vw);
@@ -142,7 +142,7 @@ html.ui-mobile{
   --log-max-h:61px;
   --log-top:66px;
   --enemy-shift:0px;
-  --log-left:calc(100vw - 6px - var(--log-w) - env(safe-area-inset-right,0px));
+  --log-left:calc(100vw - var(--log-w));
   --f-card:9.5px;
   --f-name:10.5px;
   --f-enemy:10.5px;
@@ -169,10 +169,14 @@ html.ui-mobile .hand-tools .turn-btn{min-width:var(--turn-w)!important;min-heigh
 html.ui-mobile .tb-phone .tph-icon,html.ui-mobile .tb-phone .tph-menu{height:var(--tap-h)!important;min-height:var(--tap-h)!important}
 html.ui-mobile .phh-left{flex-basis:var(--menu-left)!important}
 html.ui-mobile .phh-grid{grid-template-columns:repeat(var(--menu-cols),minmax(0,1fr))!important}
+/* 日志浮层贴在屏幕最右侧（right:0 + left:auto），不依赖 JS 计算的 --log-left，
+   避免脚本未更新/变量失真时日志回到左侧。纵向位于遗物栏下方，不与顶部按钮重叠；
+   横向不压怪物由下方 layout.js 的怪物左移量保证。内边距让出安全区，
+   使文字不被圆角或刘海遮住。 */
 html.ui-mobile body.show-battle-log .log{
   position:fixed!important;
-  left:var(--log-left)!important;
-  right:auto!important;
+  right:0!important;
+  left:auto!important;
   bottom:auto!important;
   z-index:25!important;
   pointer-events:auto!important;
@@ -180,6 +184,7 @@ html.ui-mobile body.show-battle-log .log{
   max-height:var(--log-max-h)!important;
   font-size:var(--f-log)!important;
   top:var(--log-top)!important;
+  padding-right:calc(6px + env(safe-area-inset-right,0px))!important;
 }
 /* 手动点开日志浮层时允许临时展开覆盖，便于查看完整记录 */
 html.ui-mobile body.show-battle-log .log:focus-within{max-height:min(190px,50vh)!important;opacity:1;z-index:40}

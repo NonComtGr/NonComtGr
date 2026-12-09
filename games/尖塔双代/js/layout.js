@@ -32,8 +32,51 @@
     if (window.SPIRE_LAYOUT) { window.SPIRE_LAYOUT.info = null; window.SPIRE_LAYOUT.battle = null; }
   }
 
+  /* 日志靠右这件事不依赖 ui-mobile 是否命中：
+     手机横屏（含 iPad、含「请求桌面网站」模式）一律右锚定，桌面宽屏保持原设计。 */
+  function syncLogSide() {
+    var landscape = mq("(orientation:landscape)");
+    var handheld = mq("(pointer:coarse)") || (window.innerWidth <= 1100 && window.innerHeight <= 620);
+    if (landscape && handheld) enforceLogRight();
+    else clearLogInline();
+  }
+
+  /* iOS Safari 会把样式表里的 right:...!important 让位给旧缓存里的 left 定位，
+     导致部分真机日志始终贴在左侧。内联 !important 优先级高于任何样式表规则，
+     因此这里直接把日志锁定在右侧安全区，作为与样式表无关的最后一道保险。 */
+  function clearLogInline() {
+    var log = document.querySelector(".log");
+    if (!log) return;
+    ["left", "right", "top", "width", "max-height", "position", "padding-right"].forEach(function (p) {
+      log.style.removeProperty(p);
+    });
+  }
+
+  function enforceLogRight() {
+    var log = document.querySelector(".log");
+    if (!log) return;
+    if (!document.body || !document.body.classList.contains("show-battle-log")) return;
+    log.style.setProperty("position", "fixed", "important");
+    log.style.setProperty("left", "auto", "important");
+    log.style.setProperty("bottom", "auto", "important");
+    /* 先写 0 兜底：个别 WebView 不支持 env() 时整条声明会被丢弃，
+       这里明确贴死屏幕最右侧，避免回落到旧缓存里的左侧定位。 */
+    log.style.setProperty("right", "0px", "important");
+    /* 贴边后内容避开圆角/刘海：安全区只作用于内边距，不改变浮层贴边位置 */
+    if (window.CSS && CSS.supports && CSS.supports("padding-right", "env(safe-area-inset-right,0px)")) {
+      log.style.setProperty("padding-right", "calc(6px + env(safe-area-inset-right,0px))", "important");
+    }
+    var v;
+    v = root.style.getPropertyValue("--log-top");
+    if (v) log.style.setProperty("top", v.trim(), "important");
+    v = root.style.getPropertyValue("--log-w");
+    if (v) log.style.setProperty("width", v.trim(), "important");
+    v = root.style.getPropertyValue("--log-max-h");
+    if (v) log.style.setProperty("max-height", v.trim(), "important");
+  }
+
   function plan() {
-    if (!active()) { clear(); return; }
+    if (!active()) { clear(); syncLogSide(); return; }
 
     var w = window.innerWidth || root.clientWidth || 844;
     var h = window.innerHeight || root.clientHeight || 390;
@@ -102,14 +145,15 @@
       handH: handH, cardW: cardW, cardH: cardH, stageMin: stageMin,
       logW: logW, logMaxH: logMaxH, logTop: logTop, playerTopEstimate: playerTop
     };
+    enforceLogRight();
     planBattle();
     watchBattle();
   }
-
   /* 战斗界面渲染后再按真实怪物位置微调：
      怪物左移一段距离，日志放到怪物右侧的空白区。 */
   function planBattle() {
     if (!active()) return;
+    enforceLogRight();
     var w = window.innerWidth || root.clientWidth;
     var list = document.querySelectorAll(".battle-stage .enemy-row .enemy");
     var player = document.querySelector(".battle-stage .player-panel");
@@ -117,7 +161,8 @@
     var relicBar = document.querySelector(".bt-relicbar");
     var logW = parseFloat(root.style.getPropertyValue("--log-w")) || 190;
     var gap = 12;
-    var logLeftTarget = w - 6 - logW;
+    /* 浮层贴屏幕最右侧，左边界即为视口宽度减去日志宽度 */
+    var logLeftTarget = w - logW;
     /* 日志不能压到右侧遗物栏里的「日志」按钮，整块落在按钮左侧 */
     if (logBtn && logBtn.getClientRects().length) {
       logLeftTarget = Math.min(logLeftTarget, logBtn.getBoundingClientRect().left - gap - logW);
@@ -162,7 +207,11 @@
 
   function scheduleBattle() {
     if (battleTimer) clearTimeout(battleTimer);
-    battleTimer = setTimeout(function () { battleTimer = null; planBattle(); }, 60);
+    battleTimer = setTimeout(function () {
+      battleTimer = null;
+      planBattle();
+      syncLogSide();
+    }, 60);
   }
 
   function watchBattle() {
@@ -178,10 +227,15 @@
     timer = setTimeout(function () { timer = null; plan(); }, 80);
   }
 
-  window.SPIRE_LAYOUT = { replan: plan, placeBattle: planBattle, info: null, battle: null };
+  window.SPIRE_LAYOUT = { replan: plan, placeBattle: planBattle, enforceLog: enforceLogRight, syncLog: syncLogSide, info: null, battle: null };
   plan();
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", plan, { once: true });
   requestAnimationFrame(plan);
   window.addEventListener("resize", replanSoon, { passive: true });
   window.addEventListener("orientationchange", replanSoon, { passive: true });
+  /* 日志开关只切换 body 的 class，不会触发重排，这里单独监听一次 */
+  if (window.MutationObserver) {
+    new MutationObserver(function () { syncLogSide(); })
+      .observe(document.body, { attributes: true, attributeFilter: ["class"] });
+  }
 })();
