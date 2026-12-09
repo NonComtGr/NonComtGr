@@ -559,7 +559,9 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .hand-tools{display:contents}
 .hand-wrap.mp-wait .hand{opacity:.42;filter:grayscale(.35);pointer-events:none}.hand-wrap.mp-dead{display:none}
 .turn-btn.waiting{border-color:#6a5820;color:#e6c96a;background:linear-gradient(#3a2f10,#241d0b)}
-.log{position:absolute;left:22px;bottom:16px;width:262px;max-height:220px;overflow-y:auto;overflow-x:hidden;font-size:10.5px;line-height:1.75;color:#8a97a1;opacity:.9;pointer-events:auto;display:block;padding-right:6px;scrollbar-width:thin;scrollbar-color:#3a4650 transparent;white-space:pre-wrap;word-break:break-word}
+.log{position:absolute;left:22px;bottom:16px;width:262px;max-height:220px;overflow-y:auto;overflow-x:hidden;font-size:10.5px;line-height:1.75;color:#8a97a1;opacity:.9;pointer-events:auto;display:none;padding-right:6px;scrollbar-width:thin;scrollbar-color:#3a4650 transparent;white-space:pre-wrap;word-break:break-word}
+/* 战斗日志默认隐藏；只有开启开关后才显示 */
+body.show-battle-log .log{display:block}
 .log::-webkit-scrollbar{width:4px}
 .log::-webkit-scrollbar-thumb{background:#3a4650;border-radius:2px}
 .log::-webkit-scrollbar-track{background:transparent}
@@ -931,7 +933,7 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   .battle-stage{gap:26px;padding:14px}
   .enemy{width:120px}.enemy .portrait{width:104px;height:104px}
   .player-panel{width:150px}.player-portrait{width:110px;height:110px}
-  .card{width:112px;height:164px}.log{display:none}
+  .card{width:112px;height:164px}body:not(.show-battle-log) .log{display:none}
 }
 /* ===== 放大顶部信息 ===== */
 .tb-main{gap:18px}.topbar{padding:10px 20px 8px}
@@ -942,6 +944,7 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
 .topbar .mini-icon{width:32px;height:32px;font-size:14px}
 .topbar .relic-strip,.topbar .pot-strip{gap:7px}
 .topbar .btn.sm{padding:7px 12px;font-size:12px}
+.topbar [data-act="log-toggle"].on{border-color:var(--brass);color:#e6c96a;background:rgba(201,162,39,.14)}
 .battle-hud{font-size:12.5px;color:#a3afb9;letter-spacing:.16em}
 .battle-hud b{color:#e0c46a}
 @media (max-width:1200px){
@@ -1098,7 +1101,7 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   .pile .pv{width:26px;height:34px;font-size:10px}
   .pile .pl{font-size:7px}
   .turn-btn{bottom:52px;right:6px}
-  .log{display:none}
+  body:not(.show-battle-log) .log{display:none}
   .reward-grid{gap:8px;margin:5px 0 0}
   .rw-warhammer{gap:5px;margin:6px 0 2px}
   .rw-head{gap:8px}
@@ -1322,6 +1325,8 @@ h1,h2,h3,h4{font-family:var(--font-t);font-weight:700;margin:0;letter-spacing:.0
   .bt-relic svg{width:18px;height:18px}
   .bt-relic-empty{font-size:8.5px}
   .bt-turn{font-size:8.5px;color:#9c8656;letter-spacing:.08em}
+  .bt-log-toggle{flex:0 0 auto;min-height:20px;height:20px;padding:1px 6px!important;font-size:9px!important;line-height:1.2!important;letter-spacing:.04em;border-color:#4a4128;color:#c3ccd3}
+  .bt-log-toggle.on{border-color:var(--brass);color:#e6c96a;background:rgba(201,162,39,.14)}
   .bt-floor{display:block;position:absolute;left:0;right:0;bottom:0;height:30%;z-index:0;pointer-events:none;background:
     linear-gradient(180deg,rgba(4,5,7,.88),rgba(10,11,13,.18) 52%,rgba(22,19,16,.32)),
     repeating-linear-gradient(90deg,#1b1d20 0 54px,#121417 54px 55px),

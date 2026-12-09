@@ -93,14 +93,13 @@
   .char-wheel{overflow:visible}
   .menu-right{overflow-y:auto}
 }
-/* 手机横屏：战斗日志改为右侧精简浮层，常显最近几条抽牌/伤害信息；
-   原样式在 ≤980px 下把它完全隐藏，玩家无法核对战斗过程。 */
+/* 手机横屏：战斗日志默认关闭；开启后改为左侧精简浮层，避免与右侧怪物/血条重叠。 */
 @media (orientation:landscape) and (max-height:560px) and (max-width:980px){
-  .log{
+  body.show-battle-log .log{
     display:block!important;
     position:fixed!important;
-    left:auto!important;
-    right:calc(6px + env(safe-area-inset-right,0px));
+    left:calc(6px + env(safe-area-inset-left,0px))!important;
+    right:auto!important;
     top:calc(var(--tb-h,62px) + 34px);
     bottom:auto!important;
     width:min(190px,22vw);
@@ -120,5 +119,66 @@
     scrollbar-width:thin;
     scrollbar-color:#3a4650 transparent;
   }
-  .log:focus-within{max-height:min(190px,50vh)!important;opacity:1}
+  body.show-battle-log .log:focus-within{max-height:min(190px,50vh)!important;opacity:1}
 }
+/* ===== 分辨率感知布局：js/layout.js 按视口计算下列变量 =====
+   桌面与竖屏不会带 html.ui-mobile，因此这里的覆盖只作用于手机横屏。 */
+html.ui-mobile{
+  --ui-scale:1;
+  --hand-h:152px;
+  --card-w:105px;
+  --card-h:121px;
+  --pp-size:88px;
+  --enemy-size:72px;
+  --energy-size:56px;
+  --turn-w:112px;
+  --turn-h:44px;
+  --tap-h:34px;
+  --hand-ml:76px;
+  --hand-mr:126px;
+  --stage-cols:34% 66%;
+  --log-w:190px;
+  --log-max-h:61px;
+  --log-top:66px;
+  --f-card:9.5px;
+  --f-name:10.5px;
+  --f-enemy:10.5px;
+  --f-hp:10px;
+  --f-log:9px;
+  --menu-left:214px;
+  --menu-cols:3;
+}
+html.ui-mobile .hand-wrap{height:var(--hand-h)!important}
+html.ui-mobile .hand{margin-left:var(--hand-ml)!important;width:calc(100% - var(--hand-ml) - var(--hand-mr))!important}
+html.ui-mobile .hand .card{width:var(--card-w)!important;min-width:var(--card-w)!important;max-width:var(--card-w)!important;height:var(--card-h)!important;min-height:var(--card-h)!important;max-height:var(--card-h)!important}
+html.ui-mobile .hand .card .cname{font-size:var(--f-name)!important}
+html.ui-mobile .hand .card .ctext{font-size:var(--f-card)!important}
+html.ui-mobile .player-portrait{width:var(--pp-size)!important;height:var(--pp-size)!important}
+html.ui-mobile .enemy .portrait{width:var(--enemy-size)!important;height:var(--enemy-size)!important}
+html.ui-mobile .enemy .portrait.crab-claw{width:calc(var(--enemy-size) + 8px)!important;height:calc(var(--enemy-size) + 8px)!important}
+html.ui-mobile .enemy .ename{font-size:var(--f-enemy)!important}
+html.ui-mobile .hp-bar-txt{font-size:var(--f-hp)!important}
+html.ui-mobile .battle-stage{grid-template-columns:var(--stage-cols)!important}
+html.ui-mobile .bt-energy{width:var(--energy-size)!important;height:var(--energy-size)!important}
+html.ui-mobile .hand-tools .turn-btn{min-width:var(--turn-w)!important;min-height:var(--turn-h)!important}
+html.ui-mobile .tb-phone .tph-icon,html.ui-mobile .tb-phone .tph-menu{height:var(--tap-h)!important;min-height:var(--tap-h)!important}
+html.ui-mobile .phh-left{flex-basis:var(--menu-left)!important}
+html.ui-mobile .phh-grid{grid-template-columns:repeat(var(--menu-cols),minmax(0,1fr))!important}
+html.ui-mobile body.show-battle-log .log{
+  position:fixed!important;
+  left:calc(6px + env(safe-area-inset-left,0px))!important;
+  right:auto!important;
+  bottom:auto!important;
+  z-index:25!important;
+  pointer-events:auto!important;
+  width:var(--log-w)!important;
+  max-height:var(--log-max-h)!important;
+  font-size:var(--f-log)!important;
+  top:var(--log-top)!important;
+}
+/* 手动点开日志浮层时允许临时展开覆盖，便于查看完整记录 */
+html.ui-mobile body.show-battle-log .log:focus-within{max-height:min(190px,50vh)!important;opacity:1;z-index:40}
+/* 极窄短屏：进一步收掉次要信息，把宽度让给手牌与操作区 */
+html.ui-mobile[data-ui-tier="xs"] .tb-phone .tph-pots{display:none}
+html.ui-mobile[data-ui-tier="xs"] .bt-turn{display:none}
+html.ui-mobile[data-ui-width="narrow"] .tb-phone .tph-char{display:none}
