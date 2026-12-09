@@ -5,9 +5,25 @@
 <meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>尖塔双代 · 杀戮尖塔 1+2 复刻</title>
+<script id="boot-diag">
+/* 先于全部脚本执行：记录资源加载失败与首个 JS 异常，交给 boot.js 展示 */
+window.__spireDiag = { failed: [], errors: [] };
+window.addEventListener("error", function (e) {
+  var t = e && e.target;
+  if (t && t.tagName === "SCRIPT") {
+    window.__spireDiag.failed.push((t.getAttribute("src") || "inline").split("?")[0]);
+    return;
+  }
+  if (e && e.message) window.__spireDiag.errors.push(String(e.message));
+}, true);
+window.addEventListener("unhandledrejection", function (e) {
+  var r = e && e.reason;
+  if (r) window.__spireDiag.errors.push(String(r.message || r).slice(0, 200));
+});
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%230c0f12'/%3E%3Cpath d='M12 54 L32 8 L52 54 L32 44 Z' fill='%23c9a227'/%3E%3Cpath d='M32 22 L40 46 L32 41 L24 46 Z' fill='%230c0f12'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/core.css?v=20261209e">
-<link id="mobile-layout-fix" rel="stylesheet" href="css/mobile-layout-fix.css?v=20261209e">
+<link rel="stylesheet" href="css/core.css?v=20261209f">
+<link id="mobile-layout-fix" rel="stylesheet" href="css/mobile-layout-fix.css?v=20261209f">
 </head>
 <body>
 <div id="rotate-tip"><div class="r-ico">▯</div><h2>请横屏游玩</h2><p>将手机旋转至横向，<br>以获得完整的尖塔体验</p></div>
@@ -17,18 +33,18 @@
 </div>
 <div id="tip" class="tip" style="display:none"></div>
 <div id="overlay"></div>
-<script id="s-data" src="js/data.js?v=20261209e"></script>
-<script id="s-custommode" src="js/custommode.js?v=20261209e"></script>
-<script id="s-ench" src="js/ench.js?v=20261209e"></script>
-<script id="s-chimera" src="js/chimera.js?v=20261209e"></script>
-<script id="s-stats" src="js/stats.js?v=20261209e"></script>
-<script id="s-peerjs" src="js/peerjs.js?v=20261209e"></script>
-<script id="s-engine" src="js/engine.js?v=20261209e"></script>
-<script id="s-layout" src="js/layout.js?v=20261209e"></script>
-<script id="s-ui" src="js/ui.js?v=20261209e"></script>
-<script id="s-fx" src="js/fx.js?v=20261209e"></script>
-<script id="s-boot" src="js/boot.js?v=20261209e"></script>
-<script id="s-multiplayer" src="js/multiplayer.js?v=20261209e"></script>
-<script id="s-deckfx-auto" src="js/deckfx-auto.js?v=20261209e"></script>
+<script id="s-data" src="js/data.js?v=20261209f"></script>
+<script id="s-custommode" src="js/custommode.js?v=20261209f"></script>
+<script id="s-ench" src="js/ench.js?v=20261209f"></script>
+<script id="s-chimera" src="js/chimera.js?v=20261209f"></script>
+<script id="s-stats" src="js/stats.js?v=20261209f"></script>
+<script id="s-peerjs" src="js/peerjs.js?v=20261209f"></script>
+<script id="s-engine" src="js/engine.js?v=20261209f"></script>
+<script id="s-layout" src="js/layout.js?v=20261209f"></script>
+<script id="s-ui" src="js/ui.js?v=20261209f"></script>
+<script id="s-fx" src="js/fx.js?v=20261209f"></script>
+<script id="s-boot" src="js/boot.js?v=20261209f"></script>
+<script id="s-multiplayer" src="js/multiplayer.js?v=20261209f"></script>
+<script id="s-deckfx-auto" src="js/deckfx-auto.js?v=20261209f"></script>
 </body>
 </html>
