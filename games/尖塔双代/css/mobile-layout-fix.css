@@ -93,13 +93,14 @@
   .char-wheel{overflow:visible}
   .menu-right{overflow-y:auto}
 }
-/* 手机横屏：战斗日志默认关闭；开启后改为左侧精简浮层，避免与右侧怪物/血条重叠。 */
+/* 手机横屏：战斗日志默认关闭；开启后作为右侧精简浮层，位于怪物右边。
+   layout.js 正常运行时由下方 html.ui-mobile 规则接管精确位置；这里是不依赖脚本的靠右兜底。 */
 @media (orientation:landscape) and (max-height:560px) and (max-width:980px){
   body.show-battle-log .log{
     display:block!important;
     position:fixed!important;
-    left:calc(6px + env(safe-area-inset-left,0px))!important;
-    right:auto!important;
+    left:auto!important;
+    right:calc(6px + env(safe-area-inset-right,0px))!important;
     top:calc(var(--tb-h,62px) + 34px);
     bottom:auto!important;
     width:min(190px,22vw);
@@ -141,7 +142,7 @@ html.ui-mobile{
   --log-max-h:61px;
   --log-top:66px;
   --enemy-shift:0px;
-  --log-left:calc(6px + env(safe-area-inset-left,0px));
+  --log-left:calc(100vw - 6px - var(--log-w) - env(safe-area-inset-right,0px));
   --f-card:9.5px;
   --f-name:10.5px;
   --f-enemy:10.5px;
