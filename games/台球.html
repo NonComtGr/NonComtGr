@@ -563,7 +563,7 @@
       </div>
       <label>
         分离线长度
-        <input type="range" id="sepLengthSlider" min="20" max="240" step="5" value="135">
+        <input type="range" id="sepLengthSlider" min="20" max="500" step="5" value="135">
         <span class="val" id="sepLengthVal">135</span>
       </label>
       <label>
@@ -609,7 +609,8 @@
     document.body.classList.toggle('is-touch', touch);
   }
 
-  let TABLE = { left: 70, top: 70, right: 890, bottom: 470 };
+  const CUSH_W = 33;      // 库边视觉带宽度（从台面物理线向外画）；加大即台面/碰撞线整体向内收，外框外沿不动
+  let TABLE = { left: 70 + CUSH_W, top: 70 + CUSH_W, right: 890 - CUSH_W, bottom: 470 - CUSH_W };
   let TW = TABLE.right - TABLE.left;
   let TH = TABLE.bottom - TABLE.top;
   let CY = (TABLE.top + TABLE.bottom) / 2;
@@ -660,14 +661,17 @@
   };
 
   function configureLayout() {
+    // ★ 台面（台呢可打区）以内缩 CUSH_W 后的库边内缘为准：
+    //   库边视觉带画在台面线外侧，绿色区（含库边）外沿留在原来的 70..890/470 位置，
+    //   这样与参考图一致：绿区约 820×400，木框 35px。
     if (mode === 'snooker') {
-      TABLE = { left: 55, top: 57, right: 905, bottom: 482 };
+      TABLE = { left: 55 + CUSH_W, top: 57 + CUSH_W, right: 905 - CUSH_W, bottom: 482 - CUSH_W };
       TW = TABLE.right - TABLE.left;
       TH = TABLE.bottom - TABLE.top;
       R = TW / 90;
       pocketScale = R / 12;
     } else {
-      TABLE = { left: 70, top: 70, right: 890, bottom: 470 };
+      TABLE = { left: 70 + CUSH_W, top: 70 + CUSH_W, right: 890 - CUSH_W, bottom: 470 - CUSH_W };
       TW = TABLE.right - TABLE.left;
       TH = TABLE.bottom - TABLE.top;
       R = 12;
@@ -703,6 +707,23 @@
       scaledPocketCache[key] = c;
     }
     return c;
+  }
+
+  // ============================================================
+  //  ★ 圆形袋口轮廓（参考图样式：纯黑圆洞 + 窄暗袋座）
+  //    角袋 / 中袋 / 多边形袋口一律为圆形。
+  //    inflate 为向外扩张量，用来生成袋座 / 台呢挖洞 / 落影的放大轮廓。
+  // ============================================================
+  function pocketShape(p, cfg, inflate) {
+    inflate = inflate || 0;
+    const rad = Math.max(5, cfg.innerR + inflate);
+    const steps = 36;
+    const pts = [];
+    for (let i = 0; i < steps; i++) {
+      const a = (i / steps) * Math.PI * 2;
+      pts.push({ x: p.x + Math.cos(a) * rad, y: p.y + Math.sin(a) * rad });
+    }
+    return pts;
   }
 
   let sepLength = 135;
@@ -3063,11 +3084,71 @@
 
   let aimPointerId = null;
   let fpLeftDrag = null;
+  // ★ 练习模式：右键拖动任意球摆位 { b, id, dx, dy }
+  let ballDrag = null;
 
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  // ★ 练习模式拾取任意球（含母球）：2D 用世界坐标，3D 用屏幕投影坐标
+  function pickAnyBallAt(e) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = (e.clientX - rect.left - view.ox) / view.scale;
+    const sy = (e.clientY - rect.top - view.oy) / view.scale;
+    let best = null, bestD = Infinity;
+    if (cam3.on) {
+      for (const b of balls) {
+        if (b.potted) continue;
+        const q = projectPoint(b.x, b.y, R);
+        if (!q) continue;
+        const d = Math.hypot(sx - q.x, sy - q.y);
+        const rad = Math.max(10, q.s * R * 1.35);
+        if (d <= rad && d < bestD) { bestD = d; best = b; }
+      }
+    } else {
+      for (const b of balls) {
+        if (b.potted) continue;
+        const d = Math.hypot(sx - b.x, sy - b.y);
+        if (d <= R * 1.4 && d < bestD) { bestD = d; best = b; }
+      }
+    }
+    return best;
+  }
+
+  // ★ 把被拖动的球放到目标点：限制在台内，并与其他球保持不相交（贴着滑过）
+  function placeDraggedBall(b, x, y) {
+    const c = clampInsideTable(x, y, R + 1);
+    let px = c.x, py = c.y;
+    const minD = 2 * R + 0.5;
+    for (let iter = 0; iter < 5; iter++) {
+      let moved = false;
+      for (const o of balls) {
+        if (o === b || o.potted) continue;
+        const dx = px - o.x, dy = py - o.y;
+        const d = Math.hypot(dx, dy);
+        if (d < minD) {
+          const ux = d > 1e-6 ? dx / d : 1, uy = d > 1e-6 ? dy / d : 0;
+          px = o.x + ux * minD; py = o.y + uy * minD;
+          moved = true;
+        }
+      }
+      const cc = clampInsideTable(px, py, R + 1);
+      px = cc.x; py = cc.y;
+      if (!moved) break;
+    }
+    b.x = px; b.y = py;
+    b.vx = 0; b.vy = 0; b.wx = 0; b.wy = 0; b.wz = 0;
+  }
+
   // 触屏：按住球台只负责瞄准（力量交给右侧力量条）；鼠标：保留按住蓄力
   canvas.addEventListener('pointermove', (e) => {
+    // ★ 练习模式：右键拖动任意球
+    if (ballDrag && e.pointerId === ballDrag.id) {
+      e.preventDefault();
+      if (!pointInScene(e.clientX, e.clientY)) return;
+      const w = getMouse(e);
+      placeDraggedBall(ballDrag.b, w.x + ballDrag.dx, w.y + ballDrag.dy);
+      return;
+    }
     // 第一人称：左键拖动直接瞄准（按下瞬间点球仍可快速对准）
     if (fpLeftDrag && e.pointerId === fpLeftDrag.id && e.pointerType === 'mouse') {
       const dx = e.clientX - fpLeftDrag.x;
@@ -3159,6 +3240,20 @@
   canvas.addEventListener('pointerdown', (e) => {
     if (e.button === 2) {
       e.preventDefault();
+      // ★ 练习模式（AI 关闭）：右键按住球台上的任意球即可拖动摆位
+      if (aiLevel === 0 && e.pointerType === 'mouse' && !placingCue && !charging &&
+          !clearPending && !gameOver && allStopped() && pointInScene(e.clientX, e.clientY)) {
+        const picked = pickAnyBallAt(e);
+        if (picked) {
+          const w = getMouse(e);
+          ballDrag = { b: picked, id: e.pointerId, dx: picked.x - w.x, dy: picked.y - w.y };
+          try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+          canvas.style.cursor = 'grabbing';
+          hideHint();
+          beep(440, 0.05, 0.06, 'sine');
+          return;
+        }
+      }
       if (cam3.on && e.pointerType === 'mouse') startCamDrag(e);
       return;
     }
@@ -3256,6 +3351,14 @@
   });
 
   window.addEventListener('pointerup', (e) => {
+    // ★ 练习模式：结束右键拖球
+    if (ballDrag && e.pointerId === ballDrag.id) {
+      try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      ballDrag = null;
+      canvas.style.cursor = 'crosshair';
+      beep(560, 0.05, 0.06, 'sine');
+      return;
+    }
     endCamDrag(e);
     if (fpLeftDrag && e.pointerId === fpLeftDrag.id) {
       const moved = fpLeftDrag.moved;
@@ -3303,6 +3406,12 @@
   });
 
   window.addEventListener('pointercancel', (e) => {
+    if (ballDrag && e.pointerId === ballDrag.id) {
+      try { canvas.releasePointerCapture(e.pointerId); } catch (err) {}
+      ballDrag = null;
+      canvas.style.cursor = 'crosshair';
+      return;
+    }
     endCamDrag(e);
     fpLeftDrag = null;
     if (cam3.on && e.pointerType === 'touch') {
@@ -3399,9 +3508,9 @@
       p.cx - p.rad * 0.25, p.cy - p.rad * 0.25, 10,
       p.cx, p.cy, p.rad * 1.2
     );
-    felt.addColorStop(0, '#1f9452');
-    felt.addColorStop(0.6, '#177c43');
-    felt.addColorStop(1, '#0d6636');
+    felt.addColorStop(0, '#09ab77');
+    felt.addColorStop(0.6, '#00a371');
+    felt.addColorStop(1, '#008f62');
     ctx.fillStyle = felt;
     ctx.fill();
     ctx.save();
@@ -3424,48 +3533,113 @@
     for (const pkt of table.pockets) drawPocket(pkt);
   }
 
+  // 程序化框面纹理（参考图：近黑哑光宽框，细微颗粒 + 低对比斑驳拉丝），缓存离屏画布
+  let woodCache = null;
+  function getWoodTexture(w, h) {
+    const sc = 2;
+    if (woodCache && woodCache.w === w && woodCache.h === h) return woodCache.el;
+    const c = document.createElement('canvas');
+    c.width = Math.max(2, Math.round(w * sc));
+    c.height = Math.max(2, Math.round(h * sc));
+    const g = c.getContext('2d');
+    g.scale(sc, sc);
+    // 底色：深灰黑对角微渐变（实测参考图框面 #252527 ~ #34353A）
+    const bg = g.createLinearGradient(0, 0, w, h);
+    bg.addColorStop(0, '#2b2c2f');
+    bg.addColorStop(0.32, '#212225');
+    bg.addColorStop(0.68, '#161719');
+    bg.addColorStop(1, '#26272a');
+    g.fillStyle = bg;
+    g.fillRect(0, 0, w, h);
+    // 可复现伪随机
+    let seed = 20241215;
+    const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+    // 细颗粒噪声，避免大面积死黑发平
+    const img = g.getImageData(0, 0, c.width, c.height);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const n = (rnd() - 0.5) * 15;
+      d[i] += n; d[i + 1] += n; d[i + 2] += n + 1;
+    }
+    g.putImageData(img, 0, 0);
+    // 柔和斑驳云纹
+    for (let i = 0; i < 24; i++) {
+      const x = rnd() * w, y = rnd() * h, r = 34 + rnd() * 96;
+      const cloud = g.createRadialGradient(x, y, 2, x, y, r);
+      if (rnd() < 0.5) cloud.addColorStop(0, 'rgba(255,255,255,0.030)');
+      else cloud.addColorStop(0, 'rgba(0,0,0,0.11)');
+      cloud.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = cloud;
+      g.fillRect(x - r, y - r, r * 2, r * 2);
+    }
+    // 细微拉丝短纹（横纵均有，适配四条框边）
+    g.lineCap = 'round';
+    for (let i = 0; i < 150; i++) {
+      const x = rnd() * w, y = rnd() * h;
+      const horizontal = rnd() < 0.68;
+      const len = 10 + rnd() * 48;
+      g.beginPath();
+      if (horizontal) {
+        g.moveTo(x, y);
+        g.lineTo(x + len, y + (rnd() - 0.5) * 1.6);
+      } else {
+        g.moveTo(x, y);
+        g.lineTo(x + (rnd() - 0.5) * 1.6, y + len);
+      }
+      g.strokeStyle = rnd() < 0.5
+        ? `rgba(255,255,255,${0.012 + rnd() * 0.026})`
+        : `rgba(0,0,0,${0.04 + rnd() * 0.08})`;
+      g.lineWidth = 0.6 + rnd() * 1.1;
+      g.stroke();
+    }
+    woodCache = { el: c, w, h };
+    return c;
+  }
+
   function drawRectTable() {
     const fw = 35;
+    // 绿区（含向外画的库边带）的外沿才是木框内沿
     const outerRect = {
-      x: TABLE.left - fw, y: TABLE.top - fw,
-      w: TW + fw * 2, h: TH + fw * 2
+      x: TABLE.left - CUSH_W - fw, y: TABLE.top - CUSH_W - fw,
+      w: TW + (CUSH_W + fw) * 2, h: TH + (CUSH_W + fw) * 2
     };
+    // 近黑哑光宽外框（参考图：深色框面 + 圆角外缘）
     ctx.save();
     ctx.beginPath();
-    ctx.roundRect(outerRect.x, outerRect.y, outerRect.w, outerRect.h, 18);
-    const woodGrad = ctx.createLinearGradient(outerRect.x, outerRect.y, outerRect.x, outerRect.y + outerRect.h);
-    woodGrad.addColorStop(0, '#1a1a1a');
-    woodGrad.addColorStop(0.5, '#0a0a0a');
-    woodGrad.addColorStop(1, '#1a1a1a');
-    ctx.fillStyle = woodGrad;
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
-    ctx.lineWidth = 1.5;
+    ctx.roundRect(outerRect.x, outerRect.y, outerRect.w, outerRect.h, 20);
+    ctx.clip();
+    ctx.drawImage(getWoodTexture(outerRect.w, outerRect.h), outerRect.x, outerRect.y, outerRect.w, outerRect.h);
+    ctx.restore();
+    // 外框外缘冷色受光细边 + 库边接缝压暗
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(outerRect.x, outerRect.y, outerRect.w, outerRect.h, 20);
+    ctx.strokeStyle = 'rgba(255,255,255,0.17)';
+    ctx.lineWidth = 1.6;
     ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.55)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(TABLE.left - CUSH_W - 1, TABLE.top - CUSH_W - 1, TW + CUSH_W * 2 + 2, TH + CUSH_W * 2 + 2);
     ctx.restore();
 
     for (const r of table.rects) {
       const felt = ctx.createRadialGradient(
         r.x + r.w / 2, r.y + r.h / 2, 10,
-        r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.8
+        r.x + r.w / 2, r.y + r.h / 2, Math.max(r.w, r.h) * 0.85
       );
-      felt.addColorStop(0, '#1f9e57');
-      felt.addColorStop(0.7, '#198b49');
-      felt.addColorStop(1, '#116e38');
+      felt.addColorStop(0, '#09ab77');
+      felt.addColorStop(0.55, '#00a371');
+      felt.addColorStop(1, '#009365');
       ctx.save();
-      // 真实球台的台布在袋口是裁开的：先把袋口的洞从台呢里挖掉
+      // 真实球台的台布在袋口是裁开的：按圆形袋口轮廓把洞从台呢里挖掉
       ctx.beginPath();
       ctx.rect(r.x, r.y, r.w, r.h);
       for (const pk of table.pockets) {
-        const cfg = pocketCfg(pk);
-        if (pk.type === 'mid') {
-          ctx.moveTo(pk.x + cfg.captureX + 2.2, pk.y);
-          ctx.ellipse(pk.x, pk.y, cfg.captureX + 2.2, cfg.captureY + 2.2, 0, 0, Math.PI * 2);
-        } else {
-          const rr = Math.max(cfg.captureR + 2, cfg.cutR - 1);
-          ctx.moveTo(pk.x + rr, pk.y);
-          ctx.arc(pk.x, pk.y, rr, 0, Math.PI * 2);
-        }
+        const pts = pocketShape(pk, pocketCfg(pk), 0);
+        if (!pts.length) continue;
+        ctx.moveTo(pts[0].x, pts[0].y);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+        ctx.closePath();
       }
       ctx.clip('evenodd');
       ctx.fillStyle = felt;
@@ -3483,27 +3657,28 @@
     const diag = Math.hypot(b.right - b.left, b.bottom - b.top);
     const vig = ctx.createRadialGradient(cx, cy, diag * 0.25, cx, cy, diag * 0.7);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.35)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.05)');
     ctx.fillStyle = vig;
     ctx.fillRect(b.left, b.top, b.right - b.left, b.bottom - b.top);
     ctx.restore();
 
     for (const w of table.walls) drawCushion(w);
+    drawDiamonds();
     for (const p of table.pockets) drawPocket(p);
 
     ctx.save();
+    ctx.lineWidth = 2;
     if (mode === 'snooker') {
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-      ctx.lineWidth = 2;
+      // 开球线 + D 区（参考图：清晰白色标线）
+      ctx.strokeStyle = 'rgba(255,255,255,0.52)';
       ctx.beginPath();
       ctx.moveTo(BALK_X, TABLE.top);
       ctx.lineTo(BALK_X, TABLE.bottom);
       ctx.stroke();
       ctx.beginPath();
       ctx.arc(BALK_X, CY, D_RADIUS, Math.PI / 2, Math.PI * 1.5);
-      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.20)';
+      ctx.fillStyle = 'rgba(255,255,255,0.66)';
       const spots = [
         [BALK_X, CY - D_RADIUS], [BALK_X, CY], [BALK_X, CY + D_RADIUS],
         [SPOT.centerX, CY], [SPOT.pinkX, CY], [SPOT.blackX, CY]
@@ -3515,21 +3690,29 @@
       }
     } else if (mode === 'eight' || mode === 'nine') {
       const footX = TABLE.left + TW * 0.75;
-      ctx.strokeStyle = 'rgba(255,255,255,0.09)';
-      ctx.lineWidth = 2;
+      // 开球线横贯台面
+      ctx.strokeStyle = 'rgba(255,255,255,0.62)';
       ctx.beginPath();
       ctx.moveTo(HEAD_X, TABLE.top);
       ctx.lineTo(HEAD_X, TABLE.bottom);
       ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.14)';
-      ctx.beginPath(); ctx.arc(HEAD_X, CY, 3, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.arc(footX, CY, 3, 0, Math.PI * 2); ctx.fill();
+      // D 形开球区：游戏开球侧在球台左端（母球/厨房均在 HEAD_X 左侧），
+      // 故半圆凸向左；若日后把开球区镜像到右端，这里改为 -π/2 ~ π/2。
+      const dR = TH * 0.215;
+      ctx.beginPath();
+      ctx.arc(HEAD_X, CY, dR, Math.PI / 2, Math.PI * 1.5);
+      ctx.stroke();
+      // 开球线中点（D 圆心）明显白点 + 远端置球点
+      ctx.fillStyle = 'rgba(255,255,255,0.92)';
+      ctx.beginPath(); ctx.arc(HEAD_X, CY, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,0.38)';
+      ctx.beginPath(); ctx.arc(footX, CY, 2.6, 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
   }
 
   function drawCushion(w) {
-    const CUSH = 22;
+    const CUSH = CUSH_W;
     const dx = w.x2 - w.x1, dy = w.y2 - w.y1;
     const len = Math.hypot(dx, dy);
     if (len < 1) return;
@@ -3561,95 +3744,125 @@
       ctx.quadraticCurveTo(mx - ox * CUSH * 0.2, my - oy * CUSH * 0.2, n1x, n1y);
     } else ctx.lineTo(n1x, n1y);
     ctx.closePath();
+    // 参考图剖面：紧贴台呢是一圈较窄的绿色胶边（鼻），约 0.34 处压暗收边，
+    // 其外是近黑色库边木面，与黑色外框连成一体。
     const g = ctx.createLinearGradient(w.x1, w.y1, w.x1 - nx * CUSH, w.y1 - ny * CUSH);
-    g.addColorStop(0, '#0f5c30');
-    g.addColorStop(0.15, '#0a4524');
-    g.addColorStop(0.8, '#042211');
-    g.addColorStop(1, '#02140a');
+    g.addColorStop(0.00, '#0cbb85');
+    g.addColorStop(0.08, '#07a874');
+    g.addColorStop(0.24, '#049165');
+    g.addColorStop(0.38, '#077a55');
+    g.addColorStop(0.45, '#0a5c40');
+    g.addColorStop(0.50, '#0c0d10');
+    g.addColorStop(0.58, '#28292e');
+    g.addColorStop(0.78, '#1d1e22');
+    g.addColorStop(1.00, '#141518');
     ctx.fillStyle = g;
     ctx.fill();
+    // 胶边内缘受光亮线（鼻线），增强抬起的立体感
     ctx.beginPath();
     ctx.moveTo(n1x, n1y);
     ctx.lineTo(n2x, n2y);
-    ctx.strokeStyle = 'rgba(150,255,200,0.25)';
-    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = 'rgba(150,255,214,0.22)';
+    ctx.lineWidth = 1.3;
     ctx.stroke();
   }
 
-  // 袋口：参照真实球台——黑色深洞 + 一圈深色胶木/皮革内衬，
-  // 内衬整体向台外偏一点，靠库的一侧更宽，袋口朝台内收口
+  // 库边白色菱形瞄准点（参考图：长库每段 3 颗、短库 3 颗，嵌在黑色框面中央）
+  function drawDiamonds() {
+    if (!table || table.isPolygon) return;
+    const L = TABLE.left, Rr = TABLE.right, T = TABLE.top, B = TABLE.bottom;
+    const MX = L + TW / 2;
+    // [x1,y1,x2,y2, 指向台内的法线 nx,ny]；长库以中袋为界分两段
+    const segs = [
+      [L, T, MX, T, 0, 1], [MX, T, Rr, T, 0, 1],
+      [L, B, MX, B, 0, -1], [MX, B, Rr, B, 0, -1],
+      [L, T, L, B, 1, 0], [Rr, T, Rr, B, -1, 0]
+    ];
+    const ds = Math.max(0.72, pocketScale);
+    const off = CUSH_W + 10;                // 黑色框面中央（绿胶边外的黑 rail + 外框）
+    const a = 3.1 * ds, b = 4.3 * ds;      // 菱形沿库 / 沿框宽方向的半对角线
+    ctx.save();
+    for (const s of segs) {
+      const [x1, y1, x2, y2, nx, ny] = s;
+      const dx = x2 - x1, dy = y2 - y1;
+      const len = Math.hypot(dx, dy) || 1;
+      const ux = dx / len, uy = dy / len;
+      const ex = -nx, ey = -ny;            // 朝外法线
+      for (const t of [0.25, 0.5, 0.75]) {
+        const cx = x1 + dx * t + ex * off;
+        const cy = y1 + dy * t + ey * off;
+        const diamond = (aa, bb) => {
+          ctx.beginPath();
+          ctx.moveTo(cx + ux * aa, cy + uy * aa);
+          ctx.lineTo(cx + ex * bb, cy + ey * bb);
+          ctx.lineTo(cx - ux * aa, cy - uy * aa);
+          ctx.lineTo(cx - ex * bb, cy - ey * bb);
+          ctx.closePath();
+        };
+        diamond(a + 1.2, b + 1.2);
+        ctx.fillStyle = 'rgba(0,0,0,0.5)';
+        ctx.fill();
+        diamond(a, b);
+        ctx.fillStyle = 'rgba(244,247,250,0.96)';
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  // 袋口：参考图样式——近纯黑圆洞，外圈一圈很窄的暗灰袋口座，
+  //   与深色框面融为一体；不使用金属铜环。
   function drawPocket(p, noShadow) {
     const cfg = pocketCfg(p);
-    const isMid = p.type === 'mid';
     const px = p.x, py = p.y;
-    // 洞口尺寸不能小于落袋判定圈，否则球会在洞口外“凭空消失”
-    const holeRX = isMid ? cfg.captureX : Math.max(cfg.captureR + 0.5, cfg.innerR - 1);
-    const holeRY = isMid ? cfg.captureY : holeRX;
-    // 内衬中心向台外偏移（角袋沿对角线、中袋朝库后）
-    const bcx = (table.bounds.left + table.bounds.right) / 2;
-    const bcy = (table.bounds.top + table.bounds.bottom) / 2;
-    let ox = px - bcx, oy = py - bcy;
-    const ol = Math.hypot(ox, oy) || 1;
-    ox /= ol; oy /= ol;
-    const off = (isMid ? 3.0 : (p.type === 'polygonCorner' ? 1.2 : 2.6));
-    const rimCX = px + ox * off, rimCY = py + oy * off;
-    const rimRX = holeRX + (isMid ? 5.0 : (p.type === 'polygonCorner' ? 4.6 : 6.4));
-    const rimRY = holeRY + (isMid ? 6.2 : (p.type === 'polygonCorner' ? 4.6 : 6.4));
+    const R0 = cfg.innerR;
+    const seatW = Math.max(4, R0 * 0.22);         // 暗灰袋口座（包皮）宽度
+    const hole = pocketShape(p, cfg, 0);          // 洞口：完整圆
+    const seat = pocketShape(p, cfg, seatW);      // 袋口座外缘
+    const path = pts => {
+      if (!pts.length) return;
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.closePath();
+    };
 
     // 1. 台呢上的落影，让袋口看起来是“陷下去”的
     if (!noShadow) {
+      const sh = pocketShape(p, cfg, seatW * 2.2);
       ctx.beginPath();
-      ctx.ellipse(rimCX, rimCY, rimRX * 1.30, rimRY * 1.30, 0, 0, Math.PI * 2);
-      const dimple = ctx.createRadialGradient(rimCX, rimCY, rimRX * 0.9, rimCX, rimCY, rimRX * 1.30);
-      dimple.addColorStop(0, 'rgba(0,0,0,0.26)');
-      dimple.addColorStop(0.5, 'rgba(0,0,0,0.09)');
+      path(sh);
+      const dimple = ctx.createRadialGradient(px, py, R0 * 0.8, px, py, R0 + seatW * 2.4);
+      dimple.addColorStop(0, 'rgba(0,0,0,0.34)');
+      dimple.addColorStop(0.55, 'rgba(0,0,0,0.12)');
       dimple.addColorStop(1, 'rgba(0,0,0,0)');
       ctx.fillStyle = dimple;
       ctx.fill();
     }
 
-    // 2. 洞口：黑色深洞
+    // 2. 暗灰袋口座：窄环，外缘与黑框同色系，朝台内一侧像包住台呢的袋口皮
     ctx.beginPath();
-    ctx.ellipse(px, py, holeRX, holeRY, 0, 0, Math.PI * 2);
-    const holeGrad = ctx.createRadialGradient(
-      px - holeRX * 0.16, py - holeRY * 0.24, holeRX * 0.04,
-      px, py + holeRY * 0.1, holeRX * 1.12
-    );
+    path(seat);
+    path(hole);
+    const seatGrad = ctx.createRadialGradient(px, py, R0, px, py, R0 + seatW);
+    seatGrad.addColorStop(0, '#040406');
+    seatGrad.addColorStop(0.6, '#141519');
+    seatGrad.addColorStop(1, '#222328');
+    ctx.fillStyle = seatGrad;
+    ctx.fill('evenodd');
+
+    // 3. 洞口：洞底纯黑，仅最外圈洞壁有一丝冷灰反光，形成凹陷深度
+    ctx.beginPath();
+    path(hole);
+    const holeGrad = ctx.createRadialGradient(px, py, R0 * 0.08, px, py, R0);
     holeGrad.addColorStop(0, '#000000');
-    holeGrad.addColorStop(0.6, '#000000');
-    holeGrad.addColorStop(1, '#0b0c0e');
+    holeGrad.addColorStop(0.68, '#020203');
+    holeGrad.addColorStop(0.9, '#0a0a0e');
+    holeGrad.addColorStop(1, '#18191e');
     ctx.fillStyle = holeGrad;
     ctx.fill();
 
-    // 3. 内衬环：最后画，用 evenodd 留出洞口，整圈都在
     ctx.beginPath();
-    ctx.ellipse(rimCX, rimCY, rimRX, rimRY, 0, 0, Math.PI * 2);
-    ctx.moveTo(px + holeRX, py);
-    ctx.ellipse(px, py, holeRX, holeRY, 0, 0, Math.PI * 2);
-    const rimGrad = ctx.createRadialGradient(
-      rimCX - rimRX * 0.34, rimCY - rimRY * 0.38, rimRX * 0.1,
-      rimCX, rimCY, rimRX * 1.02
-    );
-    rimGrad.addColorStop(0, '#454a51');
-    rimGrad.addColorStop(0.32, '#2b2f35');
-    rimGrad.addColorStop(0.66, '#191c20');
-    rimGrad.addColorStop(1, '#0f1113');
-    ctx.fillStyle = rimGrad;
-    ctx.fill('evenodd');
-
-    // 4. 内衬轮廓与受光
-    ctx.beginPath();
-    ctx.ellipse(rimCX, rimCY, rimRX - 0.5, rimRY - 0.5, 0, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(205,215,230,0.14)';
-    ctx.lineWidth = 1.1;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(px, py, holeRX + 0.6, holeRY + 0.6, 0, Math.PI * 1.03, Math.PI * 1.97);
-    ctx.strokeStyle = 'rgba(190,205,220,0.16)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(px, py, holeRX + 0.6, holeRY + 0.6, 0, Math.PI * 0.03, Math.PI * 0.97);
+    path(hole);
     ctx.strokeStyle = 'rgba(0,0,0,0.55)';
     ctx.lineWidth = 1.4;
     ctx.stroke();
@@ -3860,7 +4073,21 @@
         } else drawBall(b);
       }
     }
+    if (ballDrag && !ballDrag.b.potted) drawDragHighlight(ballDrag.b);
     if (placingCue) drawPlacementRing();
+  }
+
+  // ★ 练习模式：被右键拖动的球画一圈高亮描边
+  function drawDragHighlight(b) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, R + 4, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(120,255,170,0.9)';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
   }
 
   // ★★★ 取当前行动方应当击打的球（不再画黄圈）
@@ -4385,12 +4612,15 @@
       }
     }
 
-    // ★ 练习模式（AI 关闭）：任意球都可击打
+    // ★ 练习模式（AI 关闭）：任意球都可击打 / 右键拖动摆位
     if (aiLevel === 0) {
       ctx.fillStyle = '#9fe8b8';
       ctx.font = `bold ${Math.round(13 * K)}px system-ui, sans-serif`;
       const py = hy + (mode === 'polygon' ? 68 : 46) * K;
       ctx.fillText('练习模式 · 任意球', hx, py);
+      ctx.fillStyle = 'rgba(159,232,184,0.72)';
+      ctx.font = `${Math.round(11 * K)}px system-ui, sans-serif`;
+      ctx.fillText('右键按住任意球可拖动摆位', hx, py + 15 * K);
     }
 
     if (aiLevel > 0) {
@@ -4932,9 +5162,10 @@
   }
 
   function drawPockets3D() {
+    const b3 = (table && table.bounds) || TABLE;
+    const bcx3 = (b3.left + b3.right) / 2, bcy3 = (b3.top + b3.bottom) / 2;
     for (const p of table.pockets) {
       const cfg = pocketCfg(p);
-      const isMid = p.type === 'mid';
       const hq = projectPoint(p.x, p.y, 2);
       if (!hq) continue;
       // 第一人称下贴近相机的袋口会投影成巨大的黑块，直接剔除
@@ -4942,17 +5173,38 @@
         const cp = toCamPoint(p.x, p.y, 1.4);
         if (cp.z < 130 || hq.s * cfg.outerR > 95) continue;
       }
-      const outer = circlePts(p.x, p.y, cfg.outerR, 24);
-      const rim = circlePts(p.x, p.y, cfg.outerR * 0.82, 24);
-      const hole = circlePts(p.x, p.y, Math.max(5, cfg.innerR * (isMid ? 0.95 : 1.05)), 20);
-      fillPoly3D(outer, 1.4, '#07090c');
-      fillPoly3D(rim, 1.6, '#1d2126');
-      const hg = ctx.createRadialGradient(hq.x - 2, hq.y - 2, 1, hq.x, hq.y, Math.max(5, cfg.innerR * hq.s));
-      hg.addColorStop(0, '#000000');
-      hg.addColorStop(0.7, '#000000');
-      hg.addColorStop(1, '#171a1f');
+      // 与 2D 一致的圆形铜圈袋口：只在木框（台外）一侧露出铜环
+      const ringW = Math.max(9, cfg.innerR * 0.62);
+      const outer = pocketShape(p, cfg, ringW + 2.2);
+      const rim = pocketShape(p, cfg, ringW);
+      const hole = pocketShape(p, cfg, 0);
+
+      // 屏幕空间按"指向球台中心"的缺口扇形裁剪，与 2D 的 C 形开口一致
+      const ctr = projectPoint(bcx3, bcy3, 2);
+      const gapAng = ctr ? Math.atan2(ctr.y - hq.y, ctr.x - hq.x) : 0;
+      const gapHalf = p.type === 'mid' ? Math.PI * 0.5 : Math.PI * 0.13;
+      const gr = (cfg.innerR + ringW + 16) * hq.s * 1.3;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(hq.x - gr, hq.y - gr, gr * 2, gr * 2);
+      ctx.moveTo(hq.x, hq.y);
+      ctx.arc(hq.x, hq.y, gr, gapAng - gapHalf, gapAng + gapHalf);
+      ctx.closePath();
+      ctx.clip('evenodd');
+
+      fillPoly3D(outer, 1.4, '#a67706');
+      strokePoly3D(outer, 1.4, 'rgba(255,240,150,0.28)', 1.2, true);
+      fillPoly3D(rim, 1.6, '#ffea3a');
+      ctx.restore();
+
+      // 深棕色内壁洞口：完整圆面，不随缺口裁掉（与 2D 一致）
+      const hr = Math.max(5, cfg.innerR * hq.s);
+      const hg = ctx.createRadialGradient(hq.x - hr * 0.34, hq.y - hr * 0.34, hr * 0.05, hq.x, hq.y, hr * 1.04);
+      hg.addColorStop(0, '#0a0400');
+      hg.addColorStop(0.45, '#150900');
+      hg.addColorStop(0.75, '#2a1807');
+      hg.addColorStop(1, '#40270d');
       fillPoly3D(hole, 1.8, hg);
-      strokePoly3D(outer, 1.4, 'rgba(255,255,255,0.06)', 1.2, true);
     }
   }
 
@@ -5023,6 +5275,15 @@
       ctx.scale(q.s, q.s);
       ctx.translate(-b.x, -b.y);
       drawBall(b, false);
+      if (ballDrag && b === ballDrag.b) {
+        ctx.beginPath();
+        ctx.arc(0, 0, R + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(120,255,170,0.9)';
+        ctx.lineWidth = 2 / q.s;
+        ctx.setLineDash([5 / q.s, 4 / q.s]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
       ctx.restore();
     }
   }
@@ -5877,7 +6138,9 @@
   newGame();
   showHint(isTouchMode()
     ? (placingCue ? '拖动放置母球 · 松开确认' : '按住右侧力量条蓄力循环 · 松手击球')
-    : (placingCue ? '点击台面放置母球' : '按住球台 或 右侧力量条蓄力循环 · 松手击球'), 5200);
+    : (placingCue ? '点击台面放置母球'
+       : (aiLevel === 0 ? '按住球台蓄力击球 · 右键按住任意球可拖动摆位'
+                        : '按住球台 或 右侧力量条蓄力循环 · 松手击球')), 5200);
   requestAnimationFrame(loop);
 
 })();
