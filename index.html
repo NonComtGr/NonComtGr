@@ -272,7 +272,7 @@
   /* ===================== 游戏 / 工具 卡片 ===================== */
   .games-grid{
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(258px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
     gap: 20px;
   }
   .games-grid > .reveal{ display: flex; }
@@ -306,8 +306,7 @@
   }
   .card:hover::after{ opacity: 1; }
   .card-link{
-    display: flex;
-    flex-direction: column;
+    display: block;
     height: 100%;
     text-decoration: none;
     color: inherit;
@@ -317,38 +316,23 @@
     outline-offset: 3px;
     border-radius: var(--radius);
   }
-  .thumb{
+  /* 卡片只展示游戏开始界面截图 */
+  .shot{
     position: relative;
-    height: 118px;
-    display: grid;
-    place-items: center;
+    aspect-ratio: 16 / 9;
     overflow: hidden;
-    background: linear-gradient(135deg, var(--g1), var(--g2));
+    background: #10101c;
   }
-  .thumb::before{
-    content:"";
-    position: absolute; inset: -20%;
-    background: repeating-linear-gradient(
-      45deg,
-      rgba(255,255,255,.10) 0 2px,
-      transparent 2px 9px
-    );
-    opacity: .55;
-  }
-  .thumb::after{
-    content:"";
-    position: absolute; inset: 0;
-    background: radial-gradient(circle at 50% 120%, rgba(0,0,0,.45), transparent 62%);
-  }
-  .thumb .emoji{
-    position: relative;
-    z-index: 1;
-    font-size: 44px;
-    line-height: 1;
-    filter: drop-shadow(0 8px 18px rgba(0,0,0,.45));
+  .shot img{
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
     transition: transform .45s cubic-bezier(.2,.8,.3,1.2);
   }
-  .card:hover .thumb .emoji{ transform: scale(1.16) rotate(-7deg); }
+  .card:hover .shot img{ transform: scale(1.06); }
   .play-badge{
     position: absolute;
     top: 12px; right: 12px;
@@ -369,59 +353,6 @@
   .card:hover .play-badge{
     opacity: 1;
     transform: scale(1) translateY(0);
-  }
-  .card-body{
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    flex: 1;
-    padding: 16px 18px 18px;
-  }
-  .card-body h3{
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    margin: 0;
-    font-size: 16px;
-    font-weight: 700;
-    letter-spacing: .2px;
-  }
-  .badge{
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .5px;
-    padding: 2px 8px;
-    border-radius: 999px;
-    color: var(--c2);
-    background: rgba(0,212,255,.12);
-    border: 1px solid rgba(0,212,255,.28);
-  }
-  /* 工具卡片角标用另一套配色，便于区分 */
-  .badge-tool{
-    color: #b6a6ff;
-    background: rgba(124,92,255,.16);
-    border-color: rgba(124,92,255,.36);
-  }
-  .card-body p{
-    margin: 0;
-    font-size: 13.2px;
-    line-height: 1.6;
-    color: var(--muted);
-  }
-  .tags{
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: auto;
-    padding-top: 10px;
-  }
-  .tags span{
-    font-size: 11.5px;
-    color: #a9a9c6;
-    padding: 3px 9px;
-    border-radius: 7px;
-    background: rgba(255,255,255,.05);
-    border: 1px solid rgba(255,255,255,.07);
   }
   /* ===================== 关于 ===================== */
   .about-grid{
@@ -665,97 +596,24 @@
      1. 数据 —— 增删游戏 / 工具只改这里
      ========================================================= */
   const games = [
-    {
-  title: '防御阵型',
-  badge: '益智',
-  emoji: '⚡',
-  desc: '致敬经典《防御阵型》的迷宫塔防：15 种防御塔 × 18 种敌人，20 级进阶难度、Roguelike 词条与无尽模式层层挑战，用更少的塔守住核心。',
-  tags: ['maze', '塔防', 'roguelike', '策略'],
-  href: 'games/防御阵型.html',
-  g1: '#22c55e', g2: '#0ea5e9'
-},
-    
-    {
-  title: '无尽魔塔',
-  badge: '益智',
-  emoji: '🗼',
-  desc: '经典魔塔爬塔玩法：200 层主线 + 无尽深渊，200 种怪物 × 50 种怪物属性，50 张勇士增强卡与 100 件装备三件同名合成升级，配自动寻路、自动拾取与零伤清扫，越爬越硬核。',
-  tags: ['魔塔', 'roguelike', '策略'],
-  href: 'games/魔塔.html',
-  g1: '#22c55e', g2: '#0ea5e9'
-},
-    
-    {
-  title: '台球大师',
-  badge: '体育',
-  emoji: '🎱',
-  desc: '物理真实的台球对战：8 球 / 9 球 / 斯诺克 / 55 球 / 正多边形五种玩法，击球点可打高低杆与侧旋，分离线实时预测走位，AI 五档难度从新手到大师，摩擦力也能随手调。',
-  tags: ['台球', '体育', '物理', '休闲'],
-  href: 'games/台球.html',
-  g1: '#22c55e', g2: '#0ea5e9'
-},
-    {
-  title: '深渊回响',
-  badge: '动作',
-  emoji: '🌌',
-  desc: '限时 5 分钟的深渊割草：100 关关卡，50 种主动技能（满级进化）与 50 种永久属性可无限叠加，装备三合一自动合成附带随机词缀。已通关关卡支持 AI 托管自动刷装备，另有无尽模式无限挑战。',
-  tags: ['肉鸽', '割草', '生存', '自动战斗'],
-  href: 'games/深渊回响.html',
-  g1: '#f59e0b', g2: '#ef4444'
-},
-    {
-  title: '迷雾战场',
-  badge: '射击',
-  emoji: '🎯',
-  desc: '2D 大逃杀：10～100 人同场，6 张主题地图随机生成，4 类武器 + 护甲/头盔/背包三级成长，5 阶段毒圈收缩、吉普车冲撞、视野迷雾与小地图，支持房间码在线 P2P 联机与 1～5 级 AI 对战，附战绩统计。',
-  tags: ['生存', '射击', '大逃杀', '联机'],
-  href: 'games/迷雾战场.html',
-  g1: '#f59e0b', g2: '#ef4444'
-},
-    {
-  title: '杀戮尖塔',
-  badge: '卡牌',
-  emoji: '🗼',
-  desc: '卡牌构筑肉鸽：杀戮尖塔 1+2 合并复刻，12 名可选角色（4 名一代 + 3 名二代 + 5 名自制），4 层随机尖塔路线，遗物 / 药水 / 商店 / 事件 / 宝箱 / 篝火全体系，充能球·姿态·辉星·末日处决·瞄准箭矢·旋律·狡诈等独立机制，附卡牌图鉴、战绩统计、全屏战斗动画与手机横屏适配。',
-  tags: ['卡牌构筑', 'Roguelike', '肉鸽', '单机'],
-  href: 'games/杀戮尖塔.html',
-  g1: '#f59e0b', g2: '#ef4444'
-},
-    {
-  title: '弹珠打砖块',
-  badge: '街机',
-  emoji: '🔮',
-  desc: '单关左右对称随机打砖块：砖块 8～300 块、最高 30 行，7 种砖块（轻/厚/重/子母/兵工厂/斥力/钢砖）与 11 种道具的出现比例全部可调并可一键随机；重力倒转、磁力横板、爆破、激光、缓速、裂变、底线护盾可叠加生效，支持无限弹珠、弹珠弹性加速、屏幕震动开关与手绘地图编辑器。',
-  tags: ['休闲', '弹珠', '打砖块', '单机'],
-  href: 'games/弹珠.html',
-  g1: '#22d3ee', g2: '#6366f1'
-}
+    { title: '防御阵型',   href: 'games/防御阵型.html',   shot: 'assets/shots/fangyu.jpg' },
+    { title: '无尽魔塔',   href: 'games/魔塔.html',       shot: 'assets/shots/mota.jpg' },
+    { title: '台球大师',   href: 'games/台球.html',       shot: 'assets/shots/taiqiu.jpg' },
+    { title: '深渊回响',   href: 'games/深渊回响.html',   shot: 'assets/shots/shenyuan.jpg' },
+    { title: '迷雾战场',   href: 'games/迷雾战场.html',   shot: 'assets/shots/miwu.jpg' },
+    { title: '杀戮尖塔',   href: 'games/杀戮尖塔.html',   shot: 'assets/shots/shalu.jpg' },
+    { title: '弹珠打砖块', href: 'games/弹珠.html',       shot: 'assets/shots/tanzhu.jpg' }
   ];
 
-  /* ---------- 工具数据（结构同 games，多一个可选 action 角标） ---------- */
+  /* ---------- 工具数据（结构同 games） ---------- */
   const tools = [
-    {
-  title: '防御阵型地图编辑器',
-  badge: '益智',
-  emoji: '🗺️',
-  desc: '可扩展塔防地图编辑器（默认 21×13，最大 50×30）：8 种图块 + 6 种绘制模式（笔刷 / 直线 / 矩形 / 实心矩形 / 填充 / 区域平移），支持 DFS 迷宫、融合、随机曲折三种一键生成，自动打通孤立区、修正死路与割裂点，实时生成可直接粘贴的关卡 JS 代码，附撤销与复制。',
-  tags: ['maze', '塔防', '编辑器', '工具'],
-  href: 'games/防御阵型地图编辑器.html',
-  g1: '#ff2e88', g2: '#7c5cff'
-},
-    {
-  title: '魔塔地图编辑器',
-  badge: '益智',
-  emoji: '🗺️',
-  desc: '13×13 魔塔关卡设计器：内置 200 种怪物（125 普通 / 50 精英 / 25 BOSS）、100 件可合成装备、10 种物品与门，支持拖拽绘制、程序化迷宫生成、怪物区间控制与智能修正（最短路径强制弱怪、死胡同必放物品），实时生成可直接粘贴的 HAND_FLOORS 代码。',
-  tags: ['魔塔', '编辑器', '关卡设计', '工具'],
-  href: 'games/魔塔地图编辑器.html',
-  g1: '#ff2e88', g2: '#7c5cff'
-}
+    { title: '防御阵型地图编辑器', href: 'games/防御阵型地图编辑器.html', shot: 'assets/shots/fangyu-editor.jpg' },
+    { title: '魔塔地图编辑器',     href: 'games/魔塔地图编辑器.html',     shot: 'assets/shots/mota-editor.jpg' }
   ];
 
   /* =========================================================
      2. 渲染卡片（游戏 / 工具 共用同一套结构）
+     卡片只显示该游戏 / 工具开始界面的截图，标题仅用于悬停提示与无障碍读屏
      ========================================================= */
   function renderCards(list, container) {
     if (!container || !list || !list.length) return;
@@ -769,24 +627,11 @@
       card.className = 'card';
       card.setAttribute('data-tilt', '');
 
-      const badgeClass = g.badgeClass || 'badge';
-      const badgeHtml = g.badge
-        ? ' <span class="' + badgeClass + '">' + g.badge + '</span>'
-        : '';
-      const action = g.action || '▶';
-
       card.innerHTML =
-        '<a class="card-link" href="' + g.href + '" aria-label="打开 ' + g.title + '">' +
-          '<div class="thumb" style="--g1:' + g.g1 + ';--g2:' + g.g2 + '">' +
-            '<span class="emoji" aria-hidden="true">' + g.emoji + '</span>' +
-            '<span class="play-badge" aria-hidden="true">' + action + '</span>' +
-          '</div>' +
-          '<div class="card-body">' +
-            '<h3>' + g.title + badgeHtml + '</h3>' +
-            '<p>' + g.desc + '</p>' +
-            '<div class="tags">' +
-              g.tags.map(function (t) { return '<span>' + t + '</span>'; }).join('') +
-            '</div>' +
+        '<a class="card-link" href="' + g.href + '" aria-label="打开 ' + g.title + '" title="' + g.title + '">' +
+          '<div class="shot">' +
+            '<img src="' + g.shot + '" alt="' + g.title + ' 开始界面" loading="lazy" draggable="false">' +
+            '<span class="play-badge" aria-hidden="true">▶</span>' +
           '</div>' +
         '</a>';
 
@@ -797,13 +642,8 @@
     container.appendChild(frag);
   }
 
-  // 给工具统一加一个标记，让角标配色和游戏区分开
-  const toolsForRender = tools.map(function (t) {
-    return Object.assign({ badgeClass: 'badge badge-tool' }, t);
-  });
-
   renderCards(games, document.getElementById('gamesGrid'));
-  renderCards(toolsForRender, document.getElementById('toolsGrid'));
+  renderCards(tools, document.getElementById('toolsGrid'));
 
   /* =========================================================
      3. 滚动入场动画
