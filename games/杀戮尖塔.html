@@ -1677,7 +1677,8 @@ html:not(.ui-mobile) .log{top:0;bottom:0;height:100%;max-height:none}
 @media (prefers-reduced-motion:reduce){
   #fx-layer,#fx-high,#fx-flash{display:none}
   .fx-screen-in>*,.fx-card-in,.fx-enemy-in,.fx-menu .btn,.fx-end h1,
-  .node.avail::before,.fx-hit,.fx-hurt,.fx-lunge,.fx-energy,.fx-pop,.fx-log-in{animation:none!important}
+  .node.avail::before,.fx-hit,.fx-hurt,.fx-lunge,.fx-energy,.fx-pop,.fx-log-in,
+  .battle-stage::after,.node.legend-lit::after,.mp-start,#rotate-tip .r-ico{animation:none!important}
 }
 /* 配装面板：通用条目卡片 */
 .lo-sec{font-size:10.5px;letter-spacing:.12em;color:#7f8d97;margin:10px 0 6px;padding-bottom:4px;border-bottom:1px solid #1e2c35}
@@ -5007,9 +5008,9 @@ MP._routeRequest=!0;try{E.enterFloor(+msg.idx||0)}finally{MP._routeRequest=!1}}e
 /* 记录最近一次真实播放的动画内容，用于去重 */
 var lastFx={t:0,keys:{}},origDeckAnim=U.deckAnim;U.deckAnim=function(src,changes,opts){try{var keys={};(changes||[]).forEach(function(c){c.fromCard&&c.fromCard.uid!=null&&(keys["remove:"+c.fromCard.uid]=1),c.toCard&&c.toCard.uid!=null&&(keys["add:"+c.toCard.uid]=1),c.card&&c.card.uid!=null&&(c.t==="remove"?keys["remove:"+c.card.uid]=1:c.t==="add"&&(keys["add:"+c.card.uid]=1))}),lastFx={t:Date.now(),keys}}catch(e){}return origDeckAnim.apply(U,arguments)};
 /* 记录最近一次点击来源（奖励/商店/事件/营火/牌组面板），用于给动画署名 */
-var lastSrc="",lastSrcT=0;document.addEventListener("pointerdown",function(e){try{var t=e.target&&e.target.closest?e.target.closest("[data-act]"):null;if(!t)return;var a=t.getAttribute("data-act")||"",s="";/^reward-card/.test(a)?s="卡牌奖励":/^shop-/.test(a)?s="商店":/^event/.test(a)?s="事件":/^rest/.test(a)?s="营火":/^lo-rm-card/.test(a)?s="牌组":a==="card"&&(s="战斗"),s&&(lastSrc=s,lastSrcT=Date.now())}catch(err){}},!0);var base=null,baseRun=null,pendBase=null,timer=null;setInterval(tick,200),tick()}}function snap(){var r=E.run;if(!r||!r.deck)return null;for(var cnt={},out=[],i=0;i<r.deck.length;i++){var c=r.deck[i];if(c){var d={};try{d=E.cardDef(c)||{}}catch(e){}var base=String(c.uid!=null?c.uid:"x-"+(d.name||"?"));cnt[base]=(cnt[base]||0)+1,out.push({k:base+"#"+cnt[base],uid:c.uid,i,name:d.name||"?",card:c})}}return out}function diff(a,b){if(!a||!b)return[];var am={},bm={},added=[],removed=[],items=[];a.forEach(function(e){am[e.k]=e}),b.forEach(function(e){bm[e.k]=e}),b.forEach(function(e){am[e.k]||added.push(e)}),a.forEach(function(e){bm[e.k]||removed.push(e)});
+var lastSrc="",lastSrcT=0;document.addEventListener("pointerdown",function(e){try{var t=e.target&&e.target.closest?e.target.closest("[data-act]"):null;if(!t)return;var a=t.getAttribute("data-act")||"",s="";/^reward-card/.test(a)?s="卡牌奖励":/^shop-/.test(a)?s="商店":/^event/.test(a)?s="事件":/^rest/.test(a)?s="营火":/^lo-rm-card/.test(a)?s="牌组":a==="card"&&(s="战斗"),s&&(lastSrc=s,lastSrcT=Date.now())}catch(err){}},!0);var base=null,baseRun=null,pendBase=null,timer=null;var tickOn=!document.hidden,tickTimer=null;function tickLoop(){tickTimer=null;if(!tickOn||document.hidden)return;try{tick()}catch(e){}tickTimer=setTimeout(tickLoop,400)}function resumeTick(){if(tickTimer){clearTimeout(tickTimer);tickTimer=null}base=null;baseRun=null;resetPending();tickOn=true;tickLoop()}document.addEventListener("visibilitychange",function(){if(document.hidden){tickOn=false;if(tickTimer){clearTimeout(tickTimer);tickTimer=null}resetPending()}else resumeTick()});if(tickOn)tickLoop()}}function snap(){var r=E.run;if(!r||!r.deck)return null;for(var cnt={},out=[],i=0;i<r.deck.length;i++){var c=r.deck[i];if(c){var base;if(c.uid!=null)base=String(c.uid);else{var d={};try{d=E.cardDef(c)||{}}catch(e){}base="x-"+(d.name||"?")}cnt[base]=(cnt[base]||0)+1,out.push({k:base+"#"+cnt[base],uid:c.uid,i,card:c})}}return out}function ename(e){if(!e)return"?";if(e.name)return e.name;try{return(E.cardDef(e.card)||{}).name||"?"}catch(err){return"?"}}function diff(a,b){if(!a||!b)return[];var am={},bm={},added=[],removed=[],items=[];a.forEach(function(e){am[e.k]=e}),b.forEach(function(e){bm[e.k]=e}),b.forEach(function(e){am[e.k]||added.push(e)}),a.forEach(function(e){bm[e.k]||removed.push(e)});
 /* 同一位置被换掉：按“变化”呈现，而不是一增一减 */
-for(var ri=removed.length-1;ri>=0;ri--){for(var r=removed[ri],ai=-1,k=0;k<added.length;k++)if(added[k].i===r.i){ai=k;break}if(ai>=0){var ad=added[ai];items.push({t:"transform",i:r.i,from:r.name,to:ad.name,fromCard:r.card,toCard:ad.card}),added.splice(ai,1),removed.splice(ri,1)}}return added.forEach(function(e){items.push({t:"add",i:e.i,name:e.name,card:e.card})}),removed.forEach(function(e){items.push({t:"remove",i:e.i,name:e.name,card:e.card})}),items.sort(function(x,y){return(x.i||0)-(y.i||0)}),items}function sourceLabel(){try{if(lastSrc&&Date.now()-lastSrcT<5e3)return lastSrc;var s=E.S;return{shop:"商店",reward:"卡牌奖励",event:"事件",eventresult:"事件",rest:"营火",combat:"战斗",neow:"事件",ancient:"事件",map:"地图"}[s]||"牌组变动"}catch(e){return"牌组变动"}}function flush(){timer=null;var cur=snap(),pb=pendBase;if(pendBase=null,!pb||!cur)return base=cur,void 0;base=cur;var changes=diff(pb,cur);if(changes.length&&!(changes.length>12)){if(Date.now()-lastFx.t<1600)if(changes.every(function(c){var ks=[];if(c.card&&c.card.uid!=null&&ks.push((c.t==="remove"?"remove":"add")+":"+c.card.uid),c.fromCard&&c.fromCard.uid!=null&&ks.push("remove:"+c.fromCard.uid),c.toCard&&c.toCard.uid!=null&&ks.push("add:"+c.toCard.uid),!ks.length)return!1;for(var i=0;i<ks.length;i++)if(!lastFx.keys[ks[i]])return!1;return!0}))return;var hasAdd=!1,hasTrans=!1,hasRemove=!1;changes.forEach(function(c){c.t==="add"?hasAdd=!0:c.t==="transform"?hasTrans=!0:c.t==="remove"&&(hasRemove=!0)});var kind=hasAdd?"gain":hasTrans?"":hasRemove?"lose":"gain";try{U.deckAnim(sourceLabel(),changes,{kind,target:"deck"})}catch(e){}}// 整副替换 / 批量导入不播
+for(var ri=removed.length-1;ri>=0;ri--){for(var r=removed[ri],ai=-1,k=0;k<added.length;k++)if(added[k].i===r.i){ai=k;break}if(ai>=0){var ad=added[ai];items.push({t:"transform",i:r.i,from:ename(r),to:ename(ad),fromCard:r.card,toCard:ad.card}),added.splice(ai,1),removed.splice(ri,1)}}return added.forEach(function(e){items.push({t:"add",i:e.i,name:ename(e),card:e.card})}),removed.forEach(function(e){items.push({t:"remove",i:e.i,name:ename(e),card:e.card})}),items.sort(function(x,y){return(x.i||0)-(y.i||0)}),items}function sourceLabel(){try{if(lastSrc&&Date.now()-lastSrcT<5e3)return lastSrc;var s=E.S;return{shop:"商店",reward:"卡牌奖励",event:"事件",eventresult:"事件",rest:"营火",combat:"战斗",neow:"事件",ancient:"事件",map:"地图"}[s]||"牌组变动"}catch(e){return"牌组变动"}}function flush(){timer=null;var cur=snap(),pb=pendBase;if(pendBase=null,!pb||!cur)return base=cur,void 0;base=cur;var changes=diff(pb,cur);if(changes.length&&!(changes.length>12)){if(Date.now()-lastFx.t<1600)if(changes.every(function(c){var ks=[];if(c.card&&c.card.uid!=null&&ks.push((c.t==="remove"?"remove":"add")+":"+c.card.uid),c.fromCard&&c.fromCard.uid!=null&&ks.push("remove:"+c.fromCard.uid),c.toCard&&c.toCard.uid!=null&&ks.push("add:"+c.toCard.uid),!ks.length)return!1;for(var i=0;i<ks.length;i++)if(!lastFx.keys[ks[i]])return!1;return!0}))return;var hasAdd=!1,hasTrans=!1,hasRemove=!1;changes.forEach(function(c){c.t==="add"?hasAdd=!0:c.t==="transform"?hasTrans=!0:c.t==="remove"&&(hasRemove=!0)});var kind=hasAdd?"gain":hasTrans?"":hasRemove?"lose":"gain";try{U.deckAnim(sourceLabel(),changes,{kind,target:"deck"})}catch(e){}}// 整副替换 / 批量导入不播
 }function resetPending(){pendBase=null,timer&&(clearTimeout(timer),timer=null)}function tick(){try{var r=E.run;if(!r||!r.deck)return base=null,baseRun=null,resetPending(),void 0;if(baseRun!==r)return baseRun=r,base=snap(),resetPending(),void 0;var cur=snap();if(!cur)return;if(!base)return base=cur,void 0;var changed=cur.length!==base.length;if(!changed){for(var m={},i=0;i<base.length;i++)m[base[i].k]=1;for(var j=0;j<cur.length;j++)if(!m[cur[j].k]){changed=!0;break}}if(!changed){for(var m2={},a=0;a<cur.length;a++)m2[cur[a].k]=1;for(var b=0;b<base.length;b++)if(!m2[base[b].k]){changed=!0;break}}changed&&!pendBase&&(pendBase=base,timer||(timer=setTimeout(flush,180)))}catch(e){}}})();
 </script>
 
@@ -6486,7 +6487,7 @@ html.ui-mobile .enemy.sel .portrait{filter:none!important;box-shadow:none!import
 /* 动画速度 / 减少动画 */
 html.ux-speed-fast *,html.ux-speed-fast *::before,html.ux-speed-fast *::after{animation-duration:.62s!important;transition-duration:.11s!important}
 html.ux-speed-ultra *,html.ux-speed-ultra *::before,html.ux-speed-ultra *::after{animation-duration:.32s!important;transition-duration:.04s!important}
-html.ux-reduce-anim *,html.ux-reduce-anim *::before,html.ux-reduce-anim *::after{animation-duration:.001s!important;animation-delay:0s!important;transition-duration:.01s!important;scroll-behavior:auto!important}
+html.ux-reduce-anim *,html.ux-reduce-anim *::before,html.ux-reduce-anim *::after{animation-duration:.001s!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01s!important;scroll-behavior:auto!important}
 
 /* 字号 */
 html.ux-font-lg .tip{font-size:13.5px;max-width:390px}
@@ -6523,11 +6524,14 @@ html.ux-high-contrast .intent[data-ux-kind="buf"]::before{content:"强";color:#e
 html.ux-high-contrast .intent[data-ux-kind="deb"]::before{content:"弱";color:#c49af0}
 
 /* 高性能模式 */
-html.ux-perf .battle .battle-stage{background:linear-gradient(180deg,#0b1116,#070b0e 55%,#05080a)!important}
+html.ux-perf .battle .battle-stage,
+html.ux-perf .act-bg{background:linear-gradient(180deg,#0b1116,#070b0e 55%,#05080a)!important}
+html.ux-perf .act-bg svg{display:none!important}
 html.ux-perf .card,html.ux-perf .modal,html.ux-perf .btn,html.ux-perf #topbar,html.ux-perf .end-score,html.ux-perf .ux-settings-modal,html.ux-perf .ux-coach{box-shadow:none!important}
-html.ux-perf .battle-stage::before,html.ux-perf .bt-torch,html.ux-perf .crab-arena-bg{display:none!important}
-html.ux-perf .tip,html.ux-perf #topbar,html.ux-perf #ux-settings-overlay{backdrop-filter:none!important}
+html.ux-perf .battle-stage::before,html.ux-perf .battle-stage::after,html.ux-perf .bt-torch,html.ux-perf .crab-arena-bg,html.ux-perf .battle .battle-stage>.act-bg{display:none!important}
+html.ux-perf .tip,html.ux-perf #topbar,html.ux-perf #ux-settings-overlay,html.ux-perf .scrim{backdrop-filter:none!important}
 html.ux-perf .enemy .portrait,html.ux-perf .player-portrait{filter:none!important}
+html.ux-perf .enemy .intent[class*="atk"],html.ux-perf .mini-icon[data-rarity="L"],html.ux-perf .bt-relic[data-rarity="L"],html.ux-perf .ph-relic[data-rarity="L"],html.ux-perf .node.avail::before,html.ux-perf .node.legend-lit::after,html.ux-perf .mp-start,html.ux-perf #rotate-tip .r-ico,html.ux-perf .mini-icon[data-act="relic"]:hover::after,html.ux-perf .bt-relic[data-act="relic"]:hover::after,html.ux-perf .ph-relic[data-act="relic"]:hover::after{animation:none!important}
 
 /* 移动端触控与安全区 */
 @media (pointer:coarse),(max-width:900px){
@@ -7227,7 +7231,7 @@ function settingsHTML(){
   return '<div class="ux-settings-modal" role="dialog" aria-label="体验设置"><h2>体验设置</h2><div class="ux-set-sub">全部即时生效并自动保存 · 也可在游戏内随时打开</div>'+
   '<div class="ux-set-row"><div class="ux-set-info"><b>出牌与动画速度</b><small>调整战斗动画、弹窗与过场动画的播放速度。</small></div><div class="ux-opts">'+optBtn("speed","normal","正常",S.speed)+optBtn("speed","fast","快速",S.speed)+optBtn("speed","ultra","极速",S.speed)+'</div></div>'+
   '<div class="ux-set-row"><div class="ux-set-info"><b>减少动画</b><small>尽量关闭过场与缓动，适合晕动敏感或低速设备。</small></div><div class="ux-opts">'+toggleBtn("reduceAnim","减少动画",S.reduceAnim)+'</div></div>'+
-  '<div class="ux-set-row"><div class="ux-set-info"><b>高性能模式</b><small>关闭战斗背景图、阴影与模糊效果，降低渲染负担。</small></div><div class="ux-opts">'+toggleBtn("perf","高性能模式",S.perf)+'</div></div>'+
+  '<div class="ux-set-row"><div class="ux-set-info"><b>高性能模式</b><small>关闭背景图、阴影、模糊与常驻装饰动画，降低渲染负担。</small></div><div class="ux-opts">'+toggleBtn("perf","高性能模式",S.perf)+'</div></div>'+
   '<div class="ux-set-row"><div class="ux-set-info"><b>界面字号</b><small>放大悬停说明、战斗日志、卡牌描述与弹窗文字。</small></div><div class="ux-opts">'+optBtn("font","md","标准",S.font)+optBtn("font","lg","大",S.font)+optBtn("font","xl","特大",S.font)+'</div></div>'+
   '<div class="ux-set-row"><div class="ux-set-info"><b>高对比度 / 色弱标识</b><small>强化文字与边框对比，并在敌人意图前加上「攻/防/强/弱」文字标识。</small></div><div class="ux-opts">'+toggleBtn("contrast","高对比度",S.contrast)+'</div></div>'+
   '<div class="ux-set-row"><div class="ux-set-info"><b>简化卡面</b><small>隐藏卡面重复页脚与部分次要标签，保留最终数值和附魔/增幅标记；完整说明仍在悬停提示里。</small></div><div class="ux-opts">'+toggleBtn("compact","简化卡面",S.compact)+'</div></div>'+
@@ -7821,8 +7825,9 @@ var origRender=U.render;
 U.render=function(){var r=origRender.apply(this,arguments);queueEnhance();return r;};
 window.addEventListener("pagehide",doAutosave);
 document.addEventListener("visibilitychange",function(){if(document.hidden)doAutosave();});
-setInterval(function(){try{if(window.SPIRE_MP&&SPIRE_MP.room)enhanceMP();}catch(e){}},900);
-setInterval(function(){try{enhanceChrome();}catch(e){}try{enhanceLagavulin();}catch(e){}},600);
+setInterval(function(){if(document.hidden)return;try{if(window.SPIRE_MP&&SPIRE_MP.room)enhanceMP();}catch(e){}},900);
+setInterval(function(){if(document.hidden)return;try{enhanceChrome();}catch(e){}try{enhanceLagavulin();}catch(e){}},1500);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)queueEnhance();});
 try{
   var scrNode=byId("screen");
   if(scrNode&&window.MutationObserver){
@@ -7893,7 +7898,7 @@ queueEnhance();
   }
   function schedule(){
     if(scheduled)return;scheduled=1;
-    setTimeout(function(){scheduled=0;try{fitAll();window.__uxAutoFitRuns=(window.__uxAutoFitRuns||0)+1;}catch(e){}},24);
+    setTimeout(function(){scheduled=0;if(document.hidden)return;try{fitAll();window.__uxAutoFitRuns=(window.__uxAutoFitRuns||0)+1;}catch(e){}},40);
   }
   window.__uxCardAutoFit=schedule;
   try{
@@ -7903,7 +7908,8 @@ queueEnhance();
     try{var mo2=new MutationObserver(function(){schedule();});mo2.observe(document.documentElement,{attributes:true,attributeFilter:["class","style"]});}catch(e){}
   }catch(e){}
   window.addEventListener("resize",schedule);
-  document.addEventListener("transitionend",schedule,true);
+  document.addEventListener("transitionend",function(e){var pn=e&&e.propertyName;if(pn==="width"||pn==="height"||pn==="font-size")schedule();},true);
+  document.addEventListener("visibilitychange",function(){if(!document.hidden)schedule();});
   if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",schedule);else schedule();
   setTimeout(schedule,300);setTimeout(schedule,1200);
 })();
