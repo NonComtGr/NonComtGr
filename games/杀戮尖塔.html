@@ -9020,5 +9020,115 @@ body[data-char="wukong"] .player-portrait.ux-atk-player{animation-name:uxAtkWuko
   window.__motionFx={check:function(){try{if(E.S==="combat"&&E.b)checkCombat(E.b)}catch(e){}}};
 })();
 </script>
+<style id="spire-amber-ui">
+body #screen .menu.menu-home{justify-content:safe center!important;gap:clamp(10px,3vh,32px);padding-block:3vh}
+#screen .menu.menu-home .menu-home-hero{gap:0}
+#screen .menu.menu-home .menu-home-brand{color:#ffe6ac;text-shadow:0 2px #885828,0 5px 12px #000,0 0 34px #070a10}
+#screen .menu.menu-home .menu-home-card{width:min(410px,100%);padding:clamp(12px,2.6vh,24px);border:1px solid #ac8c56;border-radius:12px;background:linear-gradient(155deg,#182732f5,#080f19f2);box-shadow:0 18px 55px #000a,inset 0 0 0 4px #10161c,inset 0 0 0 5px #c99a5033}
+#screen .menu.menu-home .menu-home-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#screen .menu.menu-home .menu-home-list .btn:last-child:nth-child(odd){grid-column:1/-1}
+#screen .menu.menu-home .menu-home-list .btn{min-height:42px;font-size:14px;letter-spacing:.08em;color:#e1ebf3;background:linear-gradient(#293c4a,#192834);border:1px solid #486073;border-radius:6px;box-shadow:inset 0 1px #ffffff0c,0 2px 3px #0004}
+#screen .menu.menu-home .menu-home-card .menu-main-btn{border-radius:6px;border:1px solid #719e98;background:linear-gradient(#28534f,#183937);color:#dbfff3;min-height:52px}
+#screen .menu.menu-home .menu-home-card .menu-main-btn.start,.ph-home .phh-btn.primary{background:linear-gradient(175deg,#ffe6a0,#dfa94f 80%,#c78a39);border:1px solid #ffe9b3;color:#30200e;text-shadow:none;box-shadow:inset 0 0 0 2px #74400944,0 3px 0 #71451d,0 6px 20px #dc972626}
+#screen .menu-home-card .start .mm-b{color:inherit;text-shadow:none;letter-spacing:.16em}
+.menu-home-card .mm-s:empty,.menu-home-hero :empty{display:none}
+#screen .menu-home-sep{background:linear-gradient(90deg,transparent,#cfac69,transparent);margin:8px 0;position:relative}
+#screen .menu-home-sep:after{content:"";position:absolute;left:50%;top:50%;width:6px;height:6px;background:#edc780;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 0 4px #111c25}
+body .modal{background:linear-gradient(145deg,#20303c,#101922 65%);border-color:#988059;border-radius:10px;box-shadow:0 24px 80px #000c,inset 0 1px #fff2;color:#f1e8d5}
+body .topbar{background:linear-gradient(#1c2b36,#0c131b);border-bottom-color:#ab8850;box-shadow:0 4px 14px #0007}
+.topbar .stat{font-variant-numeric:tabular-nums}
+.topbar .hpbar{border-radius:8px;overflow:hidden}
+#screen .menu.menu-select .menu-select-head small,.char-wheel .char-card p{color:#c0d0dc;text-shadow:0 1px 4px #000}
+#screen .char-wheel .char-card{border-radius:8px;background-color:#101c26eb}
+.char-wheel .char-card .cc-go{color:#edca87}
+.modal,.char-wheel,.menu-home{scrollbar-color:#94815f #101922;scrollbar-width:thin}
+body :is(button,[tabindex]):focus-visible{outline:3px solid #ffda85!important;outline-offset:2px}
+@media(hover:hover){
+#screen .menu.menu-home .menu-home-card .btn:enabled:hover,#screen .char-wheel .char-card:hover{filter:brightness(1.18);border-color:#eac277;box-shadow:0 0 14px #edb35335}
+}
+@media(max-height:620px){
+body #screen .menu.menu-home .menu-home-card{padding:9px;gap:5px}
+body #screen .menu.menu-home .menu-home-card .menu-main-btn{min-height:36px;padding:5px}
+body #screen .menu.menu-home .menu-home-list{gap:5px}
+body #screen .menu.menu-home .menu-home-list .btn{min-height:32px;padding:4px}
+body #screen .menu.menu-home .menu-home-sep{margin:3px 0}
+}
+</style>
+<style id="spire-expedition-ui">
+@media(min-width:960px) and (min-height:630px) and (pointer:fine){
+body #ux-coach.ux-coach{left:14px;transform:none;bottom:calc(230px + 2vh);width:min(26vw,310px);background:var(--ui-panel);max-height:calc(100dvh - 380px);overflow:auto}
+#ux-coach .ux-coach-b{display:grid;gap:5px}
+}
+
+:root{--ui-edge:#526574;--ui-gold:#f6d28b;--ui-panel:linear-gradient(155deg,#1d303ef7,#0d1621fa);--ui-inset:inset 0 1px #ffffff12,0 4px 12px #03081066}
+body :is(.modal,.shop-screen,.menu-select,.rest-wrap,.topbar) .btn:not(.primary,.danger,.active,.selected,[disabled]){border-radius:6px;border-color:var(--ui-edge);background:linear-gradient(#293e4e,#162530);color:#e0ecf4;box-shadow:var(--ui-inset)}
+body .btn.primary:not(.menu-main-btn,.waiting,[disabled]){background:linear-gradient(#f8d68a,#cc903c);color:#30200e;border-color:#ffe4a0;text-shadow:none;border-radius:6px;box-shadow:0 2px #754825,inset 0 1px #fff5}
+body .btn:active:enabled{filter:brightness(.89)}
+body :is(.modal,.shop-screen,.rest-inner) h2,.rest-wrap .rest-title,.end-screen .end-score-total{color:var(--ui-gold);text-shadow:0 2px 6px #070a10;letter-spacing:.08em}
+body :is(.tip,.tip-kw-card,.potion-ctx-item){background:var(--ui-panel);border-color:#89734f;border-radius:7px;box-shadow:0 8px 22px #0008}
+.tip .tip-body,.tip .tip-kw-desc{color:#d3e0ea}
+#screen .char-wheel .char-card{background:linear-gradient(110deg,#213745f7,#0f1924f2);border-color:#506573;box-shadow:var(--ui-inset)}
+.char-wheel .char-card .char-sigil{border-radius:8px;border-color:#af905c}
+.char-wheel .char-card .blurb{color:#dae4ec}
+.char-wheel .char-card .cn,.char-wheel .cc-body h3 span[style]{color:#ddbe85!important}
+body :is(.map-legend,.map-hud-top,.battle-hud){background:var(--ui-panel);border-color:#95794c;box-shadow:var(--ui-inset);border-radius:8px;color:#dce6ed}
+.map-inner .node.avail{background:radial-gradient(circle at 45% 30%,#504129,#171e27 78%);color:#ffdf95;border-color:#ffdd8e;box-shadow:0 0 0 3px #100f11,0 0 0 4px #eab45d99,0 0 20px #ffc66170}
+.map-inner .node.avail:after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid #ffdb8d;pointer-events:none;animation:routeLight 2.2s ease-out infinite}
+#screen .battle .hand-wrap{background:linear-gradient(180deg,#192935f7,#0b121cfb 82%);border-color:#b69359;box-shadow:0 -5px 20px #0005,inset 0 2px #0006}
+.battle .battle-hud b,.battle .pile .pv{color:var(--ui-gold)}
+.battle .log{color:#cedce6;text-shadow:0 1px 3px #000;scrollbar-width:thin}
+.battle .enemy .intent{background:linear-gradient(#432a28f7,#24171bf7);border-color:#cf8764;color:#ffdab8;box-shadow:0 3px 9px #0007}
+.battle .intent b,.battle .hp-bar-txt{font-variant-numeric:tabular-nums;color:#fff6de;text-shadow:0 1px 3px #000,1px 0 #301017}
+.battle :is(.ehp,.pp-hp)>i:first-child{background:linear-gradient(#f48770 0%,#d94d4b 27%,#a12840 95%);box-shadow:inset 0 1px #ffdfb866}
+.battle .hp-block{background:linear-gradient(#376692,#193c61);border-color:#9ddfff;color:#e4faff;box-shadow:0 0 8px #64ceff33}
+.battle :is(.bt-energy,.energy-orb){background:radial-gradient(circle at 36% 24%,#478d9c,#164260 52%,#0c1d33 75%);border-color:#efc77d;color:#fff3c9;text-shadow:0 2px 4px #001423;box-shadow:inset 0 0 0 2px #142134,0 0 16px #69d7ff52}
+.battle .hand-tools .pile{background:var(--ui-panel);border-color:#566c7e;border-radius:7px;box-shadow:var(--ui-inset)}
+.battle .pile .pl{color:#c1d3df}
+body .battle .turn-btn:not(.waiting,[disabled]){background:linear-gradient(#29645d,#133833);color:#efffdc;border-color:#a5c998;box-shadow:inset 0 1px #fff2,0 3px #091914,0 0 14px #60d7a122;text-shadow:0 1px 3px #061814}
+.card.t-atk{--accent:#ef907a}
+.card.t-skl{--accent:#88d3eb}
+.card.t-pwr{--accent:#f5ce76}
+body .card .ctype{color:var(--accent,#c7bfdd)}
+body .card .ctext{color:#e1e7ed}
+body .card .ctext .kw{color:#ffda87}
+body .card .cost:not(.cheap,.pricy){background:radial-gradient(circle at 32% 22%,#406280,#152538 74%);color:#fff4d4;border-color:var(--accent,#b8bbce)}
+body .card .cname{text-shadow:0 1px 3px #000}
+body :is(.opt-list .opt,.rest-opts .opt,.end-score-row,.deck-list .opt){border-radius:7px;border-color:#455a6b;background:linear-gradient(105deg,#1d303eeb,#121f2ce6);box-shadow:var(--ui-inset)}
+.opt .ot,.rw-relic .rw-relic-name{color:#f4d9a1}
+.opt .oe,.rw-relic .rw-relic-desc,.modal .rw-sub{color:#c4d2dc}
+.reward-grid .reward-pick.selected{outline:2px solid #ffda82;outline-offset:3px}
+body .shop-grid>div:has(.card){border-radius:8px;background:linear-gradient(transparent 65%,#cfab601c)}
+@media(hover:hover){
+body :is(.opt-list .opt,.rest-opts .opt,.map-leg,.pile,.modal .btn,.shop-screen .btn,.menu-select .btn,.turn-btn):not([disabled],.disabled):hover{filter:brightness(1.19);border-color:#efcb82}
+body :is(.reward-grid,.shop-grid) .card:hover{outline:1px solid var(--accent,#fbd587);outline-offset:2px}
+}
+@keyframes routeLight{0%{opacity:.8;transform:scale(.96)}75%,100%{opacity:0;transform:scale(1.34)}}
+@keyframes rise{from{opacity:0;transform:translateY(9px) scale(.986)}to{opacity:1;transform:none}}
+@keyframes fxScreenIn{from{opacity:.24;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes fxCardIn{0%{opacity:0;transform:translate(-22px,38px) rotate(-6deg) scale(.91)}68%{opacity:1;transform:translate(1px,-4px) rotate(1deg)}100%{opacity:1;transform:none}}
+@keyframes fxEnemyIn{0%{opacity:0;transform:translate(19px,-9px) scale(.94)}72%{opacity:1;transform:translate(-2px,1px)}100%{transform:none}}
+@keyframes fxCardFly{0%{opacity:1;transform:translate(-50%,-50%)}45%{opacity:1;transform:translate(calc(-50% + var(--tx)*.42),calc(-50% + var(--ty)*.42 - 44px)) scale(1.05) rotate(-4deg)}100%{opacity:0;transform:translate(calc(-50% + var(--tx)),calc(-50% + var(--ty))) scale(.34) rotate(8deg)}}
+@keyframes uxCardFly{0%{opacity:0;translate:0 0;rotate:0deg;scale:.64}20%{opacity:1;scale:1}55%{translate:calc(var(--tx)*.55) calc(var(--ty)*.55 - 23px);opacity:1}100%{opacity:0;translate:var(--tx) var(--ty);rotate:var(--rr);scale:.58}}
+@keyframes fxShake{0%,100%{transform:none}15%{transform:translateX(-5px) rotate(-1deg)}34%{transform:translateX(4px)}55%{transform:translateX(-2px)}75%{transform:translateX(1px)}}
+@keyframes spQuake{0%,100%{transform:none}15%{transform:translate(-2px,1px)}36%{transform:translate(2px,-1px)}62%{transform:translateX(-1px)}}
+@keyframes fxHurt{0%,100%{filter:none}16%{filter:brightness(1.55) drop-shadow(0 0 7px #ff7357)}48%{filter:brightness(1.14) drop-shadow(0 0 3px #d95436)}}
+@keyframes fxFloat{0%{opacity:0;transform:translate(-50%,-20%) scale(.8)}15%{opacity:1;transform:translate(-50%,-65%) scale(1.14)}32%{transform:translate(-50%,-80%) scale(1)}68%{opacity:1}100%{opacity:0;transform:translate(-50%,-180%) scale(.96)}}
+@keyframes spShield{0%{opacity:0;transform:scale(.65)}27%{opacity:1;transform:scale(1.06);filter:drop-shadow(0 0 6px #73dcff)}61%{opacity:.87;transform:scale(.99)}100%{opacity:0;transform:scale(1.17)}}
+@keyframes fxEnergy{from{box-shadow:0 0 0 1px #8feaff,0 0 22px #77ddff}to{box-shadow:0 0 0 12px #7efaff00,0 0 16px #69d7ff52}}
+@keyframes mfxCardLand{0%{transform:scale(1.05);filter:brightness(1.24)}58%{transform:scale(.985)}100%{transform:none;filter:none}}
+@keyframes mfxPilePop{0%,100%{transform:scale(1)}32%{transform:scale(1.2);color:#ffebba}70%{transform:scale(.97)}}
+@keyframes rwRelicIn{from{opacity:0;transform:translateY(10px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes fxBanner{0%{opacity:0;transform:translate(-50%,-40%) scale(.9)}20%,72%{opacity:1;transform:translate(-50%,-50%)}100%{opacity:0;transform:translate(-50%,-62%) scale(1.02)}}
+@keyframes dealReward{from{opacity:.2;translate:0 12px}to{opacity:1;translate:0 0}}
+@media(prefers-reduced-motion:no-preference){
+.reward-grid .reward-pick:not(.selected),.menu-home-hero,.menu-home-card{animation:dealReward .26s ease-out backwards}
+.reward-grid .reward-pick:nth-child(2),.menu-home-card{animation-delay:55ms}
+.reward-grid .reward-pick:nth-child(3){animation-delay:110ms}
+}
+@media(prefers-reduced-motion:reduce){
+.map-inner .node.avail:after{animation:none;opacity:.35}
+body :is(.card,.enemy,.modal,.btn,.char-card,.battle-stage,.intent,.pile,.node){transition-duration:1ms!important;animation-duration:1ms!important;animation-iteration-count:1!important}
+}
+</style>
 </body>
 </html>
